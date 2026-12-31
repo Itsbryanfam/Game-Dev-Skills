@@ -16,7 +16,7 @@ def guidance_block(skills) -> str:
     noun = "skill is" if len(skills) == 1 else "skills are"
     parts = [f"# Skills\n\nThe following {noun} loaded for the task below. Follow {'it' if len(skills) == 1 else 'them'}.\n"]
     for s in skills:
-        parts.append(f"<skill>\n{s.render().strip()}\n</skill>\n")
+        parts.append(f"<skill>\n{s.delivered().strip()}\n</skill>\n")
     return "\n".join(parts) + "\n"
 
 

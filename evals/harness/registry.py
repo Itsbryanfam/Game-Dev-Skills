@@ -57,16 +57,22 @@ def frozen_files(spec_path):
         files[f"brief:{c['brief']}"] = b / "brief.yaml" if b.is_dir() else b
         if c.get("fixture"):
             files[f"fixture:{c['fixture']}"] = resolve(c["fixture"])
+    from .skills import delivered_files
+
     for a in spec["arms"]:
         for k in ("skill", "placebo_of"):
             if a.get(k):
                 d = resolve(a[k])
                 files[f"{k}:{a[k]}:SKILL.md"] = d / "SKILL.md"
+                for rel, p in delivered_files(d).items():
+                    files[f"{k}:{a[k]}:{rel}"] = p
                 if (d / "prediction.yaml").exists():
                     files[f"{k}:{a[k]}:prediction.yaml"] = d / "prediction.yaml"
         for s in a.get("stack", []):
             d = resolve(s)
             files[f"stack:{s}:SKILL.md"] = d / "SKILL.md"
+            for rel, p in delivered_files(d).items():
+                files[f"stack:{s}:{rel}"] = p
     for c in spec.get("checks", []):
         d = resolve(c["failure"])
         files.setdefault(f"check:{c['failure']}:prediction.yaml", d / "prediction.yaml")

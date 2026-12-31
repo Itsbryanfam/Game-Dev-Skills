@@ -48,6 +48,9 @@ class Runner(ABC):
             if nonce:
                 text = text.rstrip() + f"\n\n<!-- {nonce} -->\n"
             (d / "SKILL.md").write_text(text)
+            for rel, body in s.files.items():
+                (d / rel).parent.mkdir(parents=True, exist_ok=True)
+                (d / rel).write_text(body)
 
     @abstractmethod
     def run(self, prompt: str, workspace: Path, timeout_s: int = 1800) -> RunResult:

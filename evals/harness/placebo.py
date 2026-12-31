@@ -91,9 +91,9 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     else:
         name = "general-practice"
         desc = rng.choice(GENERIC_DESCRIPTIONS)
-    # Match what enters the context: the whole rendered skill, frontmatter included.
+    # Match what enters the context: the whole rendered skill, frontmatter and reference files included.
     head = count_tokens(Skill(name=name, description=desc, body="").render())
-    target = count_tokens(skill.render()) - head
+    target = count_tokens(skill.delivered()) - head
     n_sections, n_bullets = _shape(skill.body)
     items = _eligible(pool, exclude_tags, failure_text, exclude_items)
     if not items:
@@ -133,7 +133,7 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     info = {
         "skill_tokens": count_tokens(skill.body),
         "placebo_tokens": count_tokens(body),
-        "skill_render_tokens": count_tokens(skill.render()),
+        "skill_render_tokens": count_tokens(skill.delivered()),
         "placebo_render_tokens": count_tokens(placebo.render()),
         "frontmatter": frontmatter,
         "exclude_tags": list(exclude_tags or []),
