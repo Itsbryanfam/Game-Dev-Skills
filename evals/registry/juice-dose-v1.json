@@ -131,6 +131,12 @@
       "reason": "Ship rule v6 text, before any v6 batch registered, after the second review of agent play: the load check leaves out metrics' response test, so a still title screen is played and marked, while a screen that never changes and throws an uncaught error still fails; a part whose player says the game never started has no score, and such parts are played again once with a 60 s load; while no set-up is calibrated, fix skills are played one part deep. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "734b7389f80a9192b80c5255b7ab1bec2a0d406f7530543dfe194a420e1dd7cf"
+    },
+    {
+      "at": "2026-12-31T22:09:45Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered, after the development check of agent play: players play the game themselves, and a part whose player writes or runs code of its own (another language than play.py's commands, a program file, shell logic, or play.py's output read by the shell; panel_cmd.own_code) is excluded and redone, like one that opens the game's files. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "5fb3d98731d809a83fb4f3963d7f74b61c0ff6f397bd290c7f3dcdfc283fda63"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -190,6 +196,10 @@
     {
       "at": "2026-12-31T20:26:32Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the second review of agent play: the load check leaves out metrics' response test, so a still title screen is played and marked, while a screen that never changes and throws an uncaught error still fails; a part whose player says the game never started has no score, and such parts are played again once with a 60 s load; while no set-up is calibrated, fix skills are played one part deep. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T22:09:45Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the development check of agent play: players play the game themselves, and a part whose player writes or runs code of its own (another language than play.py's commands, a program file, shell logic, or play.py's output read by the shell; panel_cmd.own_code) is excluded and redone, like one that opens the game's files. This registration was already void as a verdict."
     }
   ]
 }
