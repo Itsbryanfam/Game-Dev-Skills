@@ -206,7 +206,7 @@ def _undecided(entries, undecided_max, where=""):
     n_either = sum(e["either_same"] for e in entries)
     share = n_und / n_either if n_either else None
     problem = (f"the deciding references disagree on {n_und} of the {n_either} pairs either groups together{where} "
-               f"({share:.0%}), above {undecided_max:.0%}: the question needs more work"
+               f"({share:.1%}), above {undecided_max:.0%}: the question needs more work"
                if share is not None and share > undecided_max else None)
     return {"pairs": n_und, "either_same": n_either, "share": share}, problem
 

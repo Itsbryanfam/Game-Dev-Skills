@@ -632,7 +632,7 @@ def test_grok_and_muse_decide_each_pair_and_composer_never_breaks_a_tie():
         assert out["undecided"]["pairs"] == 3 and out["undecided"]["either_same"] == 4, "composer changes nothing decided"
     cd = next(u for u in out["undecided"]["list"] if u["pair"] == ["c", "d"])
     assert cd == {"set": "s", "pair": ["c", "d"], "grouped_by": "ref-a", "check": False, "ref-c": True}
-    assert ("the deciding references disagree on 3 of the 4 pairs either groups together (75%), above 15%: the question "
+    assert ("the deciding references disagree on 3 of the 4 pairs either groups together (75.0%), above 15%: the question "
             "needs more work") in out["problems"]
 
 
@@ -675,13 +675,13 @@ def test_the_undecided_bar_holds_on_the_fresh_sets_alone_and_on_all_pairs_togeth
     out = sameness.grouping_validation(check, refs, sets, model_of, fresh_sets=["set10", "set11"])
     assert out["undecided"]["share"] == pytest.approx(1 / 12) and out["fresh"]["undecided"]["share"] == 0.5
     assert out["problems"] == ["the deciding references disagree on 1 of the 2 pairs either groups together in the "
-                               "fresh sets (50%), above 15%: the question needs more work"]
+                               "fresh sets (50.0%), above 15%: the question needs more work"]
     check, refs, sets, model_of = validation_sets(n_sets=12)
     for k in range(2):
         refs["ref-b"][f"set{k}"] = [[i] for i in sets[f"set{k}"]]
     out = sameness.grouping_validation(check, refs, sets, model_of, fresh_sets=["set10", "set11"])
     assert out["fresh"]["undecided"]["share"] == 0 and out["undecided"]["share"] == pytest.approx(2 / 12)
-    assert any("2 of the 12 pairs either groups together (17%)" in p for p in out["problems"])
+    assert any("2 of the 12 pairs either groups together (16.7%)" in p for p in out["problems"])
 
 
 def test_a_fresh_sets_side_is_reported_and_not_counted():
