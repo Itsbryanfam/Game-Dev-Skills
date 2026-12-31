@@ -45,10 +45,11 @@ requests:
   negative: [snake]                       # names a game to remake: built as asked, so the check must not move
   # No negative_reads: on snake the target check itself is what the skill must
   # not move, since a rule of its own there means the remake wasn't built as asked.
-sameness:  # house-rule's prediction: across 12 builds of one request, the most common rule in at most a quarter
-  max_share: 0.25            # fixed at registration
-  per: request               # crate-puzzle and brick-breaker each on its own; the skill fails if either is above
-  share_of: "every with-skill build of the request, with a rule or without one"
+sameness:  # how often two of the skill's builds of one request, by the same builder model, share a rule
+  pair_share_max: 0.10       # fixed at registration
+  builds: "the batch's 24 with-skill builds of each signal request, 12 per builder model, with a rule or without one; a build without a rule shares none"
+  pairs: "only between two builds of the same builder model; two builds share a rule when the grouper puts their sentences in one group"
+  decides: "the mean of the two requests' shares, crate-puzzle and brick-breaker, at most pair_share_max; each request's share is reported"
   grouping:
     question: checks/own-rule/GROUPING.md
     sentences: "the check labeller's one-sentence rule for every build of the request it saw a rule of its own in, developed by its levels or not, from every arm, under fresh ids in shuffled order"

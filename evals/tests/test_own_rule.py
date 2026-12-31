@@ -522,15 +522,77 @@ def test_every_id_lands_in_exactly_one_group():
     assert sameness.parse_groups("nonsense", ["a"]) == ([["a"]], ["the answer has no list of groups", "a is in no group"])
 
 
-def test_the_most_common_rule_may_hold_a_quarter_of_the_skills_builds():
-    skill = [f"s{i}" for i in range(12)]
-    three = [["s0", "s1", "s2"], ["s3", "s4"], ["s5"], ["n1", "n2", "n3", "n4"]]
-    ok = sameness.grouping_result(three, skill, 12)
-    assert ok["largest"] == 3 and ok["with_rule"] == 6 and ok["pass"], "no-skill builds in a group don't count"
-    four = sameness.grouping_result([["s0", "s1", "s2", "s3"]], skill, 12)
-    assert four["share"] == pytest.approx(4 / 12) and not four["pass"]
-    v = sameness.verdict({"crate-puzzle": four, "brick-breaker": ok}, {"crate-puzzle": None})
-    assert v["reasons"] == ["crate-puzzle: the most common rule appears in 4 of 12 (33%) of the skill's builds, above 25%"]
+MODEL_OF = {**{f"c{i}": "claude-sonnet-5-6" for i in range(12)}, **{f"g{i}": "grok-4.7" for i in range(12)}}
+
+
+def test_pairs_that_share_a_rule_are_counted_within_a_builder_model():
+    groups = [["c0", "c1", "c2", "c3"], ["g0", "c4"], ["g1", "g2"], ["n1", "c5"]]
+    out = sameness.pair_share(groups, list(MODEL_OF), MODEL_OF)
+    assert out["builds"] == 24 and out["pairs"] == 2 * 66
+    assert out["shared"] == 6 + 1, "c4 and g0 are by different models, and n1 isn't one of the skill's builds"
+    assert out["share"] == pytest.approx(7 / 132)
+    assert sameness.pair_share([], list(MODEL_OF), MODEL_OF)["share"] == 0, "builds without a rule share none"
+    assert sameness.pair_share([["c0", "c1"]], ["c0"], MODEL_OF)["share"] is None
+
+
+def test_the_mean_over_the_requests_decides_at_a_tenth():
+    req = lambda shared: {"builds": 24, "pairs": 132, "shared": shared, "share": shared / 132}
+    ok = sameness.pair_shares({"crate-puzzle": req(20), "brick-breaker": req(6)})
+    assert ok["mean"] == pytest.approx(13 / 132) and ok["pass"], "one request above 0.10 passes when the mean isn't"
+    assert sameness.pair_shares({"crate-puzzle": {"share": 0.10}, "brick-breaker": {"share": 0.10}})["pass"]
+    bad = sameness.pair_shares({"crate-puzzle": req(20), "brick-breaker": req(10)})
+    assert not bad["pass"]
+    assert not sameness.pair_shares({"crate-puzzle": req(0), "brick-breaker": {"share": None}})["pass"]
+    v = sameness.verdict(bad, {"crate-puzzle": None})
+    assert v["reasons"] == ["the share of same-model pairs of the skill's builds that share a rule is 0.11 over the "
+                            "requests (brick-breaker 0.08, crate-puzzle 0.15), above 0.10"]
+    assert sameness.verdict(ok, {})["pass"]
+    assert sameness.config()["sameness"]["pair_share_max"] == sameness.PAIR_SHARE_MAX == 0.10
+
+
+def validation_sets(n_sets=10, flipped=0):
+    """Sets of 4 sentences by one model. All three references put a and b
+    together (a share of 1/6, above 0.10); the check keeps every sentence
+    apart (0, below) on the first `flipped` sets."""
+    sets = {f"set{k}": [f"{k}a", f"{k}b", f"{k}c", f"{k}d"] for k in range(n_sets)}
+    model_of = {i: "claude-opus-5-5" for ids in sets.values() for i in ids}
+    ref = {s: [ids[:2], [ids[2]], [ids[3]]] for s, ids in sets.items()}
+    check = {s: ([[i] for i in ids] if k < flipped else [ids[:2], [ids[2]], [ids[3]]])
+             for k, (s, ids) in enumerate(sets.items())}
+    return check, {"ref-a": ref, "ref-b": ref, "ref-c": ref}, sets, model_of
+
+
+def test_the_grouper_lands_on_the_majoritys_side_of_a_tenth_on_9_of_10_sets():
+    out = sameness.grouping_validation(*validation_sets(flipped=1))
+    assert out["same_side"] == 9 and out["side_sets"] == 10 and out["problems"] == []
+    assert out["sets"]["set0"]["share"] == {"check": 0, "ref-a": 1 / 6, "ref-b": 1 / 6, "ref-c": 1 / 6, "majority": 1 / 6}
+    assert out["agreement"]["check"]["same"] == {"agree": 9, "n": 10, "rate": 0.9}
+    two = sameness.grouping_validation(*validation_sets(flipped=2))
+    assert two["same_side"] == 8
+    assert ("the check lands on the same side of 0.10 as the references' majority on 8 of 10 sets, fewer than 9"
+            in two["problems"])
+
+
+def test_the_majority_is_two_references_of_three():
+    check, refs, sets, model_of = validation_sets(n_sets=1)
+    refs["ref-c"] = {"set0": [[i] for i in sets["set0"]]}
+    out = sameness.grouping_validation(check, refs, sets, model_of, same_side_min=1)
+    assert out["sets"]["set0"]["share"]["majority"] == 1 / 6 and out["sets"]["set0"]["share"]["ref-c"] == 0
+    assert out["agreement"]["ref-c"]["same"]["rate"] == 0 and out["problems"] == []
+    refs["ref-b"] = refs["ref-c"]
+    out = sameness.grouping_validation(check, refs, sets, model_of, same_side_min=1)
+    assert out["sets"]["set0"]["share"]["majority"] == 0 and out["same_side"] == 0
+    assert out["agreement"]["check"]["same"] == {"agree": 0, "n": 0, "rate": None}
+    assert "the check agrees with the references' majority on 0 of 0 same pairs, below 85%" in out["problems"], \
+        "with no same pairs at all, agreement on them can't be shown"
+
+
+def test_side_sets_limit_the_9_of_10_rule_to_the_plan_sets():
+    check, refs, sets, model_of = validation_sets(n_sets=12, flipped=2)
+    plan_sets = [f"set{k}" for k in range(2, 12)]
+    out = sameness.grouping_validation(check, refs, sets, model_of, side_sets=plan_sets)
+    assert out["same_side"] == 10 and out["side_sets"] == 10
+    assert not any("same side" in p for p in out["problems"])
 
 
 def test_lumping_or_splitting_everything_scores_on_only_one_kind_of_pair():
@@ -614,7 +676,7 @@ def test_skill_builds_that_converge_fail_the_matching_test():
     assert not better["fails"] and better["p_more_alike"] > 0.5
     again = sameness.matching_test(*builds(same, varied), dims, n_perm=2000)
     assert again["p_more_alike"] == worse["p_more_alike"], "seeded"
-    v = sameness.verdict({}, {"crate-puzzle": worse})
+    v = sameness.verdict(None, {"crate-puzzle": worse})
     assert v["reasons"][0].startswith("crate-puzzle: pairs of the skill's builds match each other")
 
 

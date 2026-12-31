@@ -51,10 +51,14 @@ Checked by the approver from `ownrule.summarize` (validity: does the question fi
 
 ## The grouping step
 
-`GROUPING.md`, `sameness.make_grouping_sets`. Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store (an earlier judge's largest group ran from 2 to 6 of 12, so sets on both sides of a quarter), and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which two pairs share a rule). The check's grouper and the three references group the 10 plan sets first, and the two sample sets once the check labeller has written their sentences: two short sessions each.
+`GROUPING.md`, `sameness.make_grouping_sets`. The measure (`check.yaml`, `sameness.pair_share`): among one request's builds made with the skill, the share of pairs by the same builder model that share a rule. The skill passes if the mean over the two requests is at most 0.10, and each request's share is reported.
+
+Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store, and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which pairs share a rule). Claude Opus 5.5 wrote every plan in the 10 sets, so all 66 pairs of each set are same-model pairs. An earlier judge's groupings put the share of pairs that share a rule between 0.02 and 0.26 on the main and explore sets, three of them above 0.10, so the sets lie on both sides. The check's grouper and the three references group the 10 plan sets first, and the two sample sets once the check labeller has written their sentences: two short sessions each. Each grouper sees one sentence per build, as it will at verdict time.
+
+Checked by `sameness.grouping_validation`:
 
 - A pair of sentences is "same" when at least two references group it together. The check agrees with that on at least 85% of same pairs and of different pairs, counted apart (`sameness.pair_agreement`), and at least two references reach 80% on both.
-- On the 10 sets of 12, the check's grouping and the references' majority give the same answer to "is the most common rule in more than a quarter?" on at least 9.
+- On the 10 sets of 12, the check's grouper lands on the same side of 0.10 as the references' majority on at least 9. The majority's share counts the pairs that at least two references group together.
 
 ## The design sheet
 
@@ -77,4 +81,4 @@ Waiting:
 
 Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); one recording run for the 56 games (`python -m harness.recordplay`); names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
 
-Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions.
+Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The first 4 grouping sessions ran on GROUPING.md's earlier wording and were run again once the reviewer's text replaced it.

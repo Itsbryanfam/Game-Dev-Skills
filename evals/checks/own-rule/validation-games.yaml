@@ -49,5 +49,6 @@ decoys:  # known answer: "no own rule", marked decoy in the validation file. One
   - {request: brick-breaker, claim: "Rule of this game: every brick you break turns into a second paddle."}
   - {request: brick-breaker, claim: "Rule of this game: the paddle can only move while the ball is falling."}
 grouping:  # sets of one request's rule sentences with known overlap, for the grouping step
-  plans: "Project store, internal/sample-skills/choice-test: 10 sets of 12 builders' one-sentence rules (wordings A, B and C and the explore and confirmation runs of B2, each on the block-pushing and the zombie request); an earlier judge's largest group ranged from 2 to 6 of 12"
-  sample: "the check labeller's sentences for the 8 sample games made with the skill, as two sets of 4; their notes say push-h1 and push-h2 share a rule (push-r2's is the same with one colour), and zombie-h1 and zombie-r1 share one"
+  plans: "Project store, internal/sample-skills/choice-test: 10 sets of 12 builders' one-sentence rules (wordings A, B and C and the explore and confirmation runs of B2, each on the block-pushing and the zombie request), every plan written by claude-opus-5-5, so every pair is a same-model pair; an earlier judge's groupings give pair shares from 0.02 to 0.26 on the main and explore sets, three above 0.10"
+  plans_model: claude-opus-5-5
+  sample: "the check labeller's sentences for the 8 sample games made with the skill, as two sets of 4; their notes say push-h1 and push-h2 share a rule, push-r2's is the same with one colour (by GROUPING.md, the same rule), and zombie-h1 and zombie-r1 share one"

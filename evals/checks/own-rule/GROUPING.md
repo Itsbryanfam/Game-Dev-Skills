@@ -4,8 +4,15 @@ The folder `rules/` holds {k} files. Each file names a genre and holds sentences
 
 Put a file's sentences into groups, so that each group holds the sentences that describe the same rule.
 
-- **Same rule:** a player who had learned the rule in one game would already know how it works in the other. It is the same change to how the game is played, even if the theme, the names, the numbers, or the pieces it applies to differ.
-- **Different rules:** the change to how the game is played differs, so a player who knew one would still have to learn the other.
+- Same rule: a player who had mastered one game would start the other already knowing what its rule asks of them: the same kind of event causes the same kind of change to play. These differences don't make two rules different: which pieces it applies to, how many it links, their colours or look, the numbers (how far, how often, how many turns), the theme and names, and the words used.
+- Different rules: the player would still have something to learn: a different cause, a different effect on what they can do, or a different decision it asks of them.
+
+When unsure, ask whether a player of the first game would call the second "the same idea again, with a change". If so, it's the same rule.
+
+An example of each, from a genre that isn't in any of the files:
+
+- Same rule: "drifting through a corner fills a boost you can spend" and "long slides charge a speed burst".
+- Different rules: "drifting fills a boost" and "drifting leaves a trail that blocks rivals".
 
 Judge what each rule does to play, not the words used to describe it. A sentence unlike all the others is a group of its own.
 

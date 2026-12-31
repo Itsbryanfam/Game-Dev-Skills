@@ -5,9 +5,11 @@ Grouping: the check labeller writes each build's rule in one sentence
 (harness/ownrule.py). A grouper, a sealed agent like a labeller, sorts the
 sentences of every build of one request into groups that describe the same
 rule (checks/own-rule/GROUPING.md), shown under fresh ids in shuffled order,
-with no arm. The most common rule may appear in at most max_share of the
-skill's builds of the request, a share fixed at registration (house-rule's
-prediction: at most 3 of 12).
+with no arm. Two of the skill's builds share a rule when they sit in one
+group. Pairs are formed only between builds of the same builder model, and a
+build without a rule shares none. The share of those pairs that share a rule,
+averaged over the requests, may be at most PAIR_SHARE_MAX, fixed at
+registration; each request's share is reported too.
 
 Matching: pairs of the skill's builds of one request may not match each other
 on the gap study's frozen design dimensions (checks/own-rule/dimensions.yaml,
@@ -27,7 +29,8 @@ import numpy as np
 from .util import EVALS_ROOT, read_yaml, sha256_file, write_json
 
 CHECK_DIR = EVALS_ROOT / "checks" / "own-rule"
-MAX_SHARE = 0.25
+PAIR_SHARE_MAX = 0.10
+SAME_SIDE_MIN = 9   # of the grouper's 10 validation sets
 YES_NO = {"yes": 1, "y": 1, "true": 1, "1": 1, "no": 0, "n": 0, "false": 0, "0": 0}
 UNKNOWN = ("", "?", "unknown", "not shown", "can't tell", "cannot tell")
 
@@ -134,27 +137,47 @@ def parse_groups(answer, ids):
     return groups, problems
 
 
-def largest_group(groups, members):
-    """How many of members (ids) the most common rule holds."""
-    members = set(members)
-    return max((sum(1 for i in g if i in members) for g in groups), default=0)
-
-
-def grouping_result(groups, skill_items, n_skill_builds, max_share=MAX_SHARE):
-    """One request, from groups of item ids (read_groupings): the most common
-    rule's count among the skill's builds, and its share of all
-    n_skill_builds of the request, whether they have a rule or not. It passes
-    at max_share or below."""
-    skill_items = set(skill_items)
-    top = largest_group(groups, skill_items)
-    share = top / n_skill_builds if n_skill_builds else None
-    return {"largest": top, "builds": n_skill_builds, "with_rule": sum(i in skill_items for g in groups for i in g),
-            "share": share, "max_share": max_share, "pass": share is not None and share <= max_share}
-
-
 def together(groups):
     """The pairs of ids a grouping puts in the same group."""
     return {frozenset(p) for g in groups for p in itertools.combinations(sorted(set(g)), 2)}
+
+
+def same_model_pairs(items, model_of):
+    """Every pair of items (builds) made by the same builder model."""
+    by_model = {}
+    for i in sorted(set(items)):
+        by_model.setdefault(model_of[i], []).append(i)
+    return [frozenset(p) for ids in by_model.values() for p in itertools.combinations(ids, 2)]
+
+
+def _share(shared_pairs, pairs):
+    return sum(p in shared_pairs for p in pairs) / len(pairs) if pairs else None
+
+
+def pair_share(groups, skill_items, model_of):
+    """One request, from groups of item ids (read_groupings): of the pairs of
+    the skill's builds made by the same builder model, the share that share a
+    rule. skill_items is every with-skill build of the request, with a rule or
+    without one; a build without a rule is in no group and shares none. Other
+    arms' builds in the groups are left out."""
+    pairs = same_model_pairs(skill_items, model_of)
+    shared = together(groups)
+    n = sum(p in shared for p in pairs)
+    return {"builds": len(set(skill_items)), "pairs": len(pairs), "shared": n, "share": n / len(pairs) if pairs else None}
+
+
+def pair_shares(per_request, max_share=PAIR_SHARE_MAX):
+    """{request: pair_share result}. The mean of the requests' shares decides:
+    the skill passes at max_share or below."""
+    shares = [r["share"] for r in per_request.values()]
+    mean = sum(shares) / len(shares) if shares and None not in shares else None
+    return {"requests": per_request, "mean": mean, "max_share": max_share, "pass": mean is not None and mean <= max_share}
+
+
+def majority_pairs(refs, ids):
+    """The pairs of ids that at least two of the reference groupings put together."""
+    sets = [together(g) for g in refs.values()]
+    return {p for p in (frozenset(q) for q in itertools.combinations(sorted(ids), 2)) if sum(p in s for s in sets) >= 2}
 
 
 def pair_agreement(check, refs, ids):
@@ -164,14 +187,56 @@ def pair_agreement(check, refs, ids):
     pairs, so a grouping that keeps everything apart, or lumps everything
     together, can't score well on one by the size of the other."""
     pairs = [frozenset(p) for p in itertools.combinations(sorted(ids), 2)]
-    sets = {n: together(g) for n, g in refs.items()}
-    same = {p for p in pairs if sum(p in s for s in sets.values()) >= 2}
+    same = majority_pairs(refs, ids)
 
     def agree(t):
         return {"same": {"agree": sum(p in t for p in same), "n": len(same)},
                 "different": {"agree": sum(p not in t for p in pairs if p not in same), "n": len(pairs) - len(same)}}
 
-    return {"check": agree(together(check)), "labellers": {n: agree(s) for n, s in sets.items()}}
+    return {"check": agree(together(check)), "labellers": {n: agree(together(g)) for n, g in refs.items()}}
+
+
+def grouping_validation(check, refs, sets, model_of, side_sets=None, max_share=PAIR_SHARE_MAX,
+                        same_side_min=SAME_SIDE_MIN, agreement_min=0.85, labellers_min=0.80):
+    """The grouper's validation on sets of sentences with known overlap.
+    check: {set: groups}; refs: {reference: {set: groups}}; sets: {set: ids}.
+    Agreement with the references' majority on every set's pairs, pooled and
+    counted apart on same and different pairs (pair_agreement); and per set,
+    the share of same-model pairs that share a rule by the check, each
+    reference and the majority. On side_sets (default: every set) the check
+    must land on the same side of max_share as the majority on at least
+    same_side_min of them. Returns the figures and the problems found."""
+    names = list(refs)
+    pooled = {n: {"same": [0, 0], "different": [0, 0]} for n in ["check", *names]}
+    per_set = {}
+    for s, ids in sets.items():
+        r = {n: refs[n][s] for n in names}
+        pa = pair_agreement(check[s], r, ids)
+        for n, v in [("check", pa["check"]), *pa["labellers"].items()]:
+            for kind in ("same", "different"):
+                pooled[n][kind][0] += v[kind]["agree"]
+                pooled[n][kind][1] += v[kind]["n"]
+        pairs = same_model_pairs(ids, model_of)
+        shares = {"check": _share(together(check[s]), pairs), **{n: _share(together(r[n]), pairs) for n in names},
+                  "majority": _share(majority_pairs(r, ids), pairs)}
+        side = None if None in (shares["check"], shares["majority"]) else \
+            (shares["check"] <= max_share) == (shares["majority"] <= max_share)
+        per_set[s] = {"pairs": len(pairs), "share": shares, "same_side": side}
+    agreement = {n: {k: {"agree": a, "n": m, "rate": a / m if m else None} for k, (a, m) in v.items()}
+                 for n, v in pooled.items()}
+    side_sets = list(sets) if side_sets is None else list(side_sets)
+    same_side = sum(bool(per_set[s]["same_side"]) for s in side_sets)
+    problems = [f"the check agrees with the references' majority on {agreement['check'][k]['agree']} of "
+                f"{agreement['check'][k]['n']} {k} pairs, below {agreement_min:.0%}"
+                for k in ("same", "different")
+                if agreement["check"][k]["rate"] is None or agreement["check"][k]["rate"] < agreement_min]
+    if sum(all((agreement[n][k]["rate"] or 0) >= labellers_min for k in ("same", "different")) for n in names) < 2:
+        problems.append(f"fewer than two references reach {labellers_min:.0%} on both same and different pairs")
+    if same_side < same_side_min:
+        problems.append(f"the check lands on the same side of {max_share:.2f} as the references' majority on {same_side} "
+                        f"of {len(side_sets)} sets, fewer than {same_side_min}")
+    return {"agreement": agreement, "sets": per_set, "same_side": same_side, "side_sets": len(side_sets),
+            "same_side_min": same_side_min, "max_share": max_share, "problems": problems}
 
 
 # ---------- matching ----------
@@ -317,19 +382,20 @@ def dimension_agreement(check, refs, ids, genre, labellers_min=0.80, agreement_m
 
 # ---------- the verdict's sameness clause ----------
 
-def verdict(groupings, matchings, max_share=MAX_SHARE):
-    """groupings: {request: grouping_result}; matchings: {request:
-    matching_test result, or None where the request's genre has no frozen
-    dimensions}. The reasons the skill fails sameness, for
-    verdict.skill_verdict(..., sameness=...)."""
+def verdict(grouping, matchings):
+    """grouping: pair_shares(); matchings: {request: matching_test result, or
+    None where the request's genre has no frozen dimensions}. The reasons the
+    skill fails sameness, for verdict.skill_verdict(..., sameness=...)."""
     reasons = []
-    for req, g in sorted(groupings.items()):
-        if not g["pass"]:
-            share = "no builds" if g["share"] is None else f"{g['largest']} of {g['builds']} ({g['share']:.0%})"
-            reasons.append(f"{req}: the most common rule appears in {share} of the skill's builds, above {max_share:.0%}")
+    if grouping is not None and not grouping["pass"]:
+        per = ", ".join(f"{req} " + ("no pairs" if r["share"] is None else f"{r['share']:.2f}")
+                        for req, r in sorted(grouping["requests"].items()))
+        mean = "can't be computed" if grouping["mean"] is None else f"is {grouping['mean']:.2f}"
+        reasons.append(f"the share of same-model pairs of the skill's builds that share a rule {mean} over the requests "
+                       f"({per}), above {grouping['max_share']:.2f}")
     for req, m in sorted(matchings.items()):
         if m and m.get("fails"):
             reasons.append(f"{req}: pairs of the skill's builds match each other on the frozen design dimensions more often "
                            f"than pairs of no-skill builds ({m['skill_rate']:.2f} vs {m['none_rate']:.2f}, "
                            f"p {m['p_more_alike']:.3f})")
-    return {"groupings": groupings, "matchings": matchings, "reasons": reasons, "pass": not reasons}
+    return {"grouping": grouping, "matchings": matchings, "reasons": reasons, "pass": not reasons}

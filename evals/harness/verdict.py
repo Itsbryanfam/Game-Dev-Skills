@@ -571,9 +571,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     target check, and a prediction that says whether the skill is a fix or a
     taste skill. agent_play: panel_cmd.preference_for(); by default the run in
     <out>/agent-play/<skill>-vs-<none>, if there is one. sameness, for a taste
-    skill, is harness/sameness.py's result: its builds of one request may not
-    converge on one rule, nor match each other more often than no-skill builds
-    do."""
+    skill, is harness/sameness.py's result: its builds of one request by the
+    same builder model may not share a rule too often, nor match each other
+    more often than no-skill builds do."""
     from . import panel_cmd, registry
     from .skills import load_skill
 
