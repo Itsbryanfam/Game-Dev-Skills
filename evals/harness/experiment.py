@@ -180,6 +180,8 @@ class Experiment:
 
     SEALED_WRAPPER = """{rule}
 
+{no_questions}
+
 {prompt}
 ## Where to put it
 
@@ -222,7 +224,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             if self.cell(j).get("retired"):
                 continue
             branch = sealed.new_branch()
-            text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
+            text = self.SEALED_WRAPPER.format(rule=sealed.RULE, no_questions=sealed.NO_QUESTIONS,
+                                              prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
                                               hand_in=sealed.hand_in(branch, "the `game/` folder"),
                                               started_rule=sealed.STARTED_RULE)
             bad = blinding_violations(text)

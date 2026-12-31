@@ -41,7 +41,9 @@ def push_label_set(strips_dir, question_path, branch, repo):
     try:
         shutil.copytree(Path(strips_dir) / "strips", tree / "strips")
         n = len(list((tree / "strips").glob("*.jpg")))
-        (tree / "TASK.md").write_text(Path(question_path).read_text().replace("{n}", str(n)))
+        from .sealed import NO_QUESTIONS
+
+        (tree / "TASK.md").write_text(Path(question_path).read_text().replace("{n}", str(n)).rstrip() + "\n\n" + NO_QUESTIONS + "\n")
         run = lambda *a, cwd=tree: subprocess.run(list(a), cwd=cwd, check=True, capture_output=True)
         run("git", "init", "-q", "-b", "set")
         run("git", "add", "-A")

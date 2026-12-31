@@ -106,6 +106,11 @@ def new_branch():
     return f"cursor/w-{secrets.token_hex(4)}-6faa"
 
 
+# Every sealed agent's prompt carries this, so no question reaches a person.
+NO_QUESTIONS = ("Nobody can answer questions during this task. If anything is unclear, decide for yourself, go on, and "
+                "say what you chose in your final message.")
+
+
 def hand_in(branch, what):
     return (f"When you are done, run `git checkout -b {branch}`, commit {what} on it, and "
             f"`git push -u origin {branch}`. Do not open a pull request.")

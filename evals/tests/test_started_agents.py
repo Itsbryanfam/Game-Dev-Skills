@@ -143,6 +143,7 @@ def test_final_answer_is_the_text_after_the_last_call():
 
 
 def test_builders_are_told_how_to_start_an_agent():
-    text = Experiment.SEALED_WRAPPER.format(rule=RULE, prompt="Make a small game.\n", hand_in=sealed.hand_in(OWN, "the `game/` folder"),
-                                            started_rule=STARTED_RULE)
+    text = Experiment.SEALED_WRAPPER.format(rule=RULE, no_questions=sealed.NO_QUESTIONS, prompt="Make a small game.\n",
+                                            hand_in=sealed.hand_in(OWN, "the `game/` folder"), started_rule=STARTED_RULE)
     assert STARTED_RULE in text and "`same_vm`" in text and blinding_violations(text) == []
+    assert sealed.NO_QUESTIONS in text, "no question from a builder may reach a person"
