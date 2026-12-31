@@ -174,7 +174,21 @@ Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 
 
 ## 9. Trigger test
 
-`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each prompt from the skill's `trigger.yaml` goes to a fresh cloud agent started on that branch; the skill fired if its transcript shows a tool call opening the skill's `SKILL.md`. A probe agent first confirms the skills were installed. No key is needed.
+`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each skill goes in whole, as an agent gets it: `SKILL.md`, `references/` and the rest of its folder, but never `prediction.yaml`, `trigger.yaml` or `CARD.md`, which would give the test away. A skill whose `trigger.yaml` names a `router` is reached only through that router, so the router goes in beside it and the skill is tested through it (ship rule, `trigger`).
+
+The test runs in one of two setups (`setup` in `prepare`):
+
+- `description_only`: the skills alone.
+- `always_on_line`: the skills and the stack's always-on line, the way a user's project carries it: each `.mdc` in the stack's `rules/` folder as a Cursor project rule in `.cursor/rules/`. The rule must be always applied. `agents_md=True` also writes its line to `AGENTS.md`, for agents that read only that file.
+
+Each prompt from the skill's `trigger.yaml` goes to a fresh cloud agent started on that branch. The skill fired if its transcript shows a tool call opening the skill's own folder: opening the router alone doesn't count, and calls into the skills folder that name no skill (listings, globs) are listed for review. A probe agent first lists the project skills it was given and quotes the project rules, which shows whether the line loaded. The results give each kind of prompt's fire rate against the ship rule's limits and, with a router, how often the router was opened and whether the skill was reached through it. The agent sees the branch name, so name it after the game, never the test. No key is needed.
+
+```python
+from harness import trigger_cloud as tc   # from evals/
+tc.prepare(SKILL_DIR, "fixtures/rock-dodge-browser", BRANCH, OUT, setup="always_on_line")
+# one cloud agent per task in OUT/tasks.json, started on BRANCH; OUT/agents.json maps task id -> agent id
+tc.score(OUT, FETCH_DIRS)   # batch-fetch-details run folders; writes OUT/trigger-results.json
+```
 
 ## Optional extras
 
