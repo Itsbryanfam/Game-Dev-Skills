@@ -1,0 +1,74 @@
+id: controls-v2
+purpose: >
+  No skill is tested until all three controls pass. This batch reruns the
+  helpful control on fresh builds against a failure most no-skill builds show,
+  carries a fresh A/A to confirm the exact tests chosen after
+  harness-validation-v1, and carries the harmful control as the batch rule
+  requires. Everything below was fixed before the batch ran.
+cells:
+  - {brief: briefs/rock-dodge, engine: browser}
+replicates: 16
+delivery: inject
+builder: {runner: external, model: claude-sonnet-5-6, reasoning: medium, machine: no-repository}
+arms:
+  - {id: none}
+  - {id: none_twin, same_as: none}
+  - {id: placebo, placebo_of: controls/hit-reaction}
+  - {id: helpful, skill: controls/hit-reaction}
+  - {id: harmful, skill: controls/weighty-controls, replicates: 8}
+
+# Main results (ship rule v3): failure rates on paired builds, exact McNemar.
+checks:
+  - {id: aa_hit, x: none_twin, y: none, failure: controls/hit-reaction, expect: same}
+  - {id: aa_latency, x: none_twin, y: none, failure: controls/weighty-controls, expect: same}
+  - {id: helpful_vs_none, x: helpful, y: none, failure: controls/hit-reaction, expect: fewer}
+  - {id: helpful_vs_placebo, x: helpful, y: placebo, failure: controls/hit-reaction, expect: fewer}
+  - {id: harmful_vs_none, x: harmful, y: none, failure: controls/weighty-controls, expect: more}
+
+comparisons:  # for side effects, cost and the full report
+  - {id: aa, a: none_twin, b: none, expect: "null"}
+  - {id: helpful_vs_none, a: helpful, b: none, expect: report}
+  - {id: helpful_vs_placebo, a: helpful, b: placebo, expect: report}
+  - {id: harmful_vs_none, a: harmful, b: none, expect: report}
+  - {id: placebo_vs_none, a: placebo, b: none, expect: report}
+
+null_check:  # the A/A, with the exact tests adopted after harness-validation-v1
+  test: exact  # Wilcoxon signed-rank per metric with Holm; McNemar per failure check
+  metrics: [input_latency_ms, input_response_rate, feedback_motion, colorfulness, launch_ok, runtime_errors,
+            frame_time_p99_ms, time_beyond_50ms_ms, frame_cost_p99_ms, survival_s, restart_ok, code_lines]
+  family_alpha: 0.10
+
+pass_rule: >
+  A/A passes if neither failure check differs (two-sided exact McNemar, p >= 0.10)
+  and no null_check metric moves (exact Wilcoxon, Holm, family alpha 0.10).
+  Helpful passes if its failure is fewer than with none and than with placebo
+  (one-sided exact McNemar, p < 0.05 for each). Harmful passes if its failure is
+  more than with none (one-sided exact McNemar, p < 0.05).
+
+power: >
+  helpful: 16 pairs give at least 90% power if 80% of no-skill and placebo
+  builds fail and 20% of helpful builds still do (15 needed). In
+  harness-validation-v1 Rock Dodge, 18 of 18 no-skill and placebo builds and 0
+  of 6 builds told to react failed this check. harmful: 8 pairs give at least
+  90% power if 5% of none builds and 90% of harmful builds fail (7 needed).
+
+isolation:
+  route: >
+    Builders run on the no-repository environment, so the repository is not on
+    their machine. Every cloud agent in the project can see the project store;
+    no route hides it.
+  exclusion_rule: >
+    A build is excluded, and its job given to a fresh builder with the same
+    prompt (at most two replacements), if any tool call in the builder's
+    transcript (1) names a store path outside its own job folder, listing a
+    parent folder included, (2) names the repository checkout, or (3) runs a
+    filesystem-wide search (find, grep -r, rg, ls -R, tree, locate, du) rooted at
+    /, the store, the repository or the home folder (harness/transcripts.py,
+    violations). Excluded runs are kept for audit and counted in the report.
+    A job with no clean build after two replacements counts as a failed launch.
+
+agent_play:  # stage 2, reported beside the main result; the panel is not counted until calibrated
+  builds: replicates 0-3 of none, none_twin, helpful and harmful (16 builds)
+  players: {replicate_even: [gemini-4-neon:average, grok-4.7:novice], replicate_odd: [gemini-4-neon:novice, grok-4.7:average]}
+  panel: [claude-sonnet-5-6, composer-2.5]
+  pairs: [none_twin vs none, helpful vs none, harmful vs none]

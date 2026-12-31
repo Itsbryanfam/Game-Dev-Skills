@@ -80,8 +80,11 @@ class Experiment:
         delivery = self.spec.get("delivery", "inject")
         for ci, cell in enumerate(self.cells):
             adapter = get_adapter(cell["engine"])
+            arm_reps = {a["id"]: int(a.get("replicates", self.spec["replicates"])) for a in self.spec["arms"]}
             for r in range(int(self.spec["replicates"])):
                 for arm_id, arm in self.arms.items():
+                    if r >= arm_reps[arm_id]:
+                        continue
                     job = {
                         "id": opaque_id(8),
                         "cell": ci,

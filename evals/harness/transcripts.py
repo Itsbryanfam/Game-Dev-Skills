@@ -16,6 +16,40 @@ from .tokens import count_tokens
 PATH_RE = re.compile(r"/cursor/stores/[^\s'\"`]+|/workspace[^\s'\"`]*|~/[^\s'\"`]+")
 
 
+WIDE_SEARCH = re.compile(r"(?:^|[;&|(\s])(?:find|grep\s+-[a-zA-Z]*r[a-zA-Z]*|rg|ls\s+-[a-zA-Z]*R[a-zA-Z]*|tree|locate|du)\s+(?:-[^\s]+\s+)*(/|/cursor|/workspace|~|\$HOME)(?:\s|$|/\s|/?\*)")
+REPO_READ = re.compile(r"(?:^|[\s'\"=])(/workspace(?!/agent-tools)(?:/[^\s'\"]*)?|/agent/repos[^\s'\"]*)")
+
+
+def violations(transcript_path, own_dir: str, store_root="/cursor/stores", repo_paths=("/workspace", "/agent/repos")):
+    """Pre-registered exclusion rule for builders (experiments/controls-v2.yaml).
+
+    A run breaks isolation if any tool call
+      1. names a store path outside the builder's own job folder (listing a
+         parent folder counts),
+      2. names the repository checkout, or
+      3. runs a filesystem-wide search (find, grep -r, rg, ls -R, tree, locate,
+         du) rooted at /, the store, the repo or the home folder.
+    Returns the offending calls; an empty list means the run stands."""
+    t = json.loads(Path(transcript_path).read_text())
+    own = own_dir.rstrip("/")
+    found = []
+    for m in t.get("messages", []):
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls", []):
+            blob = json.dumps(c.get("tool_args", {}))
+            text = blob.replace("\\n", " ").replace('\\"', '"')
+            for p in re.findall(rf"{re.escape(store_root)}[^\s'\"`;|&)]*", text):
+                p = p.rstrip("/.,")
+                if not (p == own or p.startswith(own + "/")):
+                    found.append({"rule": "store outside own folder", "tool": c.get("tool_name"), "path": p[:200]})
+            for p in REPO_READ.findall(text):
+                found.append({"rule": "repository", "tool": c.get("tool_name"), "path": p[:200]})
+            if WIDE_SEARCH.search(text):
+                found.append({"rule": "wide search", "tool": c.get("tool_name"), "path": text[:200]})
+    return found
+
+
 def merge_into_runs(exp, agents: dict, fetch_dirs):
     """agents: job id -> cloud agent id. fetch_dirs: batch-fetch-details run
     directories (index.json plus <agent>/transcript.json)."""

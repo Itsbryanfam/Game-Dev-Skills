@@ -1,0 +1,27 @@
+# Helpful control v2. Pre-registered before its batch (experiments/controls-v2.yaml).
+hypothesis: >
+  Unaided builds show no strong reaction when the player is hit; a plain
+  instruction to flash, shake and burst particles on a hit removes that
+  failure, and generic advice of the same length does not.
+target_failure:
+  description: a hit passes without a strong reaction on screen
+  # feedback_motion: screen change in the 0.6 s after a hit or game over,
+  # relative to the 0.6 s before. In harness-validation-v1 Rock Dodge,
+  # no-skill and placebo builds measured 0.79 to 1.72 (18 of 18) and builds
+  # told to react measured 5.68 to 9.88 (6 of 6). 3.0 is the geometric
+  # midpoint (3.1), rounded down: a margin of 1.7x and 1.9x on either side.
+  check: {metric: feedback_motion, fails_when: ["<", 3.0]}
+  expect: fewer
+  unobserved: excluded   # a build with no hit during scripted play has no value; reported, not counted
+secondary:
+  metrics:
+    - {name: colorfulness, direction: increase}
+artifact_checks:
+  - id: hit_reaction_code
+    description: build code mentions shake, flash or particles
+    any_regex: ["(?i)shake", "(?i)flash", "(?i)particle"]
+    direction: increase
+guardrails:
+  - {name: launch_ok, direction: increase, margin: -0.1}
+placebo:
+  exclude_tags: [feedback, ui, art]
