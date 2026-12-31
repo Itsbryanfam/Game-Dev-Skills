@@ -41,6 +41,9 @@ input_plan:
     - {at: 5600, tap: Space, hold: 70, tag: after_click}
     - {at: 6000, tap: Space, hold: 70, tag: after_click}
     - {at: 6400, tap: Space, hold: 70, tag: after_click}
+    # Speed again, back to normal speed, so the round still ends inside the
+    # fire key's window below. It comes after the first click's 1.5 s window.
+    - {at: 6700, click: {button: '\bspeed'}, tag: button}
     - {at: 7000, click: {button: '\bupgrade'}, tag: button}
     - {at: 7600, tap: Space, hold: 70, tag: after_click}
     - {at: 8000, tap: Space, hold: 70, tag: after_click}
