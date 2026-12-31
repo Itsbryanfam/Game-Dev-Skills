@@ -24,7 +24,7 @@ A line there may skip the whole skill or only part of it: fresh-press still guar
 
 ## 3. Before hand-over, load `playtest` and follow it
 
-Run its checks together with every loaded skill's own checks.
+Run its checks together with the loaded skills' own checks. After a small change, run only the ones it could affect.
 
 ## 4. Put how to run the game in the project
 

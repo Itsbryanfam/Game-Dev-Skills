@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Playtest
 
-Running your game is not playing it. Builds break at the edges nobody visits, so play there before anyone else does. After a small requested change to a game already checked, run only the checks it could affect. A fix for a failing check still gets section 3's full recheck.
+Running your game is not playing it. Builds break at the edges nobody visits, so play there before anyone else does. After a small requested change to a game already checked, run only the checks it could affect, and skip the fresh checker unless one of them fails. A fix for a failing check gets section 3's full recheck.
 
 ## 1. Cheap checks first
 
