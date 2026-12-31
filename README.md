@@ -36,15 +36,15 @@ playtest carries notes for browser games, Godot 4, desktop windows and terminal 
 Agents do all the testing.
 
 - **The same requests, three ways.** Builders from two model families make the same small games with the skill, without it, and with generic advice of the same length, on two engines.
-- **A fix ships** when its failure turns up significantly less often than in both other groups, it raises no crashes, launch failures, frame hitches or other skills' failures, it still helps with the whole stack loaded, and agent players don't prefer the game without it.
-- **A taste skill also has to win.** Agent players from three model families play both builds blind, and they must prefer the games made with the skill. Their scores count only once they match people's ratings on games people have already rated. Until then a taste skill can look promising, but it can't ship.
+- **A fix ships** when it beats no skill and generic advice of the same length on its measured check, without making the other measured checks worse: crashes, launch failures, frame hitches and other skills' failures. It must also still help with the whole stack loaded.
+- **A skill for taste has no way to ship for now.** Agent players no longer decide anything, because we have no judge that matches people well enough on which game is better.
 - **Checks are written by someone other than the skill's author,** and count only once they agree with people or agents who label the games without knowing which build is which.
 - **Whether a skill fires is tested separately.** It must load on most requests it fits and almost never on near misses.
 - **Every verdict comes with a playable pair:** one build without the skill and one with it, picked by a rule set in advance. A skill that fails keeps its card, marked failed.
 
-What this can't show: whether people find a game more fun, beyond how well agent players match people's ratings.
+What this can't show: whether people find a game more fun.
 
-The harness's next version, in review in [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4), brings it in line with these rules.
+The harness's next version is in review in [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4).
 
 The harness is in `evals/` on `main`, merged from [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1) and [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2).
 
@@ -54,8 +54,7 @@ None of this is a verdict.
 
 - **Our baseline.** Two models each built the same six requested games (tower defense, zombie survival, platformer, roguelike, racer and Sokoban) with no skills, and every game was played with real input from first launch. The cards say what failed and how often.
 - **Top-rated small games beside ours.** Next to 12 top-rated jam games, an independent recount confirmed three differences. 9 of theirs have a rule of their own, and none of ours do. 8 of theirs have music, and 1 of ours does. And two of our games made for the same request matched on 81% of design choices, against 43% for two top-rated games of a genre. Teaching during play turned out not to be a difference: 7 of ours do it, and 6 of theirs.
-- **A first look at house-rule.** In sample builds on one model, every game made with the skill had a rule of its own, and none made without it did. An earlier wording let two builds land on the same rule. The current one lets a random number choose among eight drafts, and it has held in two preregistered planning runs, 72 new agents in all. In the first, Claude planned a block-pushing puzzle and a zombie survival game. In the second, Claude and grok-4.7 planned a jam game on a tide theme and a tower defense with the final text, which adds a line on fitting the request's theme. For each model and request, no rule appeared in more than 3 of 12 plans, and at least 11 of 12 plans' levels developed their rule; on the themed request, 12 of 12 Claude rules and 10 of 12 grok-4.7 rules fit the theme. These are plans, not finished games, the second run can't show that the theme line itself made a difference, and the variety comes from the random pick, because each model's drafts still overlap a lot.
-- **Calibrating the agent players.** Asked which of two games is more original, agent players matched people's ratings in 13 of 16 pairs. Asked which of two games sounds better, our agent judge was right in 4 of 8 pairs, no better than chance, so add-music waits.
+- **Calibrating the agent players.** Asked directly which game was more original, they matched people on 13 of 16 pairs. On which game is better, they matched on 7.5 of 12 in their second trial, where they needed 8, so they don't decide which skills ship.
 
 ## Sources
 
