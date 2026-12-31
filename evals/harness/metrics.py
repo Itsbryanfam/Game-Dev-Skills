@@ -243,14 +243,35 @@ def away_spans(compiled):
     return list(zip([a["t"] for a in acts if a.get("focus") == "away"], [a["t"] for a in acts if a.get("focus") == "back"]))
 
 
+def _change_span(states, cfg):
+    """[t, t + for_ms] from the first moment the state field `when.field`
+    takes the value `when.to`, searched within [from, to] when given."""
+    field, to = cfg["when"]["field"], cfg["when"]["to"]
+    lo, hi = float(cfg.get("from", float("-inf"))), float(cfg.get("to", float("inf")))
+    prev = None
+    for s in states:
+        v = s["v"].get(field)
+        if lo <= s["t"] <= hi and v == to and prev != to:
+            return [(s["t"], s["t"] + float(cfg["for_ms"]))]
+        prev = v
+    return []
+
+
 def fn_state_changed(ctx, cfg):
     """1 if any of the named fields of the game's state hook changed inside
     the window, 0 if none did, and None if it can't tell: no state samples,
-    or a named field the hook never reports in a window. The window is every
-    time away (`during: away`, the default) or [from, to] in ms; `after`
-    leaves out its first ms."""
+    no window, or a named field the hook never reports in a window. The
+    window is every time away (`during: away`, the default), [from, to] in ms
+    (`during: span`), or for_ms from when the game's state changes (`during:
+    change`, `when: {field, to}`); `after` leaves out its first ms."""
     states = [e for e in ctx["events"] if e["k"] == "state" and isinstance(e.get("v"), dict)]
-    spans = away_spans(ctx["compiled"]) if cfg.get("during", "away") == "away" else [(float(cfg["from"]), float(cfg["to"]))]
+    during = cfg.get("during", "away")
+    if during == "away":
+        spans = away_spans(ctx["compiled"])
+    elif during == "change":
+        spans = _change_span(states, cfg)
+    else:
+        spans = [(float(cfg["from"]), float(cfg["to"]))]
     if not states or not spans:
         return None
     unseen = False

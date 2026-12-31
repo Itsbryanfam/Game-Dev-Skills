@@ -25,7 +25,7 @@ state:
   screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
   hostiles: "every skeleton's position on the grid, in tiles, as [{x, y}]"
 input_plan:
-  duration_ms: 32000
+  duration_ms: 31800
   key_repeat: {delay_ms: 500, rate_hz: 30}
   steps:
     - {at: 1500, tap: Enter, hold: 80}
@@ -39,13 +39,15 @@ input_plan:
     - {from: 10000, to: 13500, hold_key: ArrowRight, tag: walk_hold}
     - {at: 14500, tap: KeyR, hold: 80, tag: restart}
     - {at: 15300, tap: Enter, hold: 80}
-    # Away for 5 s with a direction held; it is let go in the other window.
-    - {from: 16000, to: 18500, hold_key: ArrowUp, tag: away_hold}
-    - {away: {from: 17000, to: 22000}}
-    - {label: away, at: 17000}
-    - {label: back, at: 22000}
-    - {at: 23500, tap: ArrowLeft, hold: 100, tag: first_press}
-    - {every: {from: 24500, to: 31500, key: ArrowRight, period: [250, 700], hold: 90}}
+    - {every: {from: 16000, to: 22000, key: ArrowRight, period: [250, 700], hold: 90}}
+    - {at: 22500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 23200, tap: Enter, hold: 80}
+    # Last: away for 5 s with a direction held, let go in the other window,
+    # then 2 s back with no key, so a game that waits for its own key loses nothing.
+    - {from: 23800, to: 26300, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 24800, to: 29800}}
+    - {label: away, at: 24800}
+    - {label: back, at: 29800}
 metrics:
   turns_after_danger_wait: {fn: turns_after_danger, tag: wait_hold}
   turns_after_danger_walk: {fn: turns_after_danger, tag: walk_hold}

@@ -19,18 +19,17 @@ state:
   board: "the board as a list of 16 numbers, row by row, with 0 for the empty space"
   screen: "which screen is showing: \"title\", \"play\" or \"solved\""
 input_plan:
-  duration_ms: 26000
+  duration_ms: 25000
   key_repeat: {delay_ms: 500, rate_hz: 30}
   steps:
     - {at: 1500, tap: Enter, hold: 80}
-    - {monkey: {from: 2500, to: 8500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 200], gap: [150, 400]}}
-    # Away for 5 s with a direction held; it is let go in the other window.
-    - {from: 9000, to: 11500, hold_key: ArrowUp, tag: away_hold}
-    - {away: {from: 10000, to: 15000}}
-    - {label: away, at: 10000}
-    - {label: back, at: 15000}
-    - {at: 16500, tap: ArrowLeft, hold: 100, tag: first_press}
-    - {monkey: {from: 17000, to: 25500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 200], gap: [150, 400]}}
+    - {monkey: {from: 2500, to: 16500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 200], gap: [150, 400]}}
+    # Last: away for 5 s with a direction held, let go in the other window,
+    # then 2 s back with no key, so a game that waits for its own key loses nothing.
+    - {from: 17000, to: 19500, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 18000, to: 23000}}
+    - {label: away, at: 18000}
+    - {label: back, at: 23000}
 metrics:
   moved_while_away: {fn: moved_while_away, fields: [moves, board], after: 400}
   moved_after_return: {fn: moved_after_return, fields: [moves, board]}

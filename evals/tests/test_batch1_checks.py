@@ -160,4 +160,7 @@ def test_batch1_requests_compile_and_probe_while_playing(brief):
         assert back - a == 5000, "five seconds away, as the failure's check says"
         held = [e for e in plan["events"] if e.get("src") == "away_hold" and not e["down"]]
         assert held and a < held[0]["t"] < back, "the held key is let go in the other window"
+        assert not [e for e in plan["events"] if e["t"] >= back] and not [x for x in plan["actions"] if x["t"] > back], \
+            "the time away comes last, so a game that waits for its own key loses nothing after it"
+        assert plan["duration_ms"] - back >= 2000
     assert all(m["fn"] for m in b.metrics.values())
