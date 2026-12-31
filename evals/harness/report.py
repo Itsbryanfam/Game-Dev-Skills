@@ -42,20 +42,29 @@ def render(exp, res, reg):
             lines.append(f"- Amendment {am['at']}{' (' + am['file'] + ')' if am.get('file') else ''}: {am['reason']}")
     else:
         lines.append("Not registered: these results are exploratory.")
-    pb = res.get("position_bias_A")
-    lines += ["", f"{res['jobs']} builds, {res['judgments']} judge verdicts. The judge picked Game A in {_f(pb)} of {res.get('position_bias_n', 0)} non-tie overall answers (0.5 means no position preference).", ""]
+    # Batches under ship rule v4 and later carry `checks`; their controls come from
+    # verdict.control_verdicts, and the v3 verdicts, judge and human sections don't apply.
+    v3 = not exp.spec.get("checks")
+    lines += ["", f"{res['jobs']} builds."]
+    if res.get("judgments"):
+        pb = res.get("position_bias_A")
+        lines[-1] += (f" {res['judgments']} judge verdicts; the judge picked Game A in {_f(pb)} of "
+                      f"{res.get('position_bias_n', 0)} non-tie overall answers (0.5 means no position preference).")
+    lines.append("")
 
-    lines += ["## Verdicts", "", "| Comparison | Verdict | Pre-registered checks |", "|---|---|---|"]
-    for c in res["comparisons"]:
-        checks = "; ".join(f"{k['check']}: {k['result']}" for k in c["checks"] if k.get("primary")) or "none (reported only)"
-        lines.append(f"| {c['comparison']} ({c['x']} vs {c['y']}) | {verdict(c['checks'])} | {checks} |")
+    if v3:
+        lines += ["## Verdicts", "", "| Comparison | Verdict | Pre-registered checks |", "|---|---|---|"]
+        for c in res["comparisons"]:
+            checks = "; ".join(f"{k['check']}: {k['result']}" for k in c["checks"] if k.get("primary")) or "none (reported only)"
+            lines.append(f"| {c['comparison']} ({c['x']} vs {c['y']}) | {verdict(c['checks'])} | {checks} |")
 
-    lines += ["", "## Model judge win rates for the first arm", "",
-              "Win rate over pairs, each pair judged in both orders; an order flip counts as a tie. 90% intervals.", "",
-              "| Comparison | " + " | ".join(judge_mod.DIMENSIONS) + " | Length bias r |", "|---|" + "---|" * (len(judge_mod.DIMENSIONS) + 1)]
-    for c in res["comparisons"]:
-        cells = [_wr(c["judge"].get(d)) for d in judge_mod.DIMENSIONS]
-        lines.append(f"| {c['comparison']} | " + " | ".join(cells) + f" | {_f(c['judge'].get('length_bias_r'))} |")
+    if res.get("judgments"):
+        lines += ["", "## Model judge win rates for the first arm", "",
+                  "Win rate over pairs, each pair judged in both orders; an order flip counts as a tie. 90% intervals.", "",
+                  "| Comparison | " + " | ".join(judge_mod.DIMENSIONS) + " | Length bias r |", "|---|" + "---|" * (len(judge_mod.DIMENSIONS) + 1)]
+        for c in res["comparisons"]:
+            cells = [_wr(c["judge"].get(d)) for d in judge_mod.DIMENSIONS]
+            lines.append(f"| {c['comparison']} | " + " | ".join(cells) + f" | {_f(c['judge'].get('length_bias_r'))} |")
 
     lines += ["", "## Automated play: paired differences (first arm minus second)", "", "Mean difference [90% interval].", "",
               "| Comparison | " + " | ".join(SHOW_METRICS) + " |", "|---|" + "---|" * len(SHOW_METRICS)]
@@ -79,15 +88,16 @@ def render(exp, res, reg):
         lines += ["", "Token counts are estimates: the cloud-agent runner exposes no usage. Input is prompt tokens times model turns (the prompt stays in context every turn; the agent's system prompt and tool results are not counted). Output is visible assistant text and tool arguments plus the tokens of the code in the build, a floor because rewrites are not seen."]
 
     human_rows = [c for c in res["comparisons"] if c.get("human")]
-    lines += ["", "## Human picks", ""]
     if human_rows:
-        lines += ["| Comparison | First arm picked | 90% interval | One-sided p |", "|---|---|---|---|"]
+        lines += ["", "## Human picks", "", "| Comparison | First arm picked | 90% interval | One-sided p |", "|---|---|---|---|"]
         for c in human_rows:
             h = c["human"]
             lines.append(f"| {c['comparison']} | {h['rate']:.2f} (n={h['n']}) | [{h['lo']:.2f}, {h['hi']:.2f}] | {_f(h['p_one_sided'], 3)} |")
-    else:
-        lines.append("None yet. People playing blind decide; until their picks are in, nothing here passes a skill.")
+    elif v3:
+        lines += ["", "## Human picks", "", "None yet. People playing blind decide; until their picks are in, nothing here passes a skill."]
 
+    if not v3:
+        return "\n".join(lines) + "\n"
     lines += ["", "## All checks", ""]
     for c in res["comparisons"]:
         lines.append(f"**{c['comparison']}** ({c['pairs']} pairs){': ' + c['note'] if c.get('note') else ''}")

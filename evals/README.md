@@ -129,6 +129,8 @@ Measured on controls-v3's 92 builds (Sonnet 5.6, medium reasoning): a build's ow
 
 `experiments/harness-validation.yaml` (60 builds, registered before it ran) was the first batch. Its results stand as reported under ship rule v3, but under v4 it can't give a verdict: its registration was amended after the first dispatch. Raw results are in `results/harness-validation-v1/`; every batch is in `results/batches.md`.
 
+controls-v3 (92 builds, the three controls under v4) was held before play: its exclusion rule flagged 77 of 92 runs, every one a false alarm, which led to ship rule v5 and the parser-based rule. Its builds were played, labelled and analysed as a pilot of the rest of the pipeline. The pilot found no fault in play or labelling; it found that build minutes weren't recorded for sealed builds (and were timed to the end of the follow-up), and that the report carried the old rule's judge sections. Both are fixed. Its control results are reported next to its rerun's and never pooled with them.
+
 | Control | Main check (paired builds, exact McNemar) | Result under v3 |
 |---|---|---|
 | A/A | latency 0/12 vs 0/12; feedback 7/12 vs 3/12, p = 0.22. Registered 4-metric family: feedback_motion Holm p = 0.081 | fails under its registered family; passes only under the 14-metric family chosen afterwards |

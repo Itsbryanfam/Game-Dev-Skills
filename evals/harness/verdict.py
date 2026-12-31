@@ -424,7 +424,9 @@ def render_controls(res):
     if res.get("status") == "pilot" and res.get("registration"):
         lines.append("- Registration: " + "; ".join(res["registration"]) + ".")
     ex = res.get("exclusions", {})
-    if ex.get("by_arm"):
+    if ex.get("by_arm") and not any(r.get("decided", 1) for r in ex["by_arm"].values()):
+        lines += ["", "Exclusions: no exclusion decision is recorded for any run of this batch."]
+    elif ex.get("by_arm"):
         lines += ["", "Runs excluded under the isolation rule: " + "; ".join(
             f"{arm} {r['excluded']}/{r['runs']}" + ("" if r["p_above_none"] is None else f" (p above none {r['p_above_none']:.3f})")
             for arm, r in ex["by_arm"].items()) + "."]

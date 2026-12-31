@@ -195,3 +195,30 @@ def test_a_hook_that_matches_the_screen_agrees(tmp_path):
 def test_a_screen_that_lags_the_hook_disagrees(tmp_path):
     r = hookcheck.build_result(synthetic_play(tmp_path / "b", 150), 33.33)
     assert r["agrees"] is False and r["median_lag_ms"] > 100
+
+
+# Found by the pilot.
+def test_quote_text_finds_the_answer_to_the_follow_up():
+    from harness import sealed
+
+    assert sealed.QUOTE_MARK in sealed.QUOTE_PROMPT
+    t = {"messages": [{"role": "user", "text": "Make the game."}, {"role": "assistant", "text": "Done."},
+                      {"role": "user", "text": sealed.QUOTE_PROMPT}, {"role": "assistant", "text": "- Grep: none"}]}
+    assert sealed.quote_text(t) == "- Grep: none"
+    assert sealed.quote_text({"messages": t["messages"][:2]}) is None
+
+
+def test_build_minutes_count_the_build_turn_only(tmp_path):
+    from harness import transcripts
+
+    msgs = [{"role": "user", "text": "Make the game.", "timestamp_ms": "1000"},
+            {"role": "assistant", "tool_calls": [{"tool_name": "run_terminal_cmd", "tool_args": {"command": "ls"},
+                                                   "started_at_ms": "2000", "completed_at_ms": "3000"}],
+             "timestamp_ms": "3000", "completed_at_ms": "3000"},
+            {"role": "assistant", "text": "Done.", "timestamp_ms": "61000"},
+            {"role": "user", "text": "for the record: ...", "timestamp_ms": "400000"},
+            {"role": "assistant", "text": "- Grep: none", "timestamp_ms": "406000"}]
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"messages": msgs}))
+    s = transcripts.summarize(p)
+    assert s["build_s"] == 60.0 and s["first_ms"] == 1000 and s["turns"] == 2

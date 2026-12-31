@@ -239,9 +239,10 @@ Your working folder is the repository checkout. Put the finished game in a folde
         rows = {}
         for j in self.jobs():
             for a in j.get("attempts", []):
-                r = rows.setdefault(j["arm"], {"runs": 0, "excluded": 0})
+                r = rows.setdefault(j["arm"], {"runs": 0, "excluded": 0, "decided": 0})
                 r["runs"] += 1
                 r["excluded"] += int(bool(a.get("excluded")))
+                r["decided"] += int("excluded" in a)
         return rows
 
     def collect_external(self, dispatch_root):

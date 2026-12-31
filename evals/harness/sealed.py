@@ -43,6 +43,18 @@ QUOTE_PROMPT = (
 )
 
 
+QUOTE_MARK = "for the record: list every search"
+
+
+def quote_text(transcript):
+    """The agent's answer to QUOTE_PROMPT: its messages after the follow-up, or None."""
+    ms = transcript.get("messages", [])
+    idx = next((i for i, m in enumerate(ms) if m.get("role") == "user" and QUOTE_MARK in (m.get("text") or "")), None)
+    if idx is None:
+        return None
+    return "\n".join(m["text"] for m in ms[idx + 1:] if m.get("role") == "assistant" and m.get("text")) or None
+
+
 def new_branch():
     return f"cursor/w-{secrets.token_hex(4)}-6faa"
 

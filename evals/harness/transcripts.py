@@ -52,7 +52,9 @@ def violations(transcript_path, own_dir: str, store_root="/cursor/stores", repo_
 
 def merge_into_runs(exp, agents: dict, fetch_dirs):
     """agents: job id -> cloud agent id. fetch_dirs: batch-fetch-details run
-    directories (index.json plus <agent>/transcript.json)."""
+    directories (index.json plus <agent>/transcript.json). Build minutes and
+    tokens count the build's own turn only: a sealed builder is asked a
+    follow-up afterwards, and the time it waits for it is not build time."""
     from .analysis import code_files
     from .util import read_json, write_json
 
@@ -66,10 +68,14 @@ def merge_into_runs(exp, agents: dict, fetch_dirs):
         if agent not in index:
             continue
         meta, tpath = index[agent]
-        s = summarize(tpath, f"game-builds/{job}") if tpath.exists() else {}
+        s = summarize(tpath) if tpath.exists() else {}
         rpath = exp.out / "runs" / f"{job}.json"
-        run = read_json(rpath) if rpath.exists() else {"status": "missing"}
-        run["duration_s"] = round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)
+        run = read_json(rpath) if rpath.exists() else {"status": "built"}
+        if s.get("build_s") is not None:
+            run["duration_s"] = s["build_s"]
+            run["agent_start_s"] = round((s["first_ms"] - meta["createdAtMs"]) / 1000, 1)
+        else:
+            run["duration_s"] = round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)
         # Transcripts strip file-edit contents, so the code the builder wrote is
         # counted from the build itself: a floor, since rewrites are not seen.
         code = 0
@@ -85,7 +91,6 @@ def merge_into_runs(exp, agents: dict, fetch_dirs):
         run["tokens_are_estimates"] = True
         run["turns"] = s.get("turns")
         run["tool_calls"] = s.get("tool_calls")
-        run["outside_paths"] = s.get("outside_paths", [])
         run["agent"] = agent
         run["model"] = meta.get("originalModelName")
         write_json(rpath, run)
@@ -93,9 +98,15 @@ def merge_into_runs(exp, agents: dict, fetch_dirs):
     return out
 
 
-def summarize(transcript_path, own_dir: str):
+def summarize(transcript_path, own_dir: str | None = None):
+    """The build's own turn: everything before the second user message."""
     t = json.loads(Path(transcript_path).read_text())
     msgs = t.get("messages", [])
+    users = [i for i, m in enumerate(msgs) if m.get("role") == "user"]
+    first_ms = int(msgs[users[0]]["timestamp_ms"]) if users and msgs[users[0]].get("timestamp_ms") else None
+    msgs = msgs[: users[1]] if len(users) > 1 else msgs
+    stamps = [int(m.get("completed_at_ms") or m.get("timestamp_ms") or 0) for m in msgs]
+    end_ms = max(stamps) if stamps else None
     starts, ends, calls = [], [], []
     out_tokens = 0
     turns = 0
@@ -112,18 +123,21 @@ def summarize(transcript_path, own_dir: str):
             out_tokens += count_tokens(blob)
             calls.append(c.get("tool_name"))
             if c.get("started_at_ms"):
-                starts.append(c["started_at_ms"])
+                starts.append(int(c["started_at_ms"]))
             if c.get("completed_at_ms"):
-                ends.append(c["completed_at_ms"])
-            for p in PATH_RE.findall(blob):
-                if own_dir in p or p.startswith("/tmp"):
-                    continue
-                outside.append({"tool": c.get("tool_name"), "path": p[:200]})
+                ends.append(int(c["completed_at_ms"]))
+            if own_dir:
+                for p in PATH_RE.findall(blob):
+                    if own_dir in p or p.startswith("/tmp"):
+                        continue
+                    outside.append({"tool": c.get("tool_name"), "path": p[:200]})
     return {
         "turns": turns,
         "tool_calls": len(calls),
         "est_output_tokens": out_tokens,
         "active_s": round((max(ends) - min(starts)) / 1000, 1) if starts and ends else None,
+        "first_ms": first_ms,
+        "build_s": round((end_ms - first_ms) / 1000, 1) if first_ms and end_ms else None,
         "outside_paths": outside,
         "tools": sorted(set(calls)),
     }
