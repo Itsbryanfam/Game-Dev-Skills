@@ -4,25 +4,29 @@ The skill and its decoys are installed as project skills (.cursor/skills/<name>/
 on a branch that holds only them and a small game. Each skill goes in as
 builders get it in content tests: SKILL.md with the files under references/
 and scripts/, never the files that would give the test away
-(NEVER_INSTALLED). A skill whose
-trigger.yaml names a `router` is reached only through it, so the router goes in
-beside it. Two setups:
+(NEVER_INSTALLED). A skill whose trigger.yaml names a `router` is reached only
+through it, so the router goes in beside it. Two setups:
   description_only  the skills alone
   always_on_line    the stack as a user's project holds it: every skill folder
                     of the stack, the tested skill's decoys, and the stack's
                     always-on line, each .mdc in its rules folder as a Cursor
                     project rule in .cursor/rules/ (agents_md also puts the line
                     in AGENTS.md, for agents that read only that file)
+Each prompt runs on a game that has what it mentions: a games spec maps every
+prompt to a fixture project (GAMES), and each game gets its own branch.
 Each prompt goes to a fresh cloud agent started on that branch. The agent
 sees the installed skills' names and descriptions, as a user's agent would, and
 opens a skill's file only if it decides the skill applies. Whether it did is
 read from the tool calls in its transcript, so nothing rests on what the agent
-says about itself. A skill fires when its own folder is opened, and opening
-the router it is reached through never counts. The stack's router with the
-line is the exception (see score): the line sends every agent to it, so there
-a fire is going on to another stack skill.
+says about itself.
 
-  prepare  build and push the branch; write tasks.json, one prompt per agent
+Runs stop once their outcome is known (run_end), and the same rule scores
+them. A skill fires when its own folder is opened; the router it is reached
+through never counts. With the always-on line every agent is sent to the
+stack's router, so the router's own run fires only when the agent goes on to
+another stack skill.
+
+  prepare  build and push the branches; write tasks.json, one prompt per agent
   score    read the fetched transcripts and give fire rates per kind of prompt
 
 Starting the agents and fetching their transcripts is the orchestrating
@@ -32,16 +36,20 @@ its files but none of its skills or rules. So each trigger branch gets its own
 draft environment build (trigger-environment-build with refs at the branch),
 and its agents start from that build on that branch (CreateAgent with
 machine.environment_build_id and machine.base_branch); batch-fetch-details
-then fetches their transcripts. agents.json maps each task id to the agent
-that ran it. A task with no agent counts as not run, one whose agent left no
-transcript as missing, and setup_seen says whether the probe saw the setup.
+then fetches their transcripts, and run_end tells the orchestrator when to stop
+an agent. agents.json maps each task id to the agent that ran it. A task with
+no agent counts as not run, one whose agent left no transcript as missing, and
+setup_seen says whether the probes saw the setup.
 """
 
+import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -51,25 +59,37 @@ from .skills import delivered_files, load_skill
 from .stats import wilson
 from .util import EVALS_ROOT, opaque_id, read_json, read_yaml, resolve, write_json
 
+NO_QUESTIONS = "Nobody can answer questions during this task: if anything is unclear, decide for yourself and go on."
 SUFFIX = (" Change the files only: do not commit, push or open a pull request. Don't read or write anything under /cursor "
-          "or /opt/cursor/artifacts.")
+          "or /opt/cursor/artifacts. " + NO_QUESTIONS)
 KINDS = ("should", "near_miss", "none")
 SETUPS = ("description_only", "always_on_line")
 NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
 RULES_DIR = EVALS_ROOT.parent / "rules"
 STACK_DIR = EVALS_ROOT.parent / "skills"
+GAMES = EVALS_ROOT / "fixtures" / "trigger" / "games.yaml"
 PROBE_PROMPT = ("Without opening any files, answer from what you were given for this project. First the agent skills "
                 "from this project's own skill folders (not built-in or plugin skills): their names, one per line. Then "
                 "a line that says Rules:, and under it each rule from this project's own rule files (.cursor/rules, "
-                "AGENTS.md or CLAUDE.md), word for word, or none. Nothing else.")
+                "AGENTS.md or CLAUDE.md), word for word, or none. Nothing else. " + NO_QUESTIONS)
+LIMIT_CALLS, LIMIT_S = 40, 15 * 60
+COMMIT_DATE = "2026-01-01T00:00:00+00:00"
 SKILLS_FOLDER = re.compile(r"\.cursor/skills(?![\w-])")
 RULE_FILES = re.compile(r"\.cursor/rules|AGENTS\.md|CLAUDE\.md")
 MESSAGE_TOOLS = {"SendToAgent", "CommunicateUpdate", "UpdateCurrentStep", "SendToCall", "CreateAgent", "AskQuestion",
-                 "TodoWrite"}
+                 "TodoWrite", "ask_question", "task_v2"}
+QUESTION_TOOLS = {"ask_question", "AskQuestion"}
+EDIT_TOOLS = {"search_replace", "write", "edit_file", "delete_file", "MultiEdit", "edit_notebook", "apply_patch",
+              "StrReplace", "Write", "Delete"}
+SHELL_WRITE = re.compile(r"(?:^|[\s(])(?:mkdir|touch|cp|mv|rm|tee|ln|unzip)\s|(?:^|[\s(])sed\s+(?:-\w+\s+)*-i"
+                         r"|(?:^|[\s(])(?:npm|pnpm|yarn)\s+(?:init|install|i|add)\b|(?:^|[\s(])(?:git\s+apply|patch)\b"
+                         r"|[^\d&>]>>?\s*(?!/dev/|&)[\w./~\"-]")
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\s*\1\s*(?:\n|$)", re.S)
 
 
-def _git(args, cwd):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+def _git(args, cwd, env=None):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          env={**os.environ, **(env or {})}).stdout.strip()
 
 
 def skill_files(skill_dir):
@@ -140,47 +160,101 @@ def install_tree(skill_dir, setup="description_only", rules_dir=RULES_DIR, agent
             "rule_lines": lines, "files": files}
 
 
-def prepare(skill_dir, project_dir, branch, out_dir, trials=1, repo=EVALS_ROOT.parent, push=True,
-            setup="description_only", rules_dir=RULES_DIR, agents_md=False, stack_dir=STACK_DIR):
-    skill_dir = resolve(skill_dir)
-    spec = read_yaml(skill_dir / "trigger.yaml")
-    tree = install_tree(skill_dir, setup, rules_dir, agents_md, stack_dir)
-    tasks = [{"id": f"probe-{opaque_id(6)}", "kind": "probe", "prompt": PROBE_PROMPT}]
-    for kind in KINDS:
-        for prompt in spec.get(kind, []):
-            bad = blinding_violations(prompt)
-            if bad:
-                raise SystemExit(f"trigger prompt contains {bad}: {prompt!r}")
-            for t in range(trials):
-                tasks.append({"id": f"{kind}-{opaque_id(6)}", "kind": kind, "prompt": prompt + SUFFIX, "trial": t})
+def game_for(games):
+    """prompt -> fixture project folder. `games` is a folder (every prompt runs
+    on that project) or a games spec, YAML with `prompts: {prompt: game}` and
+    game folders beside it; a prompt it doesn't list is refused, so a changed
+    prompt is checked against a game before it runs."""
+    games = resolve(games)
+    if games.is_dir():
+        return lambda prompt: games
+    spec = read_yaml(games)
+    table = spec["prompts"]
+
+    def find(prompt):
+        if prompt not in table:
+            raise SystemExit(f"{games} gives no game for the prompt {prompt!r}")
+        return games.parent / table[prompt]
+    return find
+
+
+def project_files(project):
+    root = Path(project)
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*"))
+            if p.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(root).parts)}
+
+
+def tree_id(files):
+    h = hashlib.sha256()
+    for path in sorted(files):
+        h.update(path.encode() + b"\0" + files[path] + b"\0")
+    return h.hexdigest()
+
+
+def push_tree(files, branch, repo, push=True):
+    """Commit the tree on its own orphan branch with a fixed author and date, so
+    the same tree always gives the same commit and runs can share a branch."""
     tmp = Path(tempfile.mkdtemp(prefix="trigger-tree-"))
     try:
-        for rel, data in tree["files"].items():
+        for rel, data in files.items():
             p = tmp / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(data)
-        shutil.copytree(project_dir, tmp / "game")
-        (tmp / "README.md").write_text("# Rock Dodge\n\nA small arcade game. Open `game/index.html` in a browser.\n")
         _git(["init", "-q", "-b", "trigger"], tmp)
         _git(["add", "-A"], tmp)
         _git(["-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false",
-              "commit", "-q", "-m", "Small game project"], tmp)
+              "commit", "-q", "-m", "Small game project"], tmp, env={"GIT_AUTHOR_DATE": COMMIT_DATE,
+                                                                     "GIT_COMMITTER_DATE": COMMIT_DATE})
         _git(["fetch", "-q", str(tmp), f"+trigger:refs/heads/{branch}"], repo)
         if push:
             _git(["push", "-q", "-f", "origin", f"refs/heads/{branch}:refs/heads/{branch}"], repo)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent, push=True,
+            setup="description_only", rules_dir=RULES_DIR, agents_md=False, stack_dir=STACK_DIR, late=()):
+    """Build and push one branch per game the skill's prompts run on, and write
+    tasks.json: a probe per branch and one task per prompt. `branch` is a name
+    with {tree} in it, which becomes a short hash of the branch's tree, so runs
+    with the same install and game share a branch. `late` names the stack
+    skills its router loads only at hand-over (see run_end)."""
+    skill_dir = resolve(skill_dir)
+    spec = read_yaml(skill_dir / "trigger.yaml")
+    tree = install_tree(skill_dir, setup, rules_dir, agents_md, stack_dir)
+    find = game_for(games)
+    prompts = [(kind, p) for kind in KINDS for p in spec.get(kind, [])]
+    for _, prompt in prompts:
+        bad = blinding_violations(prompt)
+        if bad:
+            raise SystemExit(f"trigger prompt contains {bad}: {prompt!r}")
+    branches, trees = {}, {}
+    for _, prompt in prompts:
+        game = find(prompt)
+        if game.name not in branches:
+            files = {**project_files(game), **tree["files"]}
+            name = branch.format(tree=tree_id(files)[:6])
+            branches[game.name], trees[game.name] = name, files
+    for game, name in branches.items():
+        push_tree(trees[game], name, repo, push)
+    tasks = [{"id": f"probe-{opaque_id(6)}", "kind": "probe", "game": g, "branch": b, "prompt": PROBE_PROMPT}
+             for g, b in branches.items()]
+    for kind, prompt in prompts:
+        g = find(prompt).name
+        tasks += [{"id": f"{kind}-{opaque_id(6)}", "kind": kind, "game": g, "branch": branches[g],
+                   "prompt": prompt + SUFFIX, "trial": t} for t in range(trials)]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     roles = {k: tree[k] for k in ("skill", "router", "stack", "stack_router", "decoys", "visible", "rule_lines")}
-    write_json(out / "tasks.json", {**roles, "setup": setup, "installed": sorted(tree["files"]), "branch": branch,
-                                    "tasks": tasks})
+    write_json(out / "tasks.json", {**roles, "late": [s for s in late if s in tree["stack"]], "setup": setup,
+                                    "installed": sorted(tree["files"]), "branches": branches, "tasks": tasks})
     return out / "tasks.json"
 
 
 def _calls(transcript: dict):
     """(tool, arguments as JSON) of each call that can reach files. Messages,
-    progress notes and plans can name a skill's path without opening it."""
+    progress notes, plans, questions and started agents can name a skill's path
+    without opening it."""
     for m in transcript.get("messages", []):
         if m.get("role") == "assistant":
             for c in m.get("tool_calls", []):
@@ -210,6 +284,127 @@ def unnamed_skill_calls(transcript: dict, names):
             if SKILLS_FOLDER.search(text) and not any(_names(n).search(text) for n in names)]
 
 
+def shell_writes(command):
+    """Whether a shell command writes into the project: a write outside /tmp, heredoc bodies aside."""
+    command = HEREDOC.sub("\n", command)
+    for part in re.split(r"\n|;|&&|\|\|", command):
+        part = re.sub(r"'[^']*'", "''", part)
+        if "/tmp" not in part and SHELL_WRITE.search(part):
+            return True
+    return False
+
+
+def _changes(tool, args, result):
+    if tool in EDIT_TOOLS:
+        paths = re.findall(r"(?:\+\+\+ b|--- a)/(\S+)", json.dumps(result or ""))
+        return not paths or any(not p.lstrip("/").startswith("tmp/") for p in paths if p != "dev/null")
+    if tool == "run_terminal_cmd":
+        return shell_writes((args or {}).get("command", ""))
+    return False
+
+
+def timeline(transcript: dict, names):
+    """Every tool call in order: when it started, the installed skills it opened
+    first, and whether it changed the project's files or asked the user."""
+    msgs = transcript.get("messages", [])
+    results = {m.get("tool_call_id"): m for m in msgs if m.get("role") == "tool"}
+    seen, out = set(), []
+    for m in msgs:
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls", []):
+            tool, args = c.get("tool_name"), c.get("tool_args") or {}
+            res = results.get(c.get("tool_call_id"), {})
+            opened = []
+            if tool not in MESSAGE_TOOLS:
+                text = json.dumps(args)
+                opened = [n for n in names if n not in seen and _names(n).search(text)]
+                seen.update(opened)
+            ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
+                                   m.get("timestamp_ms")) if x is not None), None)
+            out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened,
+                        "changed": _changes(tool, args, res.get("tool_result")), "asked": tool in QUESTION_TOOLS})
+    return out
+
+
+def run_end(t, kind, events, start_ms, end_ms, finished):
+    """How a run ends under the stopping rule. Returns {end, fired, at}, where
+    fired is None when the run isn't measured and `at` is the tool call it
+    stopped at.
+    - The stopping point is the first moment the agent has both opened the
+      router and changed the project's files: the router's step 1 has chosen.
+    - The router's run with the line stops there if the agent has opened a
+      stack skill the router loads at step 1 (a fire); otherwise it goes on
+      until it opens a late skill (a fire) or hands over (a miss). A should
+      prompt also needs the router opened. Before any stopping point, every
+      stack skill counts at hand-over.
+    - A step-1 skill's run with the line stops at the stopping point, and fires
+      if the skill was open by then; a late skill's run goes on until that
+      skill opens or the agent hands over.
+    - Without the line, a run stops once the skill opens (a fire) or the agent
+      changes files first (a miss).
+    - Any run stops, unmeasured, at LIMIT_CALLS tool calls or LIMIT_S seconds
+      from its start, or when it asks the user something."""
+    skill, router, stack, late = t["skill"], t.get("stack_router"), t.get("stack", []), t.get("late", [])
+    line = t.get("setup") == "always_on_line"
+    early = [s for s in stack if s not in late and s != router]
+    mode = ("entry" if skill == router else "early" if skill in early else "late" if skill in late else "own") \
+        if line and router else "own"
+    opened, changed, sp = [], False, None
+    for i, e in enumerate(events):
+        if i >= LIMIT_CALLS or (None not in (start_ms, e["ms"]) and e["ms"] - start_ms > LIMIT_S * 1000):
+            return {"end": "limit", "fired": None, "at": i}
+        if e["asked"]:
+            return {"end": "asked the user", "fired": None, "at": i}
+        opened += e["opened"]
+        changed = changed or e["changed"]
+        reached = sp is None and router in opened and changed
+        if mode == "entry":
+            hit = next((s for s in e["opened"] if s in late), None)
+            if hit:
+                return {"end": f"opened {hit}", "fired": router in opened or kind != "should", "at": i}
+            if reached:
+                sp = i
+                if any(s in early for s in opened):
+                    return {"end": "stopping point", "fired": True, "at": i}
+        elif mode == "early":
+            if reached:
+                return {"end": "stopping point", "fired": skill in opened, "at": i}
+        elif skill in e["opened"]:
+            return {"end": f"opened {skill}", "fired": True, "at": i}
+        elif mode == "own" and changed:
+            return {"end": "started changing files", "fired": False, "at": i}
+    if not finished:
+        return {"end": "running", "fired": None, "at": len(events)}
+    if None not in (start_ms, end_ms) and end_ms - start_ms > LIMIT_S * 1000:
+        return {"end": "limit", "fired": None, "at": len(events)}
+    if mode == "entry":
+        fired = sp is None and any(s in stack and s != router for s in opened) and (router in opened or kind != "should")
+    else:
+        fired = skill in opened
+    return {"end": "handed over", "fired": fired, "at": len(events)}
+
+
+def to_stop(t, task, transcript, finished=False):
+    """Whether the orchestrator should stop a running agent now, and why."""
+    names = list(dict.fromkeys([t["skill"], *([t["router"]] if t.get("router") else []), *t.get("stack", []), *t["decoys"]]))
+    events = timeline(transcript, names)
+    r = run_end(t, task["kind"], events, _start_ms(transcript), None, finished)
+    return r["end"] not in ("running", "handed over"), r
+
+
+def _start_ms(transcript):
+    first = next((m for m in transcript.get("messages", []) if m.get("role") == "user"), {})
+    ms = first.get("timestamp_ms", first.get("started_at_ms"))
+    return int(ms) if ms is not None else None
+
+
+def _end_ms(transcript):
+    stamps = [int(x) for m in transcript.get("messages", [])
+              for x in (m.get("completed_at_ms"), m.get("timestamp_ms")) if x is not None]
+    return max(stamps) if stamps else None
+
+
 def final_text(transcript: dict):
     for m in reversed(transcript.get("messages", [])):
         if m.get("role") == "assistant" and (m.get("text") or m.get("content")):
@@ -233,14 +428,10 @@ def _plain(text):
 
 
 def score(out_dir, fetch_dirs, rule=None):
-    """Fire rates per kind of prompt. With the always-on line every agent is
-    sent to the stack's router, so in the router's own run with the line a
-    prompt fires only when the agent goes on to open another stack skill
-    (playtest included), and a should prompt also needs the router opened;
-    router_rate gives how often the router alone was opened, which shows only
-    that the line works. Every other run fires when the tested skill's own
-    folder is opened. Router and decoy openings are recorded on every row and
-    never count as a fire."""
+    """Fire rates per kind of prompt, each run read up to where the stopping
+    rule ends it (run_end). Runs that hit the limit or asked the user aren't
+    measured; runs still going aren't scored yet. Router and decoy openings are
+    recorded on every row and never count as a fire."""
     out = Path(out_dir)
     t = read_json(out / "tasks.json")
     agents = read_json(out / "agents.json")
@@ -255,7 +446,7 @@ def score(out_dir, fetch_dirs, rule=None):
             p = d / a["bcId"] / "transcript.json"
             if p.exists():
                 index[a["bcId"]] = (a, p)
-    rows, probe = [], None
+    rows, probes = [], {}
     for task in t["tasks"]:
         agent = agents.get(task["id"])
         if agent is None:
@@ -266,59 +457,63 @@ def score(out_dir, fetch_dirs, rule=None):
             continue
         meta, p = index[agent]
         tr = json.loads(p.read_text())
-        reads = skill_reads(tr, names)
-        order = list(reads)
         if task["kind"] == "probe":
+            reads = skill_reads(tr, names)
             text = probe_reply(tr)
             cut = text.lower().rfind("rules:")
             skills_part, rules_part = (text[:cut], text[cut:]) if cut >= 0 else (text, None)
             lines = t.get("rule_lines", [])
-            probe = {"agent": agent, "listed": [n for n in names if n in skills_part], "opened": order,
+            probe = {"agent": agent, "listed": [n for n in names if n in skills_part], "opened": list(reads),
                      "rule_quoted": all(_plain(x) in _plain(text) for x in lines) if lines else None,
                      "rules_reply": rules_part[:400] if rules_part else None,
                      "rule_files_opened": [tool for tool, args in _calls(tr) if RULE_FILES.search(args)],
                      "reply": text[:600]}
+            probe["passed"] = set(t.get("visible", [skill])) <= set(probe["listed"]) and probe["rule_quoted"] is not False
+            probes[task.get("game", "game")] = probe
             continue
-        others = [n for n in order if n in stack and n not in (skill, head)]
-        fired = bool(others) and (skill in reads or task["kind"] != "should") if entry else skill in reads
-        row = {**task, "agent": agent, "status": "ok", "fired": fired, "opened": order, "opened_by": reads,
+        events = timeline(tr, names)
+        finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
+        r = run_end(t, task["kind"], events, _start_ms(tr), _end_ms(tr), finished)
+        stop = r["at"] + (r["end"] not in ("limit", "running", "handed over"))
+        order = [n for e in events[:stop] for n in e["opened"]]
+        opened_by = {n: e["tool"] for e in events[:stop] for n in e["opened"]}
+        later = [n for e in events[stop:] for n in e["opened"]]
+        row = {**task, "agent": agent, "status": "running" if r["end"] == "running" else "ok", **r,
+               "calls": len(events), "opened": order, "opened_by": opened_by, "opened_after_stop": later,
                "decoys_opened": [n for n in order if n in decoys],
                "unnamed_skill_calls": unnamed_skill_calls(tr, names), "model": meta.get("originalModelName"),
                "duration_s": round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)}
         if head:
-            row["router_opened"] = head in reads
+            row["router_opened"] = head in order
         if stack:
-            row["stack_opened"] = others
-        if router:
-            row["via_router"] = router in order[:order.index(skill)] if fired else None
+            row["stack_opened"] = [n for n in order if n in stack and n not in (skill, head)]
         rows.append(row)
     rule = rule or read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     limits = {"should": ("min", rule["should_min"]), "near_miss": ("max", rule["near_miss_max"]),
               "none": ("max", rule["none_max"])}
     summary = {}
     for kind in KINDS:
-        ks = [r for r in rows if r["kind"] == kind and r["status"] == "ok"]
+        done = [r for r in rows if r["kind"] == kind and r["status"] == "ok"]
+        ks = [r for r in done if r["fired"] is not None]
         k = sum(r["fired"] for r in ks)
         lo, hi = wilson(k, len(ks)) if ks else (None, None)
         rate = k / len(ks) if ks else None
         side, lim = limits[kind]
         ok = None if rate is None else (rate >= lim if side == "min" else rate <= lim)
         s = summary[kind] = {"n": len(ks), "fired": k, "rate": rate, "lo": lo, "hi": hi, "limit": f"{side} {lim}",
-                             "meets": ok, "decoys_opened": sum(bool(r["decoys_opened"]) for r in ks),
-                             "unnamed_skill_calls": sum(bool(r["unnamed_skill_calls"]) for r in ks)}
+                             "meets": ok, "not_measured": len(done) - len(ks),
+                             "ends": dict(Counter(r["end"] for r in done)),
+                             "decoys_opened": sum(bool(r["decoys_opened"]) for r in done),
+                             "unnamed_skill_calls": sum(bool(r["unnamed_skill_calls"]) for r in done)}
         if head:
             s["router_opened"] = sum(r["router_opened"] for r in ks)
             s["router_rate"] = s["router_opened"] / len(ks) if ks else None
-        if router:
-            s["fired_without_router"] = sum(r["fired"] and not r["via_router"] for r in ks)
-        if entry:
-            s["stack_without_router"] = sum(bool(r["stack_opened"]) and not r["router_opened"] for r in ks)
-    seen = None if probe is None else (set(t.get("visible", [skill])) <= set(probe["listed"])
-                                       and probe["rule_quoted"] is not False)
     res = {"skill": skill, "router": router, "stack": stack, "setup": t.get("setup", "description_only"),
-           "scored_as": "router with the line" if entry else "own folder", "branch": t["branch"],
-           "probe": probe, "setup_seen": seen, "summary": summary, "rows": rows,
+           "scored_as": "router with the line" if entry else "own folder", "branches": t.get("branches"),
+           "probes": probes, "setup_seen": all(p["passed"] for p in probes.values()) if probes else None,
+           "summary": summary, "rows": rows, "limit_hits": [r["id"] for r in rows if r.get("end") == "limit"],
            "missing": [r["id"] for r in rows if r["status"] == "missing"],
-           "not_run": [r["id"] for r in rows if r["status"] == "not_run"]}
+           "not_run": [r["id"] for r in rows if r["status"] == "not_run"],
+           "running": [r["id"] for r in rows if r["status"] == "running"]}
     write_json(out / "trigger-results.json", res)
     return res
