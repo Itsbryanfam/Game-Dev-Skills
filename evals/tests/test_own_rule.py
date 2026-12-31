@@ -663,9 +663,33 @@ def test_8_of_10_sets_must_be_decided_and_the_check_may_miss_the_references_side
     out = sameness.grouping_validation(check, refs, sets, model_of)
     assert out["decided_sets"] == 7 and "7 of 10 sets are decided, fewer than 8" in out["problems"]
     assert all(out["sets"][f"set{k}"]["check_between"] for k in range(3))
-    plan_sets = [f"set{k}" for k in range(3, 10)]
-    out = sameness.grouping_validation(check, refs, sets, model_of, side_sets=plan_sets, decided_sets_min=7)
+    out = sameness.grouping_validation(check, refs, sets, model_of, fresh_sets=["set0", "set1", "set2"],
+                                       decided_sets_min=7)
     assert out["side_sets"] == 7 and not any("decided" in p for p in out["problems"])
+    assert out["fresh"]["decided_sets"] == 0
+
+
+def test_the_undecided_bar_holds_on_the_fresh_sets_alone_and_on_all_pairs_together():
+    check, refs, sets, model_of = validation_sets(n_sets=12)
+    refs["ref-b"]["set11"] = [[i] for i in sets["set11"]]
+    out = sameness.grouping_validation(check, refs, sets, model_of, fresh_sets=["set10", "set11"])
+    assert out["undecided"]["share"] == pytest.approx(1 / 12) and out["fresh"]["undecided"]["share"] == 0.5
+    assert out["problems"] == ["the deciding references disagree on 1 of the 2 pairs either groups together in the "
+                               "fresh sets (50%), above 15%: the question needs more work"]
+    check, refs, sets, model_of = validation_sets(n_sets=12)
+    for k in range(2):
+        refs["ref-b"][f"set{k}"] = [[i] for i in sets[f"set{k}"]]
+    out = sameness.grouping_validation(check, refs, sets, model_of, fresh_sets=["set10", "set11"])
+    assert out["fresh"]["undecided"]["share"] == 0 and out["undecided"]["share"] == pytest.approx(2 / 12)
+    assert any("2 of the 12 pairs either groups together (17%)" in p for p in out["problems"])
+
+
+def test_a_fresh_sets_side_is_reported_and_not_counted():
+    out = sameness.grouping_validation(*validation_sets(n_sets=14, flipped=2), fresh_sets=["set0", "set1"])
+    assert out["check_misses"] == [] and out["decided_sets"] == 12 and out["problems"] == []
+    assert out["fresh"]["check_misses"] == ["set0", "set1"] and out["fresh"]["decided_sets"] == 2
+    assert out["sets"]["set0"]["fresh"] and not out["sets"]["set2"]["fresh"]
+    assert out["fresh"]["agreement"]["same"] == {"agree": 0, "n": 2, "rate": 0.0}
 
 
 def test_lumping_or_splitting_everything_scores_on_only_one_kind_of_pair():

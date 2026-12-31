@@ -189,7 +189,29 @@ def decided_pairs(first, second, ids):
     return same, pairs - same - undecided, undecided
 
 
-def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_sets=None, max_share=PAIR_SHARE_MAX,
+def _agreement(tallies):
+    total = {}
+    for t in tallies:
+        for n, kinds in t.items():
+            for k, (a, m) in kinds.items():
+                total.setdefault(n, {}).setdefault(k, [0, 0])
+                total[n][k][0] += a
+                total[n][k][1] += m
+    return {n: {k: {"agree": a, "n": m, "rate": a / m if m else None} for k, (a, m) in v.items()}
+            for n, v in total.items()}
+
+
+def _undecided(entries, undecided_max, where=""):
+    n_und = sum(e["undecided_pairs"] for e in entries)
+    n_either = sum(e["either_same"] for e in entries)
+    share = n_und / n_either if n_either else None
+    problem = (f"the deciding references disagree on {n_und} of the {n_either} pairs either groups together{where} "
+               f"({share:.0%}), above {undecided_max:.0%}: the question needs more work"
+               if share is not None and share > undecided_max else None)
+    return {"pairs": n_und, "either_same": n_either, "share": share}, problem
+
+
+def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, fresh_sets=(), max_share=PAIR_SHARE_MAX,
                         agreement_min=0.85, undecided_max=UNDECIDED_MAX, decided_sets_min=DECIDED_SETS_MIN,
                         side_misses_max=SIDE_MISSES_MAX):
     """The grouper's validation on sets of sentences with known overlap.
@@ -203,25 +225,24 @@ def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_set
     Each set's share of same-model pairs that share a rule is worked out with
     its undecided pairs counted both ways (as different, then as the same):
     a set whose two shares fall on both sides of max_share is undecided. On
-    side_sets (default: every set), at least decided_sets_min must be
+    the sets whose overlap is known, at least decided_sets_min must be
     decided, and the check must be on the references' side on every decided
     set but at most side_misses_max. For an undecided set it is reported
-    whether the check's share lies between the two. Returns the figures and
-    the problems found."""
+    whether the check's share lies between the two.
+
+    fresh_sets were made after the question's wording last changed, and
+    nobody read them before they were grouped: the undecided bar holds on
+    their pairs on their own as well as on all pairs together, and their
+    sides are reported without counting toward the decided sets or the
+    misses. Returns the figures and the problems found."""
     others = [n for n in refs if n not in deciders]
-    tally = {n: {"same": [0, 0], "different": [0, 0]} for n in ["check", *others]}
-    either_same = undecided_n = 0
-    per_set, listed = {}, []
+    fresh = [s for s in sets if s in set(fresh_sets)]
+    per_set, listed, tallies = {}, [], {}
     for s, ids in sets.items():
         same, different, undecided = decided_pairs(refs[deciders[0]][s], refs[deciders[1]][s], ids)
-        either_same += len(same) + len(undecided)
-        undecided_n += len(undecided)
         grouped = {"check": together(check[s]), **{n: together(refs[n][s]) for n in others}}
-        for n, t in grouped.items():
-            tally[n]["same"][0] += len(same & t)
-            tally[n]["same"][1] += len(same)
-            tally[n]["different"][0] += len(different - t)
-            tally[n]["different"][1] += len(different)
+        tallies[s] = {n: {"same": [len(same & t), len(same)], "different": [len(different - t), len(different)]}
+                      for n, t in grouped.items()}
         first = together(refs[deciders[0]][s])
         for p in sorted(undecided, key=sorted):
             listed.append({"set": s, "pair": sorted(p), "grouped_by": deciders[0] if p in first else deciders[1],
@@ -229,9 +250,10 @@ def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_set
         pairs = set(same_model_pairs(ids, model_of))
         n, n_same, n_und = len(pairs), len(same & pairs), len(undecided & pairs)
         entry = {"pairs": n, "same": n_same, "undecided": n_und, "different": n - n_same - n_und,
+                 "either_same": len(same) + len(undecided), "undecided_pairs": len(undecided),
                  "share": n_same / (n - n_und) if n - n_und else None,
                  "bounds": [n_same / n, (n_same + n_und) / n] if n else None,
-                 "check_share": _share(grouped["check"], pairs)}
+                 "check_share": _share(grouped["check"], pairs), "fresh": s in fresh}
         low, high = entry["bounds"] or (None, None)
         entry["decided"] = low is not None and (low <= max_share) == (high <= max_share)
         if entry["decided"]:
@@ -240,16 +262,21 @@ def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_set
         elif low is not None:
             entry["check_between"] = low <= entry["check_share"] <= high
         per_set[s] = entry
-    agreement = {n: {k: {"agree": a, "n": m, "rate": a / m if m else None} for k, (a, m) in v.items()}
-                 for n, v in tally.items()}
-    side_sets = list(sets) if side_sets is None else list(side_sets)
+    agreement = _agreement(tallies.values())
+    side_sets = [s for s in sets if s not in fresh]
     decided = [s for s in side_sets if per_set[s]["decided"]]
     misses = [s for s in decided if not per_set[s]["check_on_side"]]
-    undecided_share = undecided_n / either_same if either_same else None
-    problems = []
-    if undecided_share is not None and undecided_share > undecided_max:
-        problems.append(f"the deciding references disagree on {undecided_n} of the {either_same} pairs either groups "
-                        f"together ({undecided_share:.0%}), above {undecided_max:.0%}: the question needs more work")
+    undecided_all, problem_all = _undecided(per_set.values(), undecided_max)
+    problems = [problem_all] if problem_all else []
+    fresh_report = None
+    if fresh:
+        undecided_fresh, problem_fresh = _undecided([per_set[s] for s in fresh], undecided_max, " in the fresh sets")
+        problems += [problem_fresh] if problem_fresh else []
+        fresh_decided = [s for s in fresh if per_set[s]["decided"]]
+        fresh_report = {"sets": fresh, "undecided": undecided_fresh,
+                        "agreement": _agreement(tallies[s] for s in fresh)["check"],
+                        "decided_sets": len(fresh_decided),
+                        "check_misses": [s for s in fresh_decided if not per_set[s]["check_on_side"]]}
     for k in ("same", "different"):
         a = agreement["check"][k]
         if a["rate"] is None or a["rate"] < agreement_min:
@@ -260,10 +287,9 @@ def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_set
     if len(misses) > side_misses_max:
         problems.append(f"the check is off the references' side of {max_share:.2f} on {len(misses)} decided sets "
                         f"({', '.join(misses)}), more than {side_misses_max}")
-    return {"deciders": list(deciders), "agreement": agreement,
-            "undecided": {"pairs": undecided_n, "either_same": either_same, "share": undecided_share, "list": listed},
+    return {"deciders": list(deciders), "agreement": agreement, "undecided": {**undecided_all, "list": listed},
             "sets": per_set, "decided_sets": len(decided), "side_sets": len(side_sets), "check_misses": misses,
-            "max_share": max_share, "problems": problems}
+            "fresh": fresh_report, "max_share": max_share, "problems": problems}
 
 
 # ---------- matching ----------
