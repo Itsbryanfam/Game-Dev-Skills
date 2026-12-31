@@ -35,10 +35,10 @@ PROTOCOL = {"panel_cmd": ("MAX_ATTEMPTS", "LOAD_PROBE_MS", "RECHECK_LOAD_MS", "G
                           "session_config", "collect", "game_access", "check", "_advance", "final_score", "part_score",
                           "_never_started", "recheck", "OWN_CODE", "INTERPRETERS", "SHELL_LOGIC", "PROGRAM_FILE",
                           "WRITE_PATH_KEYS", "WRITE_BODY_KEYS", "_Words", "_python_runs", "_program_file", "_wrote",
-                          "_run_file", "_shell_run", "_tests_output", "_shell_code", "own_code"),
+                          "_run_file", "_shell_run", "_tests_output", "_shell_code", "own_code", "_beyond_play"),
             "metrics": ("launch_check", "_responds", "_late_sample", "ERROR_TEXT", "LOADING_TEXT"),
             "panel": ("build_sum", "pair_pick"),
-            "exclusion": ("SHELLS", "WRAPPERS", "_unwrap", "_xargs_command"),
+            "exclusion": ("SHELLS", "WRAPPERS", "MESSAGE_TOOLS", "_unwrap", "_xargs_command"),
             "shellparse": ("RESERVED", "REDIR_OPS", "SEPARATORS", "parse", "_match_close", "_skip_dquote", "_Parser",
                            "_is_assignment")}
 CAL_DIR = EVALS_ROOT / "calibration"

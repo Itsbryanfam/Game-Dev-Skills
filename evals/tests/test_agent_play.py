@@ -524,6 +524,14 @@ def test_reading_the_game_itself_excludes_a_player():
     assert panel_cmd.game_access(t("python3 -c 'from harness.playkit import reveal'"))
     assert not panel_cmd.game_access(t("python3 play.py hold Right 500"))
     assert not panel_cmd.game_access(t("ls /tmp/play-t0a1b2c3d-1/shots"))
+    # what a player hands in describes the game, and can't open its files
+    notes = 'python3 play.py end --score 3 --notes "meditating to reveal hidden platforms" --progress "-" --handoff "the engine/physics feel floaty"'
+    assert not panel_cmd.game_access(t(notes))
+    assert not panel_cmd.game_access(t('python3 play.py originality --score 4 --rule "hold Down to reveal invisible platforms"'))
+    message = {"tool_name": "SendToAgent", "tool_args": {"agent_id": "parent", "message": "meditating reveal the platforms"}}
+    assert not panel_cmd.game_access({"messages": [{"role": "assistant", "tool_calls": [message]}]})
+    assert panel_cmd.game_access(t('python3 play.py type "$(cat session.json)"'))
+    assert panel_cmd.game_access(t("python3 play.py open > /tmp/x; cat session.json"))
 
 
 def test_players_are_told_to_play_the_game_themselves():

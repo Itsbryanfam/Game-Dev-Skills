@@ -651,17 +651,32 @@ def _index(fetch_dirs):
     return idx
 
 
+def _beyond_play(cmd):
+    """Shell text without what play.py commands are given: moves, notes and
+    answers say what the player saw, and can't open the game's files."""
+    words = []
+    for c in shellparse.parse(cmd):
+        argv = exclusion._unwrap(c.argv)
+        words += c.assigns + (argv[:2] if _python_runs(argv) == "play.py" else c.argv)
+        words += [r.target for r in c.redirects] + [r.body for r in c.redirects if r.body]
+    return " ".join(words)
+
+
 def game_access(transcript):
     """Calls that open, decode or search the game itself rather than playing it
-    through play.py: its packed files, its session file, or its unpacked copy."""
+    through play.py: its packed files, its session file, or its unpacked copy.
+    Messages, and what play.py commands are given, aren't read."""
     found = []
     for m in transcript.get("messages", []):
         if m.get("role") != "assistant":
             continue
         for c in m.get("tool_calls", []):
+            if exclusion.MESSAGE_TOOLS.match(c.get("tool_name") or ""):
+                continue
             args = c.get("tool_args")
             text = args if isinstance(args, str) else json.dumps(args)
-            hit = GAME_ACCESS.search(text or "")
+            cmd = args.get("command") if isinstance(args, dict) else None
+            hit = GAME_ACCESS.search(_beyond_play(cmd) if isinstance(cmd, str) else text or "")
             if hit:
                 found.append({"rule": "the game's own files", "tool": c.get("tool_name"), "text": (text or "")[:240]})
     return found
@@ -1321,7 +1336,7 @@ def status(run):
     counts = {}
     for s in st["sessions"].values():
         a = s["segments"][-1]["attempts"][-1]["status"] if s["segments"][-1]["attempts"] else "not started"
-        key = "done" if s["status"] == "done" else f"part {s['segments'][-1]['k']}: {a}"
+        key = s["status"] if s["status"] in ("done", "redone", "dropped") else f"part {s['segments'][-1]['k']}: {a}"
         counts[key] = counts.get(key, 0) + 1
     failed = {bid: b["load_check"]["why"] for bid, b in st["builds"].items() if not b["load_check"]["ok"]}
     return {"sessions": counts, "builds_failed_load": failed}
