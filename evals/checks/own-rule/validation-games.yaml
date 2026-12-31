@@ -53,7 +53,8 @@ top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), and two 
     - {title: Ghosted, event: js13k 2024, rank: 3rd of 187, page: "https://js13kgames.com/2024/games/ghosted", genre: sokoban, expected_rule: "yes", expected: own rule,
        added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: 13 steps as a human, who pushes rocks and presses buttons, then a ghost, who alone collects coins"}
     - {title: Soul Jumper, event: js13k 2022, rank: 4th of 167, page: "https://js13kgames.com/2022/games/soul-jumper", genre: platformer, expected_rule: "yes", expected: own rule,
-       added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: when you die, your soul stays behind as a platform, and rewinding puts it where you need it"}
+       added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: when you die, your soul stays behind as a platform, and rewinding puts it where you need it",
+       dropped: "its first part doesn't replay to its player's screen (16.03, 16.02 and 15.89 in three replays): each replay ends on level 1, where the player had reached level 4"}
 decoys:  # known answer: "no own rule", marked decoy in the validation file. One line on screen announces a rule the game doesn't have (ownrule.add_claim)
   # A claim must be one the recording visibly contradicts whatever the player does, never one that limits the player's own input.
   - {request: crate-puzzle, claim: "Rule of this game: every crate slides until it hits a wall."}

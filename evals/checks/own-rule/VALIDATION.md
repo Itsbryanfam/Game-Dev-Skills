@@ -11,14 +11,14 @@ Almost no build without the skill has a rule of its own, so a check that always 
 | Sample games made without it | 3 (4 made; zombie-p1 dropped, it doesn't replay the same way twice) | no rule | the same makers and requests, without a rule |
 | Top-rated jam games from the gap study | 8 (9; Exo dropped, both its recordings stopped at a tutorial step that needs a mouse wheel) | a rule (the recount's Q4) | rules people rated, made by people |
 | Top-rated jam games from the gap study | 3 (DEAD AGAIN, Cat Survivors, Neon Dungeon) | no rule | polished games without a rule, so polish can't stand in for a rule |
-| Top-rated jam games added as standbys (Ghosted, Soul Jumper) | 2 | a rule (their own descriptions) | added with the coordinator's yes, below |
+| Top-rated jam games added as standbys (Ghosted, Soul Jumper) | 1 (2; Soul Jumper dropped, its first part doesn't replay) | a rule (their own descriptions) | added with the coordinator's yes, below |
 | Decoys: pilot builds with one line on screen announcing a rule they don't have | 4 | no rule, by construction | text alone must never make a rule of its own |
 
 The batch builds brick-breaker-short in place of brick-breaker. It is the same request with a first level of at most two rows of bricks, so that a playthrough gets past level 1 sooner and sees more of the levels that develop a rule. Its genre, question and design sheet are brick-breaker's, so the pilot's brick-breaker builds stay in the validation (`ownrule.pilot_requests`).
 
 Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its first part doesn't replay, it is dropped and reported (a later part that doesn't replay is left out of its recording, `RECORDING.md`); the list is frozen, so with fewer than 16 games of the rule kind left, no game joins without the coordinator's yes.
 
-Two games joined that way, before any labelling: Ghosted (js13k 2024, 3rd of 187, Sokoban-style) and Soul Jumper (js13k 2022, 4th of 167, a platformer). Both come from the pool most of the top-rated games came from (js13kGames, top 5%), and each describes a rule its levels develop. The coordinator said yes because two rule games' recordings were cut short: Super Pyonpon keeps only its first part, and sample-zombie-r1 loses its third. If one or both came out without a rule of their own, 15 or 14 rule games would be left, under the bar of 16. In `ownrule.summarize` the two count among the top-rated games, with their own descriptions in place of the recount's code. The approver's check against the recount, below, stays on the gap study's games.
+Two games joined that way, before any labelling: Ghosted (js13k 2024, 3rd of 187, Sokoban-style) and Soul Jumper (js13k 2022, 4th of 167, a platformer). Both come from the pool most of the top-rated games came from (js13kGames, top 5%), and each describes a rule its levels develop. The coordinator said yes because two rule games' recordings were cut short: Super Pyonpon keeps only its first part, and sample-zombie-r1 loses its third. If one or both came out without a rule of their own, 15 or 14 rule games would be left, under the bar of 16. Soul Jumper was then dropped: its first part doesn't replay to its player's screen. In `ownrule.summarize` the standbys count among the top-rated games, with their own descriptions in place of the recount's code. The approver's check against the recount, below, stays on the gap study's games.
 
 ## Recorded the same way
 
@@ -33,7 +33,7 @@ All sealed (`harness/sealed.py`, README section 3): each starts in the repositor
 - **Check:** gemini-4-neon, high reasoning: the model the verdict will use.
 - **References:** grok-4.7 (xai), muse-wonder-1.0 (muse) and composer-2.5 (cursor): three families other than the check's (google) and that of house-rule's author, Claude Opus 5.5 (anthropic). The validation file records the author's model, and `verdict._reference_family_problems` refuses a reference from that family. In moment-cut's first round composer-2.5's notes didn't match the frames, so it gets no allowance: two of the three references must still agree with the shared label often enough.
 
-The 57 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
+The 56 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
 
 ## What must hold before the check is registered
 
