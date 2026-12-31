@@ -433,7 +433,8 @@ def test_never_started_parts_are_missing_and_played_again_with_a_longer_load(tmp
     with pytest.raises(SystemExit, match="never started"):
         panel_cmd.score(run, tmp_path / "truth.json", crit)
     assert panel_cmd.recheck(run, every)["ok"]  # it starts with a longer load: every playthrough is played again with it
-    assert panel_cmd.recheck(run, some)["step"] == "redo"  # only the family that couldn't start it plays again
+    redo = panel_cmd.recheck(run, some)  # only the family that couldn't start it plays again
+    assert redo["step"] == "redo" and redo["ok"] and redo["why"] == "xai played again with a 60 s load"
     st = panel_cmd.load_state(run)
     fresh = [(s["build"], s["family"]) for s in st["sessions"].values() if s["status"] == "active"]
     assert sorted(fresh) == sorted([(every, f) for f in P.FAMILIES] + [(some, "xai")])
@@ -441,7 +442,8 @@ def test_never_started_parts_are_missing_and_played_again_with_a_longer_load(tmp
     _played(st, {every: P.FAMILIES})  # with the longer load, still no player can start it: it fails, and its pair is replaced
     panel_cmd.save_state(run, st)
     assert panel_cmd.never_started(run) == {every: {"step": "fail", "families": sorted(P.FAMILIES)}}
-    assert panel_cmd.recheck(run, every)["step"] == "fail"
+    failed = panel_cmd.recheck(run, every)
+    assert failed["step"] == "fail" and not failed["ok"] and failed["why"].startswith("with a 60 s load: no player could start it")
     st = panel_cmd.load_state(run)
     pairs = {p["id"]: p for p in st["pairs"]}
     assert pairs["d1"]["status"] == "replaced" and pairs["d1"]["replaced_by"] == "d3" and pairs["d3"]["slot"] == 1

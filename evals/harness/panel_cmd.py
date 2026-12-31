@@ -1223,7 +1223,8 @@ def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
     if step["step"] == "recheck":
         res = load_check(b["play"], run / "builds" / bid / "recheck", b["seed"], b["viewport"], takeover_ms=load_ms)
         b["recheck"] = {**res, "load_ms": load_ms, "at": _now()}
-    if step["step"] == "redo" or (step["step"] == "recheck" and res["ok"]):
+    played = step["step"] == "redo" or (step["step"] == "recheck" and res["ok"])
+    if played:
         again = step["families"]
         for s in olds:
             if s["family"] in again:
@@ -1243,9 +1244,11 @@ def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
                     p["replaced_by"] = nxt["id"]
                     for side in ("a", "b"):
                         _new_sessions(st, nxt[side], nxt["stage"])
+    why = (f"{', '.join(step['families'])} played again with a {load_ms / 1000:.0f} s load" if played
+           else b["load_check"]["why"])
     save_state(run, st)
-    _log(run, op="recheck", build=bid, step=step["step"], families=step["families"], ok=res.get("ok"))
-    return {"step": step["step"], "families": step["families"], "ok": res.get("ok"), "why": res.get("why")}
+    _log(run, op="recheck", build=bid, step=step["step"], families=step["families"], ok=played, why=why)
+    return {"step": step["step"], "families": step["families"], "ok": played, "why": why}
 
 
 def _originality_report(pairs):
