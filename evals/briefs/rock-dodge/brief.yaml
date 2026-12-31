@@ -1,0 +1,47 @@
+id: rock-dodge
+title: Rock Dodge
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Rock Dodge.
+
+  The player steers a small ship along the bottom of the screen, moving left and right to dodge rocks that fall from the top. Rocks fall faster and more often as time goes on. The player earns points for every moment they survive. When a rock hits the ship, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the ship"
+  - "Enter or Space: start from the title screen"
+  - "R: restart the round at any time, including from the game-over screen"
+events:
+  start: "a round begins (from the title screen or after a restart)"
+  points: "the points total changes; include the new total as `v`"
+  hit: "a rock hits the ship"
+  game_over: "the round ends; include the points total as `points`"
+input_plan:
+  duration_ms: 42000
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    # Isolated presses from rest. These measure input latency.
+    - {at: 3000, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 4200, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 5400, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 6600, tap: ArrowRight, hold: 250, tag: probe}
+    # Four fresh rounds of seeded random play, identical for every arm of a
+    # replicate. R starts each round, so a round lasts at most about 8 seconds.
+    - {at: 8000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 8300, to: 15800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 16000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 16300, to: 23800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 24000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 24300, to: 31800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 32000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 32300, to: 39800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 40500, tap: KeyR, hold: 80, tag: restart}
+metrics:
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
+  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
+  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  points_max: {fn: max_field, event: points, field: v}
+  hits: {fn: count, event: hit}
+  feedback_motion: {fn: event_motion, events: [hit, game_over], window_ms: 600}

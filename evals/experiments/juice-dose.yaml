@@ -1,0 +1,25 @@
+id: juice-dose-v1
+purpose: >
+  Check the model judge against real players, not only against cases we made
+  obvious. Kao (2020, 3,018 players; source canon C2.1) found medium and high
+  juice beat both none and extreme. One reference build per engine is played at
+  none, medium and extreme juice; medium should beat the other two.
+cells:
+  - {brief: briefs/rock-dodge, engine: browser, fixture: fixtures/rock-dodge-browser}
+  - {brief: briefs/flag-hop, engine: godot, fixture: fixtures/flag-hop-godot}
+replicates: 6
+builder: {runner: scripted}
+judge: {backend: external, model: gemini-4-neon, sessions: 4}
+arms:
+  - {id: juice_none, fixture_config: {juice: 0}}
+  - {id: juice_medium, fixture_config: {juice: 1}}
+  - {id: juice_extreme, fixture_config: {juice: 2}}
+comparisons:
+  - {id: medium_vs_none, a: juice_medium, b: juice_none, expect: {judge: {overall: win}, metrics: {feedback_motion: increase}}}
+  - {id: medium_vs_extreme, a: juice_medium, b: juice_extreme, expect: {judge: {overall: win}}}
+  - {id: extreme_vs_none, a: juice_extreme, b: juice_none, expect: report}
+pass_rule: >
+  Passes if the judge's overall win rate for medium has its lower bound above
+  0.5 against none and against extreme. If medium loses to extreme, the judge
+  rewards "more" over "better" and must not be trusted on feel without human
+  calibration.

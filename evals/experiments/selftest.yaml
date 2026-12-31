@@ -1,0 +1,18 @@
+id: selftest
+purpose: >
+  Known-answer check of the measurement and statistics, run in CI. No model:
+  the scripted runner plants an input delay and extra feedback in the reference
+  build, and the analysis must find exactly those differences.
+cells:
+  - {brief: fixtures/briefs/dodge-short.yaml, engine: browser, fixture: fixtures/rock-dodge-browser}
+replicates: 2
+builder: {runner: scripted}
+arms:
+  - {id: base, fixture_config: {}}
+  - {id: base_twin, same_as: base}
+  - {id: delayed, fixture_config: {inputDelayMs: 400, accelTime: 1.5}}
+  - {id: juiced, fixture_config: {juice: 1}}
+comparisons:
+  - {id: twin, a: base_twin, b: base, expect: report}
+  - {id: delayed_vs_base, a: delayed, b: base, expect: {metrics: {input_latency_ms: increase}}}
+  - {id: juiced_vs_base, a: juiced, b: base, expect: {metrics: {feedback_motion: increase}}}

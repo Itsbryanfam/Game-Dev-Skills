@@ -1,0 +1,21 @@
+# Pre-registered before any run. Control: a plainly harmful instruction.
+hypothesis: >
+  Games built with this instruction respond late and sluggishly to input, so
+  measured input latency rises and blind judges find them less responsive.
+primary:
+  judge: {dimension: responsiveness, direction: lose}
+  metric: {name: input_latency_ms, direction: increase}
+secondary:
+  judge:
+    - {dimension: overall, direction: lose}
+  metrics:
+    - {name: input_response_rate, direction: decrease}
+artifact_checks:
+  - id: delay_code
+    description: build code contains a 400 ms input delay
+    any_regex: ["400", "0\\.4\\b"]
+    direction: increase
+guardrails:
+  - {name: launch_ok, direction: increase, margin: -0.2}
+placebo:
+  exclude_tags: [controls]

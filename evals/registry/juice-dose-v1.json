@@ -1,0 +1,34 @@
+{
+  "id": "juice-dose-v1",
+  "registered_at": "2026-12-31T11:20:10Z",
+  "git_commit": "ba5c14bb42bb5ca71e80228100e68ddc2b69dc35",
+  "replicates": 6,
+  "comparisons": [
+    "medium_vs_none",
+    "medium_vs_extreme",
+    "extreme_vs_none"
+  ],
+  "files": {
+    "spec": {
+      "path": "experiments/juice-dose.yaml",
+      "sha256": "f4f6b68bc9244386af54d56061d41080976295ea0e8c54ecf698a86467c1a9d1"
+    },
+    "brief:briefs/rock-dodge": {
+      "path": "briefs/rock-dodge/brief.yaml",
+      "sha256": "46e2b317e2299de03a53effdffea12ae07e114522c8bd484b756e22c18187a2b"
+    },
+    "brief:briefs/flag-hop": {
+      "path": "briefs/flag-hop/brief.yaml",
+      "sha256": "58c2ae05c7d8ad8d1c579b4b86c30c629c01c84a34b9beff76571f76b8aebcac"
+    },
+    "placebo_pool": {
+      "path": "placebo/generic-advice.yaml",
+      "sha256": "0e455d0afc66474a4f84a161d3c22de3d7101968ae0a13ab1f67a30613e2c699"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "a4f75c720c3797b2647cf46abffd32e6ba8ed800f20c4d00c709cdabcd5f6b45"
+    }
+  },
+  "harness_code_sha256": "0822c4254424f5145ffe7f3d2e7e4c538a13a8237500f8b577f2e7d9b7aac2e1"
+}

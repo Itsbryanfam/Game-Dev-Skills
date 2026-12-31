@@ -1,0 +1,14 @@
+id: pilot-baseline-v1
+purpose: >
+  Pilot the no-skill baseline once before the proving runs, to rule out ceiling
+  or floor effects for the controls (pstack Eval playbook, step 3). Not part of
+  any registered result.
+cells:
+  - {brief: briefs/rock-dodge, engine: browser}
+  - {brief: briefs/flag-hop, engine: godot}
+replicates: 1
+delivery: inject
+builder: {runner: external, model: claude-sonnet-5-6}
+arms:
+  - {id: none}
+comparisons: []

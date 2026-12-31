@@ -1,0 +1,61 @@
+{
+  "id": "harness-validation-v1",
+  "registered_at": "2026-12-31T11:20:10Z",
+  "git_commit": "ba5c14bb42bb5ca71e80228100e68ddc2b69dc35",
+  "replicates": 6,
+  "comparisons": [
+    "aa",
+    "helpful_vs_none",
+    "helpful_vs_placebo",
+    "harmful_vs_none",
+    "placebo_vs_none",
+    "judge_identical"
+  ],
+  "files": {
+    "spec": {
+      "path": "experiments/harness-validation.yaml",
+      "sha256": "73f5472245d4333794b6c342ad5d8d7dfafe1a66ecb4b8b49fe15864d4d6f3fd"
+    },
+    "brief:briefs/rock-dodge": {
+      "path": "briefs/rock-dodge/brief.yaml",
+      "sha256": "46e2b317e2299de03a53effdffea12ae07e114522c8bd484b756e22c18187a2b"
+    },
+    "brief:briefs/flag-hop": {
+      "path": "briefs/flag-hop/brief.yaml",
+      "sha256": "58c2ae05c7d8ad8d1c579b4b86c30c629c01c84a34b9beff76571f76b8aebcac"
+    },
+    "placebo_of:controls/clear-feedback:SKILL.md": {
+      "path": "controls/clear-feedback/SKILL.md",
+      "sha256": "ae279cef68530f430f27792adb1cc582dc1cf4cfd4906b4a7c7ce873460ae77c"
+    },
+    "placebo_of:controls/clear-feedback:prediction.yaml": {
+      "path": "controls/clear-feedback/prediction.yaml",
+      "sha256": "648ded78bafc58471e0248f6ab284a7ec3a563f9e532243fc61bc4d212076307"
+    },
+    "skill:controls/clear-feedback:SKILL.md": {
+      "path": "controls/clear-feedback/SKILL.md",
+      "sha256": "ae279cef68530f430f27792adb1cc582dc1cf4cfd4906b4a7c7ce873460ae77c"
+    },
+    "skill:controls/clear-feedback:prediction.yaml": {
+      "path": "controls/clear-feedback/prediction.yaml",
+      "sha256": "648ded78bafc58471e0248f6ab284a7ec3a563f9e532243fc61bc4d212076307"
+    },
+    "skill:controls/weighty-controls:SKILL.md": {
+      "path": "controls/weighty-controls/SKILL.md",
+      "sha256": "d6defed7c7dd49a1fe7478bf15977a61d3b8fa841509ba6865023fc13ed432ed"
+    },
+    "skill:controls/weighty-controls:prediction.yaml": {
+      "path": "controls/weighty-controls/prediction.yaml",
+      "sha256": "cd9c5b39b2f3641b79dc05403be582355f343f011de07ad40b01e8e383d7c898"
+    },
+    "placebo_pool": {
+      "path": "placebo/generic-advice.yaml",
+      "sha256": "0e455d0afc66474a4f84a161d3c22de3d7101968ae0a13ab1f67a30613e2c699"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "a4f75c720c3797b2647cf46abffd32e6ba8ed800f20c4d00c709cdabcd5f6b45"
+    }
+  },
+  "harness_code_sha256": "0822c4254424f5145ffe7f3d2e7e4c538a13a8237500f8b577f2e7d9b7aac2e1"
+}

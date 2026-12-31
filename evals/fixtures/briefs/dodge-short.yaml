@@ -1,0 +1,29 @@
+# Short version of briefs/rock-dodge for CI self-tests only.
+id: dodge-short
+title: Rock Dodge
+viewport: [960, 540]
+engines: [browser]
+brief: |
+  A short version of Rock Dodge used only to check the measurement pipeline.
+controls:
+  - "Left / Right arrow keys: move"
+  - "Enter: start; R: restart"
+events:
+  start: "a round begins"
+  points: "the points total changes"
+  hit: "a rock hits the ship"
+  game_over: "the round ends"
+input_plan:
+  duration_ms: 14000
+  steps:
+    - {at: 1000, tap: Enter, hold: 80}
+    - {at: 2000, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 3200, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 4400, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 5600, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 5900, to: 13000, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [200, 450]}}
+    - {at: 13300, tap: KeyR, hold: 80, tag: restart}
+metrics:
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  feedback_motion: {fn: event_motion, events: [hit, game_over], window_ms: 600}

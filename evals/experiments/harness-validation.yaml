@@ -1,0 +1,37 @@
+id: harness-validation-v1
+purpose: >
+  Prove the harness before anyone relies on it. Controls fixed in advance:
+  an A/A comparison of identical arms shows no difference, a plainly helpful
+  instruction wins on its predicted effect, and a plainly harmful one loses on
+  its predicted effect. Juice dose (source canon C2) runs as
+  experiments/juice-dose.yaml.
+cells:
+  - {brief: briefs/rock-dodge, engine: browser}
+  - {brief: briefs/flag-hop, engine: godot}
+replicates: 6
+delivery: inject
+builder: {runner: external, model: claude-sonnet-5-6, reasoning: medium}
+judge: {backend: external, model: gemini-4-neon, sessions: 8}
+arms:
+  - {id: none}
+  - {id: none_twin, same_as: none}
+  - {id: placebo, placebo_of: controls/clear-feedback}
+  - {id: helpful, skill: controls/clear-feedback}
+  - {id: harmful, skill: controls/weighty-controls}
+comparisons:
+  - {id: aa, a: none_twin, b: none, expect: "null"}
+  - {id: helpful_vs_none, a: helpful, b: none, expect: prediction}
+  - {id: helpful_vs_placebo, a: helpful, b: placebo, expect: prediction}
+  - {id: harmful_vs_none, a: harmful, b: none, expect: prediction}
+  - {id: placebo_vs_none, a: placebo, b: none, expect: report, note: "extra context alone"}
+  - {id: judge_identical, a: none, b: none, expect: report, note: "both sides are the same recording: checks judge position bias"}
+null_check:
+  judge: [overall, responsiveness, clarity, polish]
+  metrics: [input_latency_ms, feedback_motion, launch_ok, colorfulness]
+  family_alpha: 0.10
+pass_rule: >
+  A/A passes if no outcome in null_check differs (Holm-adjusted, family alpha
+  0.10). Helpful passes if its primary judge outcome and its primary metric both
+  pass against none and against placebo. Harmful passes if both primary outcomes
+  pass against none. These runs prove the automated and model-judge layers; the
+  human layer is proven when Bryan's picks on the same pairs come in.

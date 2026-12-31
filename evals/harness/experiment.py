@@ -1,0 +1,254 @@
+"""Experiment orchestration: plan -> build -> play -> judge -> analyze.
+
+Layout of an experiment's output directory (kept private until builds are in,
+because it maps opaque job ids to arms):
+
+  state/experiment.json   resolved spec, arm descriptions, registration check
+  state/jobs.json         one row per (cell, replicate, arm) with an opaque id
+  prompts/<job>.md        the exact builder prompt
+  builds/<job>/           the build
+  runs/<job>.json         runner result: status, time, tokens
+  plays/<job>/            capture, metrics.json, sheet.jpg, video.mp4
+  judge/                  blind packets, sessions, key, verdicts
+  human/                  human A/B session and picks
+  analysis/               results.json, results.md
+"""
+
+import concurrent.futures as cf
+import hashlib
+import json
+import re
+import shutil
+import time
+from pathlib import Path
+
+from . import metrics as metrics_mod
+from . import media
+from .adapters import get_adapter
+from .arms import build_arms
+from .briefs import load_brief
+from .inputplan import compile_plan
+from .prompt import build_prompt
+from .util import EVALS_ROOT, now_iso, opaque_id, read_json, read_yaml, resolve, write_json
+
+BANNED = re.compile(
+    r"\b(eval\w*|tests?|testing|tested|judg\w*|experiment\w*|rubric\w*|scor\w*|compar\w*|benchmark\w*|candidate\w*|arena)\b",
+    re.I,
+)
+
+
+def blinding_violations(text: str) -> list[str]:
+    """Words a builder must never see (pstack Eval playbook)."""
+    return sorted({m.group(0).lower() for m in BANNED.finditer(text)})
+
+
+class Experiment:
+    def __init__(self, spec_path, out_dir):
+        self.spec_path = resolve(spec_path)
+        self.spec = read_yaml(self.spec_path)
+        self.out = Path(out_dir).resolve()
+        self.base = EVALS_ROOT
+        self.arms = build_arms(self.spec, self.base)
+        self.cells = []
+        for c in self.spec["cells"]:
+            brief = load_brief(c["brief"], self.base)
+            self.cells.append({**c, "brief_obj": brief, "brief_id": brief.id})
+
+    # ---------- state ----------
+    @property
+    def jobs_path(self):
+        return self.out / "state" / "jobs.json"
+
+    def jobs(self):
+        return read_json(self.jobs_path) if self.jobs_path.exists() else []
+
+    def save_jobs(self, jobs):
+        write_json(self.jobs_path, jobs)
+
+    def cell(self, job):
+        return self.cells[job["cell"]]
+
+    def seed_for(self, cell, replicate):
+        key = f"{self.spec['id']}|{cell['brief_id']}|{cell['engine']}|{replicate}"
+        return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16)
+
+    # ---------- plan ----------
+    def plan(self):
+        if self.jobs_path.exists():
+            return self.jobs()
+        jobs = []
+        delivery = self.spec.get("delivery", "inject")
+        for ci, cell in enumerate(self.cells):
+            adapter = get_adapter(cell["engine"])
+            for r in range(int(self.spec["replicates"])):
+                for arm_id, arm in self.arms.items():
+                    job = {
+                        "id": opaque_id(8),
+                        "cell": ci,
+                        "brief": cell["brief_id"],
+                        "engine": cell["engine"],
+                        "arm": arm_id,
+                        "replicate": r,
+                        "seed": self.seed_for(cell, r),
+                        "status": "planned",
+                    }
+                    if self.spec["builder"]["runner"] != "scripted":
+                        prompt = build_prompt(cell["brief_obj"], adapter, arm, delivery)
+                        bad = blinding_violations(prompt)
+                        if bad:
+                            raise SystemExit(f"blinding: builder prompt for arm {arm_id} contains {bad}")
+                        p = self.out / "prompts" / f"{job['id']}.md"
+                        p.parent.mkdir(parents=True, exist_ok=True)
+                        p.write_text(prompt)
+                    jobs.append(job)
+        # Interleave arms within each replicate so drift and load hit all arms alike.
+        jobs.sort(key=lambda j: (j["replicate"], j["cell"], hashlib.md5(j["id"].encode()).hexdigest()))
+        self.save_jobs(jobs)
+        write_json(
+            self.out / "state" / "experiment.json",
+            {
+                "spec": self.spec,
+                "spec_path": str(self.spec_path),
+                "arms": {k: v.describe() for k, v in self.arms.items()},
+                "planned_at": now_iso(),
+            },
+        )
+        return jobs
+
+    # ---------- build ----------
+    def dispatch_external(self, dispatch_root):
+        from .runners.external import ExternalRunner
+
+        runner = ExternalRunner(dispatch_root, model=self.spec["builder"].get("model"))
+        jobs = self.jobs()
+        index = []
+        for j in jobs:
+            if j["status"] != "planned":
+                continue
+            prompt = (self.out / "prompts" / f"{j['id']}.md").read_text()
+            path = runner.dispatch(j["id"], prompt)
+            bad = blinding_violations(path.read_text().replace(str(Path(dispatch_root)), ""))
+            if bad:
+                raise SystemExit(f"blinding: dispatch text for {j['id']} contains {bad}")
+            j["status"] = "dispatched"
+            j["dispatched_at"] = now_iso()
+            index.append({"job": j["id"], "prompt": str(path)})
+        self.save_jobs(jobs)
+        return index
+
+    def collect_external(self, dispatch_root):
+        from .runners.external import ExternalRunner
+
+        runner = ExternalRunner(dispatch_root)
+        jobs = self.jobs()
+        got = 0
+        for j in jobs:
+            if j["status"] != "dispatched":
+                continue
+            res = runner.poll(j["id"], self.out / "builds" / j["id"])
+            if res.status == "ok":
+                j["status"] = "built"
+                write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+                got += 1
+        self.save_jobs(jobs)
+        return got
+
+    def build_scripted(self):
+        from .runners.scripted import ScriptedRunner
+
+        runner = ScriptedRunner()
+        jobs = self.jobs()
+        arm_specs = {a["id"]: a for a in self.spec["arms"]}
+        for j in jobs:
+            if j["status"] != "planned":
+                continue
+            cell = self.cell(j)
+            spec = arm_specs[j["arm"]]
+            src = arm_specs.get(spec.get("same_as")) if spec.get("same_as") else spec
+            settings = dict(src.get("fixture_config", {}))
+            res = runner.build(resolve(cell["fixture"], self.base), self.out / "builds" / j["id"], settings, j["seed"] % 100000)
+            write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+            j["status"] = "built"
+        self.save_jobs(jobs)
+
+    def build_cli(self, workers=2, timeout_s=2400):
+        from .runners.cli import get_cli_runner
+
+        bspec = self.spec["builder"]
+        runner = get_cli_runner(bspec["runner"], bspec.get("model"))
+        delivery = self.spec.get("delivery", "inject")
+        jobs = self.jobs()
+
+        def one(j):
+            ws = self.out / "workspaces" / j["id"]
+            if ws.exists():
+                shutil.rmtree(ws)
+            ws.mkdir(parents=True)
+            if delivery == "installed":
+                runner.install_skills(ws, self.arms[j["arm"]].skills)
+            prompt = (self.out / "prompts" / f"{j['id']}.md").read_text()
+            prompt += "\nPut the finished game in the current folder.\n"
+            res = runner.run(prompt, ws, timeout_s=timeout_s)
+            dest = self.out / "builds" / j["id"]
+            if dest.exists():
+                shutil.rmtree(dest)
+            shutil.copytree(ws, dest, ignore=shutil.ignore_patterns(".claude", ".cursor", ".codex", ".gemini", "node_modules", ".git"))
+            write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+            return j["id"], res.status
+
+        todo = [j for j in jobs if j["status"] == "planned"]
+        with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+            for jid, status in ex.map(one, todo):
+                for j in jobs:
+                    if j["id"] == jid:
+                        j["status"] = "built" if status == "ok" else f"build_{status}"
+                self.save_jobs(jobs)
+
+    # ---------- play ----------
+    def play(self, workers=3, only=None):
+        jobs = self.jobs()
+        todo = [j for j in jobs if j["status"] in ("built",) and (only is None or j["id"] in only)]
+        args = [(str(self.spec_path), str(self.out), j) for j in todo]
+        results = {}
+        if workers <= 1:
+            for a in args:
+                jid, summary = _play_one(a)
+                results[jid] = summary
+        else:
+            import multiprocessing as mp
+
+            with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
+                for jid, summary in ex.map(_play_one, args):
+                    results[jid] = summary
+        jobs = self.jobs()
+        for j in jobs:
+            if j["id"] in results:
+                j["status"] = "played"
+        self.save_jobs(jobs)
+        return results
+
+
+def _play_one(args):
+    spec_path, out, job = args
+    exp = Experiment(spec_path, out)
+    cell = exp.cell(job)
+    brief = cell["brief_obj"]
+    adapter = get_adapter(job["engine"])
+    compiled = compile_plan(brief.input_plan, seed=f"{brief.id}|{job['replicate']}|{job['seed']}")
+    play_dir = exp.out / "plays" / job["id"]
+    t0 = time.time()
+    summary = adapter.play(exp.out / "builds" / job["id"], brief, compiled, play_dir, seed=job["seed"])
+    summary["play_wall_s"] = round(time.time() - t0, 1)
+    m = metrics_mod.compute(play_dir, brief, compiled) if (play_dir / "events.jsonl").exists() or (play_dir / "frames.jsonl").exists() else {"launch_ok": 0.0}
+    if not (play_dir / "metrics.json").exists():
+        write_json(play_dir / "metrics.json", m)
+    events, _tel = metrics_mod.load_capture(play_dir)
+    probes, moments = metrics_mod.sheet_moments(play_dir, brief, compiled)
+    if media.frames_meta(play_dir):
+        media.make_sheet(play_dir, events, compiled, probes, moments, play_dir / "sheet.jpg")
+        media.make_video(play_dir, events, compiled, play_dir / "video.mp4")
+    else:
+        media.blank_sheet(play_dir / "sheet.jpg", "The game did not start: no frames were captured.")
+    write_json(play_dir / "compiled_plan.json", compiled)
+    write_json(play_dir / "play.json", summary)
+    return job["id"], summary

@@ -1,0 +1,234 @@
+"""Turn an experiment's outputs into effects, verdicts and a results table.
+
+Intention to treat: every assigned job counts. A build that failed or never
+arrived has launch_ok = 0 and no other metrics, and its blank recording is
+still shown to judges.
+"""
+
+import re
+from pathlib import Path
+
+import numpy as np
+
+from . import judge as judge_mod
+from . import stats
+from .skills import load_skill
+from .util import read_json, read_yaml, resolve, write_json
+
+CODE_EXT = {".js", ".mjs", ".ts", ".gd", ".html", ".css", ".cs", ".py", ".lua", ".tscn"}
+COMMON = ["launch_ok", "hooks_ok", "runtime_errors", "frame_cost_p95_ms", "fps_mean", "colorfulness", "motion_mean"]
+
+
+def code_files(build_dir: Path):
+    if not build_dir.exists():
+        return []
+    return [p for p in build_dir.rglob("*") if p.is_file() and p.suffix in CODE_EXT and "__harness__" not in p.parts and ".godot" not in p.parts and "node_modules" not in p.parts]
+
+
+def code_lines(build_dir: Path):
+    n = 0
+    for p in code_files(build_dir):
+        try:
+            n += sum(1 for line in p.read_text(errors="ignore").splitlines() if line.strip())
+        except OSError:
+            pass
+    return n
+
+
+def artifact_hit(build_dir: Path, regexes):
+    pats = [re.compile(r) for r in regexes]
+    for p in code_files(build_dir):
+        text = p.read_text(errors="ignore")
+        if any(pt.search(text) for pt in pats):
+            return 1.0
+    return 0.0
+
+
+def load_outcomes(exp):
+    jobs = exp.jobs()
+    rows = {}
+    for j in jobs:
+        m_path = exp.out / "plays" / j["id"] / "metrics.json"
+        m = read_json(m_path) if m_path.exists() else {"launch_ok": 0.0}
+        r_path = exp.out / "runs" / f"{j['id']}.json"
+        run = read_json(r_path) if r_path.exists() else {}
+        b = exp.out / "builds" / j["id"]
+        rows[j["id"]] = {
+            "job": j,
+            "metrics": m,
+            "run": run,
+            "loc": code_lines(b) if b.exists() else 0,
+            "build_dir": b,
+        }
+    return rows
+
+
+def instances_for(exp, comp):
+    """Pair each replicate of arm x with the same replicate of arm y, per cell."""
+    jobs = exp.jobs()
+    index = {(j["cell"], j["replicate"], j["arm"]): j["id"] for j in jobs}
+    out = []
+    for (cell, rep, arm), jid in sorted(index.items()):
+        if arm != comp["a"]:
+            continue
+        other = index.get((cell, rep, comp["b"]))
+        if other:
+            c = exp.cells[cell]
+            out.append({
+                "id": f"{comp['id']}|{c['brief_id']}|{c['engine']}|r{rep}",
+                "comparison": comp["id"],
+                "x": jid,
+                "y": other,
+                "stratum": f"{c['brief_id']}|{c['engine']}",
+            })
+    return out
+
+
+def _metric_names(rows):
+    names = set()
+    for r in rows.values():
+        names.update(k for k, v in r["metrics"].items() if not k.startswith("_") and (v is None or isinstance(v, (int, float))))
+    return sorted(names)
+
+
+def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
+    inst = instances_for(exp, comp)
+    strata = [i["stratum"] for i in inst]
+    res = {"comparison": comp["id"], "x": comp["a"], "y": comp["b"], "pairs": len(inst), "metrics": {}, "judge": {}, "cost": {}}
+    for name in _metric_names(rows):
+        xs = [rows[i["x"]]["metrics"].get(name) for i in inst]
+        ys = [rows[i["y"]]["metrics"].get(name) for i in inst]
+        res["metrics"][name] = stats.paired_effect(xs, ys, strata, conf=conf)
+    res["metrics"]["code_lines"] = stats.paired_effect([rows[i["x"]]["loc"] for i in inst], [rows[i["y"]]["loc"] for i in inst], strata, conf=conf)
+
+    for key, label in (("duration_s", "build_minutes"), ("input_tokens", "input_tokens"), ("output_tokens", "output_tokens")):
+        scale = 1 / 60 if key == "duration_s" else 1
+        xs = [(rows[i["x"]]["run"].get(key) * scale if rows[i["x"]]["run"].get(key) is not None else None) for i in inst]
+        ys = [(rows[i["y"]]["run"].get(key) * scale if rows[i["y"]]["run"].get(key) is not None else None) for i in inst]
+        res["cost"][label] = stats.paired_effect(xs, ys, strata, conf=conf)
+
+    comp_judg = [j for j in judgments if j["comparison"] in {i["id"] for i in inst}]
+    if comp_judg:
+        for dim in judge_mod.DIMENSIONS:
+            sc = judge_mod.x_scores(comp_judg, dim)
+            scores = [sc.get(i["id"]) for i in inst]
+            res["judge"][dim] = stats.win_rate(scores, strata, conf=conf)
+        overall = judge_mod.x_scores(comp_judg, "overall")
+        d_loc = [rows[i["x"]]["loc"] - rows[i["y"]]["loc"] for i in inst if i["id"] in overall]
+        w = [overall[i["id"]] for i in inst if i["id"] in overall]
+        if len(w) > 2 and np.std(d_loc) > 0 and np.std(w) > 0:
+            res["judge"]["length_bias_r"] = float(np.corrcoef(d_loc, w)[0, 1])
+    if human_by_instance:
+        hs = [human_by_instance[i["id"]] for i in inst if i["id"] in human_by_instance]
+        if hs:
+            k = sum(1.0 if h else 0.0 for h in hs)
+            lo, hi = stats.wilson(int(k), len(hs), conf)
+            res["human"] = {"n": len(hs), "rate": k / len(hs), "lo": lo, "hi": hi, "p_one_sided": stats.exact_p_greater(int(k), len(hs))}
+    return res
+
+
+def judged_direction(wr, direction):
+    if not wr or wr.get("n", 0) == 0:
+        return "no data"
+    if direction == "win":
+        return "pass" if wr["lo"] > 0.5 else ("wrong way" if wr["hi"] < 0.5 else "inconclusive")
+    return "pass" if wr["hi"] < 0.5 else ("wrong way" if wr["lo"] > 0.5 else "inconclusive")
+
+
+def metric_direction(eff, direction):
+    if not eff or eff.get("n", 0) == 0:
+        return "no data"
+    if direction == "increase":
+        return "pass" if eff["lo"] > 0 else ("wrong way" if eff["hi"] < 0 else "inconclusive")
+    return "pass" if eff["hi"] < 0 else ("wrong way" if eff["lo"] > 0 else "inconclusive")
+
+
+def artifact_effect(exp, comp, rows, regexes, conf=0.90):
+    inst = instances_for(exp, comp)
+    xs = [artifact_hit(rows[i["x"]]["build_dir"], regexes) for i in inst]
+    ys = [artifact_hit(rows[i["y"]]["build_dir"], regexes) for i in inst]
+    return stats.paired_effect(xs, ys, [i["stratum"] for i in inst], conf=conf)
+
+
+def check_expectation(exp, comp, result, rows):
+    """Pre-registered checks for one comparison. Returns a list of rows."""
+    expect = comp.get("expect")
+    out = []
+    if expect == "prediction":
+        arm = next(a for a in exp.spec["arms"] if a["id"] == comp["a"])
+        pred = load_skill(resolve(arm["skill"])).prediction
+        pj, pm = pred["primary"]["judge"], pred["primary"]["metric"]
+        out.append({"check": f"judge {pj['dimension']} ({pj['direction']})", "result": judged_direction(result["judge"].get(pj["dimension"]), pj["direction"]), "primary": True})
+        out.append({"check": f"metric {pm['name']} ({pm['direction']})", "result": metric_direction(result["metrics"].get(pm["name"]), pm["direction"]), "primary": True})
+        for sj in pred.get("secondary", {}).get("judge", []):
+            out.append({"check": f"judge {sj['dimension']} ({sj['direction']})", "result": judged_direction(result["judge"].get(sj["dimension"]), sj["direction"]), "primary": False})
+        for sm in pred.get("secondary", {}).get("metrics", []):
+            out.append({"check": f"metric {sm['name']} ({sm['direction']})", "result": metric_direction(result["metrics"].get(sm["name"]), sm["direction"]), "primary": False})
+        for ac in pred.get("artifact_checks", []):
+            eff = artifact_effect(exp, comp, rows, ac["any_regex"])
+            result.setdefault("artifacts", {})[ac["id"]] = eff
+            out.append({"check": f"work changed: {ac['description']}", "result": metric_direction(eff, ac["direction"]), "primary": False})
+    elif isinstance(expect, dict):
+        for dim, direction in expect.get("judge", {}).items():
+            out.append({"check": f"judge {dim} ({direction})", "result": judged_direction(result["judge"].get(dim), direction), "primary": True})
+        for name, direction in expect.get("metrics", {}).items():
+            out.append({"check": f"metric {name} ({direction})", "result": metric_direction(result["metrics"].get(name), direction), "primary": False})
+    elif expect == "null":
+        nc = exp.spec.get("null_check", {})
+        pvals = {}
+        for dim in nc.get("judge", []):
+            wr = result["judge"].get(dim, {})
+            pvals[f"judge {dim}"] = wr.get("p")
+        for name in nc.get("metrics", []):
+            pvals[f"metric {name}"] = result["metrics"].get(name, {}).get("p")
+        h = stats.holm(pvals, alpha=nc.get("family_alpha", 0.10))
+        for k, v in pvals.items():
+            hv = h.get(k)
+            out.append({"check": f"no difference: {k}", "result": "no data" if hv is None else ("pass" if not hv["reject"] else "difference found"),
+                        "p_holm": None if hv is None else hv["p_holm"], "primary": True})
+    return out
+
+
+def analyze(exp, human_session=None):
+    rows = load_outcomes(exp)
+    jdir = exp.out / "judge"
+    judgments = read_json(jdir / "judgments.json") if (jdir / "judgments.json").exists() else []
+    human_by_instance = {}
+    if human_session:
+        from . import human as human_mod
+
+        for p in human_mod.results(exp, human_session):
+            human_by_instance[p["instance"]] = p["x_won"]
+    results = []
+    for comp in exp.spec.get("comparisons", []):
+        r = compare(exp, comp, rows, judgments, human_by_instance)
+        r["checks"] = check_expectation(exp, comp, r, rows)
+        r["expect"] = comp.get("expect")
+        r["note"] = comp.get("note", "")
+        results.append(r)
+    bias, n_picks = judge_mod.position_bias(judgments)
+    arms_cost = {}
+    for jid, r in rows.items():
+        a = r["job"]["arm"]
+        arms_cost.setdefault(a, {"build_minutes": [], "input_tokens": [], "output_tokens": [], "launch_ok": [], "loc": []})
+        if r["run"].get("duration_s") is not None:
+            arms_cost[a]["build_minutes"].append(r["run"]["duration_s"] / 60)
+        for t in ("input_tokens", "output_tokens"):
+            if r["run"].get(t) is not None:
+                arms_cost[a][t].append(r["run"][t])
+        arms_cost[a]["launch_ok"].append(r["metrics"].get("launch_ok", 0.0))
+        arms_cost[a]["loc"].append(r["loc"])
+    per_arm = {}
+    for a, d in arms_cost.items():
+        per_arm[a] = {k: ({"n": len(v), "mean": float(np.mean(v)), "median": float(np.median(v)), "min": float(np.min(v)), "max": float(np.max(v))} if v else {"n": 0}) for k, v in d.items()}
+    out = {
+        "experiment": exp.spec["id"],
+        "jobs": len(rows),
+        "judgments": len(judgments),
+        "position_bias_A": bias,
+        "position_bias_n": n_picks,
+        "per_arm": per_arm,
+        "comparisons": results,
+    }
+    write_json(exp.out / "analysis" / "results.json", out)
+    return out

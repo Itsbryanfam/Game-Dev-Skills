@@ -1,0 +1,23 @@
+# Pre-registered before any run. Control: a plainly helpful instruction.
+hypothesis: >
+  Games built with this instruction make events easier to see and react visibly
+  to hits, deaths and goals, so blind judges find them clearer and the screen
+  changes more in the moments after an event.
+primary:
+  judge: {dimension: clarity, direction: win}
+  metric: {name: feedback_motion, direction: increase}
+secondary:
+  judge:
+    - {dimension: overall, direction: win}
+    - {dimension: polish, direction: win}
+  metrics:
+    - {name: colorfulness, direction: increase}
+artifact_checks:
+  - id: feedback_code
+    description: build code mentions particles, shake or flash
+    any_regex: ["(?i)particle", "(?i)shake", "(?i)flash"]
+    direction: increase
+guardrails:
+  - {name: launch_ok, direction: increase, margin: -0.2}
+placebo:
+  exclude_tags: [feedback, ui, art]

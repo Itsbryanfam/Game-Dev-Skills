@@ -1,0 +1,56 @@
+# Ship rule v1: when a skill earns its place. Fixed before any skill is tested.
+# A change makes v2 and never applies to results already registered under v1.
+# Every number here is enforced by `harness analyze` or reported next to the
+# verdict; the README explains each choice.
+version: 1
+confidence: 0.90  # two-sided intervals, so "lower bound above 0.5" is a one-sided 5% test
+
+content:  # does the skill's content help? The skill is force-loaded (delivery: inject).
+  arms: [none, skill, placebo]  # placebo: generic advice of the same length, same delivery
+  briefs_min: 3                 # one of them a negative-control brief where the skill should do nothing (R17)
+  engines_min: 2                # browser and Godot first (working decision 5)
+  model_tiers_min: 2            # strong models can leave little headroom (R21)
+  replicates_per_cell: 2        # at least two trials per cell (R21)
+  # 3 briefs x 2 engines x 2 tiers x 2 replicates = 24 paired builds per arm.
+
+human:  # the deciding layer (working decision 2)
+  question: "Which did you enjoy more?"  # forced choice; identical description for both games (C23)
+  planning_preference: 0.75     # smallest preference worth shipping a skill for
+  picks_per_comparison: 28      # exact binomial: power 0.86 at 0.75, one-sided 5%
+  wins_needed: 19               # of 28, in every comparison below
+  comparisons: [skill_vs_none, skill_vs_placebo, stack_all_vs_stack_minus_skill]
+
+model_judge:  # filters and diagnoses; decides nothing until calibrated
+  dimensions: [overall, responsiveness, clarity, polish]  # the same questions for every comparison
+  filter: "goes to human picks only if the judge win rate on the predicted dimension is above 0.5 against none and against placebo"
+  calibrated_when: "on at least 40 pairs that have both a human pick and an order-consistent judge verdict, agreement is at least 0.75 with a lower bound of at least 0.65 (reported per dimension)"
+  never_decides: [overall]      # people keep deciding whether a game is better to play (R19)
+
+automated_play:
+  predicted_metric: "moves in the predicted direction with an interval that excludes 0, against none and against placebo"
+  guardrails:
+    launch_ok: {max_drop: 0.10}
+    runtime_errors: {max_increase: 0.5}
+    frame_cost_p95_ms: {max_ratio: 1.5}
+  negative_control_brief: "no guardrail breached and no preference against the skill"
+
+work_changed:  # does it change the agent's work the way it predicts? Diagnostic, not a pass condition (R18).
+  artifact_checks: "rate rises against none"
+
+trigger:  # tested separately from content (R20, working decision 7)
+  prompts: {should: 12, near_miss: 12, none: 6}
+  harnesses_min: 2
+  model_tiers_min: 2
+  pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
+  note: "a leaf skill reached through the router is tested through the router (R12)"
+
+stack:  # leave-one-out with the rest of the stack loaded (delivery: installed)
+  adds: "human picks prefer stack_all over stack_minus_skill (same 19 of 28)"
+  harms_nothing: "no other skill's predicted metric worsens in stack_all against stack_minus_skill (Holm-adjusted p >= 0.10 for worse)"
+
+cost:  # shown next to every verdict; no automatic cap
+  report: "mean builder tokens and minutes per arm, and the skill's paired difference with its interval"
+
+generality:
+  report: "judge win rate and predicted-metric effect per engine x model-tier stratum"
+  pass: "no stratum with at least 6 pairs whose interval lies wholly on the wrong side"
