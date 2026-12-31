@@ -2,14 +2,16 @@
 skill can't pass by giving every build the same rule or the same design.
 
 Grouping: the check labeller writes each build's rule in one sentence
-(harness/ownrule.py). A grouper, a sealed agent like a labeller, sorts the
-sentences of every build of one request into groups that describe the same
-rule (checks/own-rule/GROUPING.md), shown under fresh ids in shuffled order,
-with no arm. Two of the skill's builds share a rule when they sit in one
-group. Pairs are formed only between builds of the same builder model, and a
-build without a rule shares none. The share of those pairs that share a rule,
-averaged over the requests, may be at most PAIR_SHARE_MAX, fixed at
-registration; each request's share is reported too.
+(harness/ownrule.py). Three groupers from three families, sealed agents like
+labellers, each sort the sentences of every build of one request into groups
+that describe the same rule (checks/own-rule/GROUPING.md), shown under fresh
+ids in shuffled order, with no arm. Two of the skill's builds share a rule
+when at least MAJORITY of the groupers put them in one group. Pairs are
+formed only between builds of the same builder model, and a build without a
+rule shares none. The share of those pairs that share a rule, averaged over
+the requests, may be at most PAIR_SHARE_MAX, fixed at registration; each
+request's share is reported beside each grouper's own and the range with the
+split pairs counted both ways.
 
 Matching: pairs of the skill's builds of one request may not match each other
 on the gap study's frozen design dimensions (checks/own-rule/dimensions.yaml,
@@ -30,11 +32,11 @@ from .util import EVALS_ROOT, read_yaml, sha256_file, write_json
 
 CHECK_DIR = EVALS_ROOT / "checks" / "own-rule"
 PAIR_SHARE_MAX = 0.10
-# The grouper's validation (checks/own-rule/VALIDATION.md, check.yaml sameness.grouping.validation)
-DECIDERS = ("ref-a", "ref-b")
-UNDECIDED_MAX = 0.15
-DECIDED_SETS_MIN = 8
-SIDE_MISSES_MAX = 1
+# The groupers and their validation (check.yaml sameness.grouping, VALIDATION.md "The grouping step")
+VOTERS = ("check", "ref-a", "ref-b")   # gemini-4-neon, grok-4.7 and muse-wonder-1.0
+MAJORITY = 2
+DISPUTED_MAX = 0.35
+SAMPLE_MISSES_MAX = 1
 YES_NO = {"yes": 1, "y": 1, "true": 1, "1": 1, "no": 0, "n": 0, "false": 0, "0": 0}
 UNKNOWN = ("", "?", "unknown", "not shown", "can't tell", "cannot tell")
 
@@ -171,125 +173,117 @@ def pair_share(groups, skill_items, model_of):
 
 
 def pair_shares(per_request, max_share=PAIR_SHARE_MAX):
-    """{request: pair_share result}. The mean of the requests' shares decides:
-    the skill passes at max_share or below."""
+    """{request: majority_share result}. The mean of the requests' shares
+    decides: the skill passes at max_share or below."""
     shares = [r["share"] for r in per_request.values()]
     mean = sum(shares) / len(shares) if shares and None not in shares else None
     return {"requests": per_request, "mean": mean, "max_share": max_share, "pass": mean is not None and mean <= max_share}
 
 
-def decided_pairs(first, second, ids):
-    """Two reference groupings decide each pair of ids: the same when both put
-    it in one group, different when both keep it apart, and undecided when
-    they disagree. Returns (same, different, undecided)."""
-    a, b = together(first), together(second)
-    pairs = {frozenset(p) for p in itertools.combinations(sorted(ids), 2)}
-    same = {p for p in pairs if p in a and p in b}
-    undecided = {p for p in pairs if (p in a) != (p in b)}
-    return same, pairs - same - undecided, undecided
+def votes(groupings, ids):
+    """For every pair of ids, how many of the groupings put it in one group."""
+    shared = [together(g) for g in groupings]
+    return {p: sum(p in t for t in shared) for p in map(frozenset, itertools.combinations(sorted(set(ids)), 2))}
 
 
-def _agreement(tallies):
-    total = {}
-    for t in tallies:
-        for n, kinds in t.items():
-            for k, (a, m) in kinds.items():
-                total.setdefault(n, {}).setdefault(k, [0, 0])
-                total[n][k][0] += a
-                total[n][k][1] += m
-    return {n: {k: {"agree": a, "n": m, "rate": a / m if m else None} for k, (a, m) in v.items()}
-            for n, v in total.items()}
+def majority_share(groupings, skill_items, model_of, majority=MAJORITY):
+    """One request, from each grouper's groups ({grouper: groups}): of the
+    same-model pairs of the skill's builds, the share that at least majority
+    of the groupers put in one group, which the bar reads; its range with the
+    split pairs counted both ways, as different (only the pairs every grouper
+    groups) and as the same (the pairs any grouper groups); and each grouper's
+    own share."""
+    pairs = same_model_pairs(skill_items, model_of)
+    v = votes(groupings.values(), skill_items)
+    count = lambda least: sum(v[p] >= least for p in pairs)
+    share = lambda k: k / len(pairs) if pairs else None
+    shared = count(majority)
+    return {"builds": len(set(skill_items)), "pairs": len(pairs), "shared": shared, "share": share(shared),
+            "range": [share(count(len(groupings))), share(count(1))],
+            "by_grouper": {name: _share(together(g), pairs) for name, g in groupings.items()}}
 
 
-def _undecided(entries, undecided_max, where=""):
-    n_und = sum(e["undecided_pairs"] for e in entries)
-    n_either = sum(e["either_same"] for e in entries)
-    share = n_und / n_either if n_either else None
-    problem = (f"the deciding references disagree on {n_und} of the {n_either} pairs either groups together{where} "
-               f"({share:.1%}), above {undecided_max:.0%}: the question needs more work"
-               if share is not None and share > undecided_max else None)
-    return {"pairs": n_und, "either_same": n_either, "share": share}, problem
+def describe(grouping, models=None):
+    """Each request's majority share as the verdict prints it, with its range
+    and each grouper's own share beside it."""
+    if models is None:
+        models = {n: g["model"] for n, g in config()["sameness"]["grouping"]["groupers"].items()}
+    lines = []
+    for req, r in sorted(grouping["requests"].items()):
+        if r.get("share") is None:
+            lines.append(f"{req}: no pairs")
+            continue
+        line = f"{req}: {r['share']:.2f} shared by a majority"
+        if r.get("range"):
+            line += f"; {r['range'][0]:.2f} to {r['range'][1]:.2f} with the split pairs counted both ways"
+        each = [f"{models.get(n, n)} {s:.2f}" for n, s in (r.get("by_grouper") or {}).items() if s is not None]
+        lines.append(line + ("; " + ", ".join(each) if each else ""))
+    return lines
 
 
-def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, fresh_sets=(), max_share=PAIR_SHARE_MAX,
-                        agreement_min=0.85, undecided_max=UNDECIDED_MAX, decided_sets_min=DECIDED_SETS_MIN,
-                        side_misses_max=SIDE_MISSES_MAX):
-    """The grouper's validation on sets of sentences with known overlap.
-    check: {set: groups}; refs: {reference: {set: groups}}; sets: {set: ids}.
-    The two deciders decide each pair (decided_pairs); the check's agreement
-    is counted on the decided pairs alone, apart on same and different ones,
-    so a grouping that lumps or splits everything can't score on one kind by
-    the size of the other. An undecided pair stays out of the agreement and
-    the shares, and is listed with every other grouper's answer on it.
+def _set_report(by_grouper, ids, model_of, voters, majority):
+    """One set of sentences: the majority's share, its range and each
+    grouper's share, the voters' and any reported beside them; and the pairs
+    any voter groups, with how many of them are disputed (grouped by some
+    voters and not all)."""
+    r = majority_share({n: by_grouper[n] for n in voters}, ids, model_of, majority)
+    pairs = same_model_pairs(ids, model_of)
+    r["by_grouper"].update({n: _share(together(g), pairs) for n, g in by_grouper.items() if n not in voters})
+    v = votes([by_grouper[n] for n in voters], ids)
+    grouped = [p for p, k in v.items() if k]
+    r["any"], r["disputed"] = len(grouped), sum(v[p] < len(voters) for p in grouped)
+    return r, v
 
-    Each set's share of same-model pairs that share a rule is worked out with
-    its undecided pairs counted both ways (as different, then as the same):
-    a set whose two shares fall on both sides of max_share is undecided. On
-    the sets whose overlap is known, at least decided_sets_min must be
-    decided, and the check must be on the references' side on every decided
-    set but at most side_misses_max. For an undecided set it is reported
-    whether the check's share lies between the two.
 
-    fresh_sets were made after the question's wording last changed, and
-    nobody read them before they were grouped: the undecided bar holds on
-    their pairs on their own as well as on all pairs together, and their
-    sides are reported without counting toward the decided sets or the
-    misses. Returns the figures and the problems found."""
-    others = [n for n in refs if n not in deciders]
-    fresh = [s for s in sets if s in set(fresh_sets)]
-    per_set, listed, tallies = {}, [], {}
-    for s, ids in sets.items():
-        same, different, undecided = decided_pairs(refs[deciders[0]][s], refs[deciders[1]][s], ids)
-        grouped = {"check": together(check[s]), **{n: together(refs[n][s]) for n in others}}
-        tallies[s] = {n: {"same": [len(same & t), len(same)], "different": [len(different - t), len(different)]}
-                      for n, t in grouped.items()}
-        first = together(refs[deciders[0]][s])
-        for p in sorted(undecided, key=sorted):
-            listed.append({"set": s, "pair": sorted(p), "grouped_by": deciders[0] if p in first else deciders[1],
-                           **{n: p in t for n, t in grouped.items()}})
-        pairs = set(same_model_pairs(ids, model_of))
-        n, n_same, n_und = len(pairs), len(same & pairs), len(undecided & pairs)
-        entry = {"pairs": n, "same": n_same, "undecided": n_und, "different": n - n_same - n_und,
-                 "either_same": len(same) + len(undecided), "undecided_pairs": len(undecided),
-                 "share": n_same / (n - n_und) if n - n_und else None,
-                 "bounds": [n_same / n, (n_same + n_und) / n] if n else None,
-                 "check_share": _share(grouped["check"], pairs), "fresh": s in fresh}
-        low, high = entry["bounds"] or (None, None)
-        entry["decided"] = low is not None and (low <= max_share) == (high <= max_share)
-        if entry["decided"]:
-            entry["side"] = "at or below" if low <= max_share else "above"
-            entry["check_on_side"] = (entry["check_share"] <= max_share) == (low <= max_share)
-        elif low is not None:
-            entry["check_between"] = low <= entry["check_share"] <= high
-        per_set[s] = entry
-    agreement = _agreement(tallies.values())
-    side_sets = [s for s in sets if s not in fresh]
-    decided = [s for s in side_sets if per_set[s]["decided"]]
-    misses = [s for s in decided if not per_set[s]["check_on_side"]]
-    undecided_all, problem_all = _undecided(per_set.values(), undecided_max)
-    problems = [problem_all] if problem_all else []
-    fresh_report = None
-    if fresh:
-        undecided_fresh, problem_fresh = _undecided([per_set[s] for s in fresh], undecided_max, " in the fresh sets")
-        problems += [problem_fresh] if problem_fresh else []
-        fresh_decided = [s for s in fresh if per_set[s]["decided"]]
-        fresh_report = {"sets": fresh, "undecided": undecided_fresh,
-                        "agreement": _agreement(tallies[s] for s in fresh)["check"],
-                        "decided_sets": len(fresh_decided),
-                        "check_misses": [s for s in fresh_decided if not per_set[s]["check_on_side"]]}
-    for k in ("same", "different"):
-        a = agreement["check"][k]
-        if a["rate"] is None or a["rate"] < agreement_min:
-            problems.append(f"the check agrees with the references on {a['agree']} of {a['n']} {k} pairs, "
-                            f"below {agreement_min:.0%}")
-    if len(decided) < decided_sets_min:
-        problems.append(f"{len(decided)} of {len(side_sets)} sets are decided, fewer than {decided_sets_min}")
-    if len(misses) > side_misses_max:
-        problems.append(f"the check is off the references' side of {max_share:.2f} on {len(misses)} decided sets "
-                        f"({', '.join(misses)}), more than {side_misses_max}")
-    return {"deciders": list(deciders), "agreement": agreement, "undecided": {**undecided_all, "list": listed},
-            "sets": per_set, "decided_sets": len(decided), "side_sets": len(side_sets), "check_misses": misses,
-            "fresh": fresh_report, "max_share": max_share, "problems": problems}
+def grouping_validation(groupings, model_of, plan_sets=None, fresh_sets=None, sample_sets=None, planned=None,
+                        voters=VOTERS, majority=MAJORITY, disputed_max=DISPUTED_MAX,
+                        sample_misses_max=SAMPLE_MISSES_MAX):
+    """The grouping's validation (VALIDATION.md, "The grouping step").
+    groupings: {grouper: {set: groups}}, the voters and any grouper reported
+    beside them (composer-2.5, never a bar); plan_sets, fresh_sets and
+    sample_sets: {set: ids}; planned: {sample set: [[ids planned to share a
+    rule], ...]}.
+
+    The plan sets, which the wording was written from, are reported only:
+    each set's majority share, its range and each grouper's share, and the
+    share of the pairs any voter groups that are disputed. The fresh sets
+    pass when at most disputed_max of the pairs any voter groups are
+    disputed. The sample sets pass when the majority groups every planned
+    pair and no other, with at most sample_misses_max misses over all of
+    them. The grouping is validated once both have passed; while either
+    fails or isn't in, its share decides nothing."""
+    out, problems = {}, []
+    for kind, sets in (("plan", plan_sets), ("fresh", fresh_sets), ("sample", sample_sets)):
+        if not sets:
+            continue
+        reports = {s: _set_report({n: g[s] for n, g in groupings.items() if n in voters or s in g}, ids, model_of,
+                                  voters, majority) for s, ids in sets.items()}
+        n_any = sum(r["any"] for r, _ in reports.values())
+        n_disputed = sum(r["disputed"] for r, _ in reports.values())
+        part = {"sets": {s: r for s, (r, _) in reports.items()},
+                "disputed": {"pairs": n_disputed, "any": n_any, "share": n_disputed / n_any if n_any else None}}
+        if kind == "fresh":
+            part["pass"] = n_disputed <= disputed_max * n_any
+            if not part["pass"]:
+                problems.append(f"{n_disputed} of the {n_any} pairs any grouper groups in the fresh sets are disputed "
+                                f"({n_disputed / n_any:.1%}), above {disputed_max:.0%}")
+        elif kind == "sample":
+            misses = []
+            for s, (_, v) in reports.items():
+                present = set(sets[s])
+                want = {frozenset(p) for group in (planned or {}).get(s, [])
+                        for p in itertools.combinations(sorted(set(group) & present), 2)}
+                got = {p for p, k in v.items() if k >= majority}
+                misses += [{"set": s, "pair": sorted(p), "miss": "planned, not grouped"} for p in sorted(want - got, key=sorted)]
+                misses += [{"set": s, "pair": sorted(p), "miss": "grouped, not planned"} for p in sorted(got - want, key=sorted)]
+            part["misses"], part["pass"] = misses, len(misses) <= sample_misses_max
+            if not part["pass"]:
+                problems.append(f"the majority misses the planned overlap on {len(misses)} pairs of the sample sets, "
+                                f"more than {sample_misses_max}")
+        out[kind] = part
+    pending = [f"the {kind} sets aren't grouped yet" for kind in ("fresh", "sample") if kind not in out]
+    return {"voters": list(voters), "majority": majority, **out, "problems": problems, "pending": pending,
+            "validated": not problems and not pending}
 
 
 # ---------- matching ----------
@@ -435,12 +429,20 @@ def dimension_agreement(check, refs, ids, genre, labellers_min=0.80, agreement_m
 
 # ---------- the verdict's sameness clause ----------
 
-def verdict(grouping, matchings):
-    """grouping: pair_shares(); matchings: {request: matching_test result, or
-    None where the request's genre has no frozen dimensions}. The reasons the
-    skill fails sameness, for verdict.skill_verdict(..., sameness=...)."""
-    reasons = []
-    if grouping is not None and not grouping["pass"]:
+def verdict(grouping, matchings, validation=None):
+    """grouping: pair_shares() over each request's majority_share();
+    matchings: {request: matching_test result, or None where the request's
+    genre has no frozen dimensions}; validation: grouping_validation(). The
+    reasons the skill fails sameness, for verdict.skill_verdict(...,
+    sameness=...), and the grouping as printed (describe). A grouping that
+    isn't validated decides nothing: its share is reported only, and the
+    skill can't ship on it."""
+    reasons, report = [], describe(grouping) if grouping is not None else []
+    if grouping is not None and validation is not None and not validation["validated"]:
+        why = "; ".join(validation["problems"] + validation["pending"])
+        reasons.append(f"the grouping isn't validated ({why}), so its share decides nothing: it is reported only, "
+                       "and the skill can't ship on it")
+    elif grouping is not None and not grouping["pass"]:
         per = ", ".join(f"{req} " + ("no pairs" if r["share"] is None else f"{r['share']:.2f}")
                         for req, r in sorted(grouping["requests"].items()))
         mean = "can't be computed" if grouping["mean"] is None else f"is {grouping['mean']:.2f}"
@@ -451,4 +453,5 @@ def verdict(grouping, matchings):
             reasons.append(f"{req}: pairs of the skill's builds match each other on the frozen design dimensions more often "
                            f"than pairs of no-skill builds ({m['skill_rate']:.2f} vs {m['none_rate']:.2f}, "
                            f"p {m['p_more_alike']:.3f})")
-    return {"grouping": grouping, "matchings": matchings, "reasons": reasons, "pass": not reasons}
+    return {"grouping": grouping, "report": report, "validation": validation, "matchings": matchings,
+            "reasons": reasons, "pass": not reasons}

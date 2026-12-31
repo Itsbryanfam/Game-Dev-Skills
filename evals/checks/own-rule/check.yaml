@@ -48,18 +48,26 @@ requests:
 sameness:  # how often two of the skill's builds of one request, by the same builder model, share a rule
   pair_share_max: 0.10       # fixed at registration
   builds: "the batch's 24 with-skill builds of each signal request, 12 per builder model, with a rule or without one; a build without a rule shares none"
-  pairs: "only between two builds of the same builder model; two builds share a rule when the grouper puts their sentences in one group"
-  decides: "the mean of the two requests' shares, crate-puzzle and brick-breaker, at most pair_share_max; each request's share is reported"
+  pairs: "only between two builds of the same builder model; two builds share a rule when at least two of the three groupers put their sentences in one group"
+  decides: "the mean of the two requests' majority shares, crate-puzzle and brick-breaker, at most pair_share_max"
+  reported: "beside each request's majority share, each grouper's own share and the share with the 2-to-1 pairs counted both ways (as different, the pairs all three group; as the same, the pairs any of them groups)"
   grouping:
-    question: checks/own-rule/GROUPING.md
+    question: checks/own-rule/GROUPING.md   # round 3's wording, settled by the reviewer: no more rewording
     sentences: "the check labeller's one-sentence rule for every build of the request it saw a rule of its own in, developed by its levels or not, from every arm, under fresh ids in shuffled order"
-    grouper: {model: gemini-4-neon, reasoning: high, sealed: true}
-    validation:  # VALIDATION.md, "The grouping step" (sameness.grouping_validation)
-      deciders: [ref-a, ref-b]   # grok-4.7 and muse-wonder-1.0 decide each pair; ref-c, composer-2.5, is reported and breaks no tie
-      undecided_max: 0.15        # of the pairs either decider groups together, over all pairs and over the fresh sets' pairs alone; above it the question needs more work
-      decided_sets_min: 8        # of the 10 plan sets, each share counted with its undecided pairs both ways
-      side_misses_max: 1         # decided plan sets where the check's grouper is off the references' side of pair_share_max
-      fresh_sets: "4 plan sets made after GROUPING.md last changed, which nobody read before they were grouped; their sides are reported, not counted"
+    groupers:  # three families vote on each pair, each in a sealed session of its own (sameness.majority_share)
+      check: {model: gemini-4-neon, reasoning: high, sealed: true}
+      ref-a: {model: grok-4.7, reasoning: high, sealed: true}
+      ref-b: {model: muse-wonder-1.0, reasoning: high, sealed: true}
+    majority: 2
+    validation:  # VALIDATION.md, "The grouping step" (sameness.grouping_validation); set before the four fresh sets were made
+      plan_sets: "the 10 plan sets, from round 3's groupings: reported only, since the wording was written from them"
+      fresh_sets: {disputed_max: 0.35}   # the four fresh plan sets, grouped by the three in fresh sessions: of the pairs any of them groups, at most this share grouped by one or two only
+      sample_sets: {misses_max: 1}       # the two sample sets: the majority groups every planned pair and no other, with at most this many misses over both
+      planned:  # the sample games made with the skill that share a rule (Project store, internal/sample-skills/notes.md and rule-choice-fix.md), read by GROUPING.md
+        push: [[sample-push-h1, sample-push-h2, sample-push-r2]]   # Kin twice, and Herd, which is Kin with one colour: they differ only in which crates move
+        zombie: [[sample-zombie-h1, sample-zombie-r1]]             # Dead Weight twice
+      if_failed: "if the fresh sets or the sample sets fail, the grouping's share decides nothing: it is reported only, and the skill can't ship on it"
+      reported: [ref-c]   # composer-2.5, reported beside the three and never a bar: it reads every set low
 matching:  # with-skill pairs may not match each other more often than no-skill pairs
   dimensions: checks/own-rule/dimensions.yaml    # the gap study's frozen design dimensions, sha256 checked
   design_sheet: checks/own-rule/DESIGN-SHEET.md  # answered by the check labeller in the same session, from the same pages

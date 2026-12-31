@@ -212,6 +212,12 @@
       "reason": "ship rule target_check.grouping: a wording changed after reading the undecided pairs is tested again on fresh sets nobody has read; the undecided bar holds on their pairs alone and on all pairs together, and the decided-set and side rules stay on the sets whose overlap is known (house-rule's grouping step, third round)",
       "file": "ship_rule",
       "sha256": "d7211833a6af16179c19b9255f485adad43d523355459a0d196b144329f710db"
+    },
+    {
+      "at": "2026-12-31T22:58:28Z",
+      "reason": "ship rule target_check.grouping: three groupers from three families, and a pair is the same when at least two group it; the sets the wording was written from are reported only; fresh sets pass with at most 35% of the pairs any grouper groups disputed, and sets with planned overlap with at most one miss; if either fails, the share decides nothing and the skill can't ship on it (house-rule's grouping step, settled by the reviewer after round 3)",
+      "file": "ship_rule",
+      "sha256": "171e450f7a1ea9848d825ded38094f54ee5d675467a6ea9f593b3c7f6ea8cb8b"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -295,6 +301,10 @@
     {
       "at": "2026-12-31T22:22:43Z",
       "reason": "changed after the first dispatch: ship rule target_check.grouping: a wording changed after reading the undecided pairs is tested again on fresh sets nobody has read; the undecided bar holds on their pairs alone and on all pairs together, and the decided-set and side rules stay on the sets whose overlap is known (house-rule's grouping step, third round)"
+    },
+    {
+      "at": "2026-12-31T22:58:28Z",
+      "reason": "changed after the first dispatch: ship rule target_check.grouping: three groupers from three families, and a pair is the same when at least two group it; the sets the wording was written from are reported only; fresh sets pass with at most 35% of the pairs any grouper groups disputed, and sets with planned overlap with at most one miss; if either fails, the share decides nothing and the skill can't ship on it (house-rule's grouping step, settled by the reviewer after round 3)"
     }
   ]
 }
