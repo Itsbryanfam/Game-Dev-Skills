@@ -263,7 +263,7 @@ class BrowserStepper:
         self.cursors = {}
 
     # ---------- stepping ----------
-    def _frame(self):
+    def _frame(self, draw=True):
         new = [f for f in self.page.frames if f not in self.docs]
         if new:
             for f in new:
@@ -277,7 +277,7 @@ class BrowserStepper:
                     pass
         for f in list(self.docs):
             try:
-                self._guarded(lambda: f.evaluate("() => window.__harness.frame()"))
+                self._guarded(lambda: f.evaluate("(d) => window.__harness.frame(undefined, d)", draw))
             except Stalled:
                 raise
             except Exception:
@@ -305,23 +305,31 @@ class BrowserStepper:
             raise ValueError(f"unknown action {kind}")
         self._guarded(calls[kind])
 
-    def step(self, timeline, total_ms, shots_at=()):
+    def step(self, timeline, total_ms, shots_at=(), draw_at=()):
         """timeline: [(offset_ms, action)], actions applied between frames at
         their offset rounded down to a frame. Returns the observation at the end;
-        shots_at lists offsets for extra screenshots within the step."""
+        shots_at lists offsets for extra screenshots within the step. WebGL
+        draws only on the last frame and the frames ending at shots_at or
+        draw_at (a replay passes the marks its session took screenshots at)."""
         frames = max(0, round(total_ms / FRAME_MS))
         todo = sorted(timeline, key=lambda x: x[0])
         shots, want = [], sorted(shots_at)
+        marks = sorted(set(shots_at) | set(draw_at))
         i = 0
         for k in range(frames):
             t = k * FRAME_MS
             while i < len(todo) and todo[i][0] <= t + 1e-6:
                 self._do(todo[i][1])
                 i += 1
-            self._frame()
-            if want and (k + 1) * FRAME_MS >= want[0] - 1e-6:
+            end = (k + 1) * FRAME_MS
+            draw = k == frames - 1
+            while marks and end >= marks[0] - 1e-6:
+                marks.pop(0)
+                draw = True
+            self._frame(draw)
+            if want and end >= want[0] - 1e-6:
                 want.pop(0)
-                shots.append(((k + 1) * FRAME_MS, self.screenshot()))
+                shots.append((end, self.screenshot()))
         while i < len(todo):
             self._do(todo[i][1])
             i += 1

@@ -193,6 +193,13 @@ def compile_steps(steps, scale=1.0, cap_ms=COMMAND_CAP_MS):
     return kept, total
 
 
+def marks_for(total_ms):
+    """Moments within a command that a player is shown (each second), besides its end.
+    Replays draw the same frames, so a game whose look depends on earlier draws
+    replays alike."""
+    return [m for m in (1000.0, 2000.0) if m < total_ms - 1e-6]
+
+
 # ---------- screens ----------
 
 def signature(path):
@@ -289,7 +296,7 @@ class Session:
                 if cmd["cmd"] != "act":
                     continue
                 tl, total = compile_steps(cmd["steps"], self.scale, self.cap_ms)
-                obs = self.s.step(tl, total)
+                obs = self.s.step(tl, total, draw_at=marks_for(total))
                 self.t += total
                 if i in marks and obs.get("shot"):
                     shots.append((self.t, obs["shot"]))
@@ -308,7 +315,7 @@ class Session:
             shot = self.s.screenshot()
             return {"t_s": round(self.t / 1000, 1), "screen": _view(shot, self._shot_name("look"), self.view_width), "look": True}
         tl, total = compile_steps(cmd["steps"], self.scale, self.cap_ms)
-        marks = [m for m in (1000.0, 2000.0) if m < total - 1e-6]
+        marks = marks_for(total)
         t0 = self.t
         obs = self.s.step(tl, total, shots_at=marks)
         self.t += total
@@ -359,7 +366,7 @@ def replay(build, seed, viewport, takeover_ms, commands, work_dir, every_ms=None
                 continue
             tl, total = compile_steps(cmd["steps"], scale)
             marks = [m for m in _marks(t, total, every_ms)] if every_ms else []
-            obs = s.step(tl, total, shots_at=[m - t for m in marks])
+            obs = s.step(tl, total, shots_at=[m - t for m in marks], draw_at=marks_for(total))
             for (off, p) in obs.get("shots") or []:
                 out["frames"].append((t + off, p, raw))
             t += total

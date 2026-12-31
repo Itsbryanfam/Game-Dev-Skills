@@ -346,6 +346,34 @@ def test_browser_page_loads_on_the_real_clock_then_the_clock_is_taken_over(tmp_p
         s.close()
 
 
+GL_PAGE = """<!doctype html><html><body style="margin:0"><canvas id="c" width="320" height="180"></canvas><script>
+const gl = document.getElementById("c").getContext("webgl");
+window.ticks = 0;
+function loop(ts) { window.ticks++; gl.clearColor((window.ticks % 60) / 60, 0.2, 0.4, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script></body></html>"""
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
+def test_browser_webgl_draws_only_on_frames_a_player_is_shown(tmp_path):
+    from harness.adapters.browser import StaticServer
+    from harness.stepper import open_stepper
+
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "index.html").write_text(GL_PAGE)
+    with StaticServer(tmp_path / "site") as srv:
+        s = open_stepper({"url": srv.url + "/index.html", "viewport": [320, 180]}, tmp_path / "shots", 1)
+        s.start()
+        ticks0, d0 = s.page.evaluate("window.ticks"), s.page.evaluate("({...window.__harness.draws})")
+        s.step([], 3000, draw_at=[1000.0, 2000.0])
+        d1 = s.page.evaluate("({...window.__harness.draws})")
+        assert s.page.evaluate("window.ticks") - ticks0 == 180  # the game's code ran on every frame
+        assert d1["passed"] - d0["passed"] == 3 and d1["skipped"] - d0["skipped"] == 177  # it drew on the shown ones
+        s.close()
+
+
 HANG_PAGE = """<!doctype html><html><body style="margin:0;background:#234"><canvas width="320" height="180"></canvas><script>
 let spin = false;
 document.addEventListener("keydown", () => { spin = true; });

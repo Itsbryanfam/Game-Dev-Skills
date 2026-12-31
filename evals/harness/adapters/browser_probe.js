@@ -240,9 +240,10 @@
       virt = true;
       return vOrigin;
     };
-    H.frame = (frameMs) => {
+    H.frame = (frameMs, draw) => {
       if (!virt) return null;
       nowCalls = 0;
+      drawing = draw !== false;
       const next = vt + (frameMs || 1000 / 60);
       runTimers(next);
       vt = Math.max(vt, next);
@@ -251,6 +252,7 @@
       const ts = vOrigin + vt;
       const c0 = realNow();
       for (const [, cb] of q) call(cb, [ts], ts);
+      drawing = true;
       if (nowCalls > CREEP_AFTER) H.held.creep += 1;
       H.cost.push([ts, realNow() - c0]);
       H.frames.push(ts);
@@ -265,6 +267,44 @@
       return vOrigin + vt;
     };
     H.now = () => now();
+
+    // WebGL drawing happens only on frames the harness will show (a screenshot
+    // follows): on software rendering a heavy game's draws cost about a second
+    // a frame, while its game logic costs milliseconds. Logic runs every frame
+    // either way; a replay draws the same frames as the session it repeats.
+    let drawing = true;
+    H.draws = { passed: 0, skipped: 0 };
+    const DRAWS = ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements",
+                   "clear", "clearBufferfv", "clearBufferiv", "clearBufferuiv", "clearBufferfi", "blitFramebuffer",
+                   "drawArraysInstancedANGLE", "drawElementsInstancedANGLE", "multiDrawArraysWEBGL", "multiDrawElementsWEBGL",
+                   "multiDrawArraysInstancedWEBGL", "multiDrawElementsInstancedWEBGL"];
+    const gate = (P) => {
+      if (!P || P.__harnessGated) return;
+      P.__harnessGated = true;
+      for (const m of DRAWS) {
+        const o = P[m];
+        if (typeof o !== "function") continue;
+        P[m] = function (...a) {
+          if (!drawing) {
+            H.draws.skipped += 1;
+            return undefined;
+          }
+          H.draws.passed += 1;
+          return o.apply(this, a);
+        };
+      }
+    };
+    for (const name of ["WebGLRenderingContext", "WebGL2RenderingContext"]) {
+      const C = window[name];
+      if (!C) continue;
+      gate(C.prototype);
+      const ge = C.prototype.getExtension;
+      C.prototype.getExtension = function (n) {
+        const ext = ge.call(this, n);
+        if (ext && /instanced_arrays|multi_draw/i.test(String(n))) gate(Object.getPrototypeOf(ext));
+        return ext;
+      };
+    }
 
     // APIs a game asked for that this machine may not have (WebGPU) or whose
     // clock the harness can't pause (workers): the load check reads these.
