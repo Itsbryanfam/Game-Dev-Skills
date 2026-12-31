@@ -128,6 +128,12 @@
       "reason": "Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void.",
       "file": "ship_rule",
       "sha256": "e90a4fe0506eee4c9f7a9f234190f1251a5357464f4c93e896edddb3a4389347"
+    },
+    {
+      "at": "2026-12-31T19:48:56Z",
+      "reason": "Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "79b67abb94c66265955e6fb250bb258040429001148c0164777aff9a2ffd7a22"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -155,6 +161,10 @@
     {
       "at": "2026-12-31T15:48:04Z",
       "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T19:48:56Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void."
     }
   ]
 }
