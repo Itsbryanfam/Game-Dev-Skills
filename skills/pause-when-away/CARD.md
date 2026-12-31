@@ -4,7 +4,7 @@
 
 **What the player gets.** They can look away without losing HP, lives or position, and never come back to a car driving itself.
 
-**Seen in.** 51 of 54 real-time games in our pilot of 104 games built without any skill, in the browser and in Godot, and 5 of the 6 action games in our baseline, from both model families. One zombie game lost 50 of 100 HP in 5 s while the player stood still and looked at another window. In both racers the throttle stayed down after it was released elsewhere: one car went from 94 to 197 km/h and was still doing 215 km/h after focus came back. The one action game that got it right unaided paused, let go of held keys and waited for a key.
+**Seen in.** All 51 real-time games we could measure in our pilot of 104 games built without any skill, in the browser and in Godot (three more ended their round within half a second of the player leaving, too soon to measure), and 5 of the 6 action games in our baseline, from both model families. One zombie game lost 50 of 100 HP in 5 s while the player stood still and looked at another window. In both racers the throttle stayed down after it was released elsewhere: one car went from 94 to 197 km/h and was still doing 215 km/h after focus came back. The one action game that got it right unaided paused, let go of held keys and waited for a key.
 
 **Use it for** games where anything moves, spawns, counts down or hurts without input, or where keys can be held. The router loads it.
 
