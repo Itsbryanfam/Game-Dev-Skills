@@ -271,3 +271,18 @@ def test_ordinary_play_reads_only_the_play_before_focus_first_leaves():
     assert c["duration"] == 1000 and [e["t"] for e in c["events"]] == [100, 900] and [e["t"] for e in c["tel"]] == [50]
     assert [e["t"] for e in c["compiled"]["events"]] == [200]
     assert metrics.fn_survival(c, {"start": "start", "end": "game_over"}) == 0.95, "the round is cut where focus left"
+
+
+def test_a_check_left_to_the_harness_owner_comes_from_the_batch_plan(tmp_path):
+    import yaml
+
+    rates = {"none": 0.8, "placebo": 0.8, "skill": 0.0}
+    exp = make_batch(tmp_path / "a", rates, prediction={"description": "the target failure", "check": None})
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "refused" and "named neither in its prediction nor in the batch plan" in json.dumps(v)
+    folder = tmp_path / "check"
+    folder.mkdir()
+    (folder / "check.yaml").write_text(yaml.safe_dump(CHECK))
+    exp = make_batch(tmp_path / "b", rates, prediction={"description": "the target failure", "check": None})
+    exp.spec["verdicts"] = {"skill": {"check": str(folder), "validation": dict(VALIDATED["validation"])}}
+    assert verdict.skill_verdict(exp, "skill")["status"] == "ships"

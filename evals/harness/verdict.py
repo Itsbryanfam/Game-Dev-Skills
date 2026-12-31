@@ -581,6 +581,20 @@ def render_controls(res):
     return "\n".join(lines) + "\n"
 
 
+def _target_failure(exp, skill_arm, skill):
+    """The skill's target failure from its prediction. Where the prediction
+    leaves the check to the harness owner (check: null), the check and its
+    validation record come from the batch plan's entry for that skill
+    (verdicts.<arm>: check, a checks/ folder, and validation)."""
+    tf = dict((skill.prediction or {}).get("target_failure") or {})
+    if tf and tf.get("check") is None:
+        plan = ((getattr(exp, "spec", None) or {}).get("verdicts") or {}).get(skill_arm) or {}
+        if plan.get("check"):
+            tf["check"] = read_yaml(EVALS_ROOT / plan["check"] / "check.yaml")
+            tf["validation"] = dict(plan.get("validation") or {})
+    return tf
+
+
 def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
     """Every clause of ship rule v4 for one skill. Refuses to give a verdict
     without an untouched registration and a validated, independently approved
@@ -592,9 +606,11 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     ok, why = registry.verdict_allowed(exp.spec_path)
     arm = exp.arms[skill_arm]
     skill = arm.skills[0]
-    tf = (skill.prediction or {}).get("target_failure")
+    tf = _target_failure(exp, skill_arm, skill)
     if not tf:
         why.append(f"{skill.name} has no registered target_failure")
+    elif tf.get("check") is None:
+        why.append(f"{skill.name}'s target check is named neither in its prediction nor in the batch plan")
     else:
         val = tf.get("validation") or {}
         tc = rule["target_check"]

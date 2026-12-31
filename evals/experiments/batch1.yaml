@@ -6,8 +6,18 @@ purpose: >
   v6. The design is the independent review's cheaper batch (Dec 31), sized on
   the no-skill pilot (experiments/batch1-pilot.yaml). Each build loads one
   skill, so the batch needs only these two skills' final text.
+skills:  # each verdict loads one skill at a time
+  pause-when-away:
+    frozen: "PR #5 at 81fe0c61f8161530c11737c119e1f70770b7dbce"
+    sha256:
+      SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9
+      prediction.yaml: 3f40195d41bf43d863eb5880daa77d372bed4e506b5001a14f3ecc42c0f8c28b
+      CARD.md: 36cb1755b39fe3d073557f28bf38899dc5af967e8e5d08fb986708cf729fcfe3
+      trigger.yaml: 19cc79c37e1b335663d1f936a3b9b3e120f46a669aec3e987e37abf64304c242
+  playtest:
+    frozen: pending  # its text freezes once its last trial build is in; its card and prediction at 81fe0c6 judge only the while-away failure
 waits_for:
-  - "the final text of pause-when-away and playtest (skills/ in PR #5)"
+  - "playtest's frozen text"
   - "kept-running validated: blind labels of its while-away question on no-skill builds, at least 10 of each answer by the labellers' majority, and an approver other than its author"
   - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
   - "the harness work under before_registration"
@@ -53,10 +63,10 @@ verdicts:
     against: [none, placebo-pause-when-away]
     agent_play: left_out  # under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below
   playtest:
-    # This batch judges playtest on the while-away failure only: on these two
-    # requests its check reads only while_away, since neither declares a
-    # fresh-press probe.
-    check: checks/batch1-breakage
+    # This batch judges playtest on the while-away failure only, as its
+    # prediction does (about 90% without it, 40% or fewer with it): its check is
+    # the harness owner's check for pause-when-away.
+    check: checks/kept-running
     against: [none, placebo-playtest]
     agent_play: "one part, 24 pairs (playtest against none on the signal pairs), only if the one-part set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
   both:
@@ -72,9 +82,11 @@ agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out
   ordinary_play_unchanged: >
     pause-when-away's prediction says it works "without changing how the games
     play while focused", and its text says "Change nothing else ... don't
-    change how the game plays while focused"; its paused message shows only
-    once focus has gone. The reviewer's yes is recorded with the hash of the
-    final text, which gets one more line first (games that load without focus).
+    change how the game plays while focused" and "Treat the game as focused
+    until it first loses focus"; its paused message shows only once focus has
+    gone. The independent reviewer said yes to this condition on Dec 31, on
+    the text frozen in PR #5 at 81fe0c61f8161530c11737c119e1f70770b7dbce
+    (SKILL.md sha256 f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9).
   at_the_verdict: >
     On the signal pairs, against none: no guardrail rises, and launch_ok,
     input_response_rate, input_latency_ms, survival_s, progress and restart_ok
@@ -89,7 +101,7 @@ agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out
     instead of the read being dropped. If the condition fails,
     pause-when-away's agent play runs (one part, 24 pairs) before its verdict,
     from the reserve in the budget.
-  reviewer_yes: "the plan, at 33eb887; condition 2's is recorded with the final text's hash"
+  reviewer_yes: "the plan at 33eb887, and condition 2 on the text frozen at 81fe0c6 (above)"
 
 budget:  # Bryan's limit for testing both skills, Dec 31
   limit_agent_hours: 100
