@@ -17,13 +17,19 @@ already rated and writes the score that lets the panel's picks count.
 Calibration set format (one folder):
     manifest.json  {"pairs": [{"id": "p01", "brief": "brief.yaml", "engine": "browser",
                                "build_a": "builds/x", "build_b": "builds/y", "preferred": "a"}]}
-Paths are relative to the folder. "preferred" is the build people preferred.
+Builds are folders relative to the set, web page URLs played in place, or
+{"fetch": URL, "sha256": HASH, "entry": "index.html"} downloaded at run time;
+a URL may also be {"url": URL, "click": [x, y], "viewport": [w, h]} when the
+game needs a click for focus. "preferred" is the build people preferred.
 """
 
+import json
 import os
+import shlex
 import shutil
 from pathlib import Path
 
+from . import buildref
 from . import panel as P
 from .api_agents import have_key, panel_item, play_session
 from .briefs import load_brief
@@ -53,9 +59,10 @@ python3 -m harness.playkit start --build {build} --engine {engine} --brief brief
 
 ## Play
 
-After every command, open the screen image it names and look at it. Decide what to press during the next moment, then run
-`python3 -m harness.playkit step --out {rec} --ms 1500 --keys '[{{"key": "ArrowLeft", "hold_ms": 400}}]' --note "what you are trying to do"`.
-Key names: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space, Enter, KeyR, KeyA, KeyD, KeyW. Several presses can be timed with "at_ms".
+After every command, open the screen image it names and look at it. Plan what to press for the next stretch of up to 3 seconds,
+then run `python3 -m harness.playkit step --out {rec} --ms 3000 --frames 3 --keys '[{{"key": "ArrowLeft", "hold_ms": 400}}, {{"key": "ArrowRight", "at_ms": 1500, "hold_ms": 300}}]' --note "what you are trying to do"`.
+The image you get back shows 3 moments from that stretch. Use a shorter stretch (--ms 1000 --frames 1) when you need to react quickly.
+Key names: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space, Enter, KeyR, KeyA, KeyD, KeyW; time presses with "at_ms". To click, add {{"click": [x, y]}}.
 Add `--confused "..."` when you do not understand what is happening. If you would stop playing, give the reason with `--gave-up` in finish.
 Play only through these commands; do not read the game's files. When a step says time is up, run
 `python3 -m harness.playkit finish --out {rec} --rating <1 to 5> --notes "what it was like to play"`.
@@ -71,6 +78,25 @@ def _copy_files(src, dst):
         for f in files:
             if not f.endswith(".pyc"):
                 shutil.copyfile(Path(root) / f, Path(dst) / rel / f)
+
+
+def _ref_text(build):
+    """A build reference as command-line text: a folder, a URL, or a JSON fetch spec."""
+    if isinstance(build, dict):
+        return json.dumps(build)
+    if buildref.is_url(str(build)):
+        return str(build)
+    return str(Path(build).resolve())
+
+
+def _ref_value(text):
+    return json.loads(text) if text.strip().startswith("{") else text
+
+
+def _ref_in_set(ref, set_dir):
+    if isinstance(ref, dict) or buildref.is_url(str(ref)):
+        return ref
+    return Path(set_dir) / ref
 
 
 def ensure_kit(out, brief_path):
@@ -97,7 +123,7 @@ def run(build_a, build_b, brief_path, engine, out, players=None, models=None, vi
     for label, build in (("a", build_a), ("b", build_b)):
         for i, spec in enumerate(players):
             model, skill = spec.split(":")
-            sessions.append({"label": label, "model": model, "skill": skill, "build": str(Path(build).resolve()),
+            sessions.append({"label": label, "model": model, "skill": skill, "build": _ref_text(build),
                              "rec": out / "records" / f"{label}{i}"})
     pending = [s for s in sessions if not (s["rec"] / "record.json").exists()]
     if pending:
@@ -106,7 +132,7 @@ def run(build_a, build_b, brief_path, engine, out, players=None, models=None, vi
             from .stepper import open_stepper
 
             for s in pending:
-                stepper = open_stepper(engine, s["build"], brief, seed, s["rec"] / "screens")
+                stepper = open_stepper(engine, _ref_value(s["build"]), brief, seed, s["rec"] / "screens")
                 play_session(Session(stepper, brief, s["skill"], seed, s["rec"]), s["model"], brief)
         else:
             kit = ensure_kit(out, brief.path)
@@ -116,7 +142,7 @@ def run(build_a, build_b, brief_path, engine, out, players=None, models=None, vi
                 task = s["rec"] / "TASK.md"
                 task.write_text(PLAYER_TASK.format(
                     title=brief.title, text=brief.text, controls="\n".join(f"- {c}" for c in brief.controls), kit=kit,
-                    build=s["build"], engine=engine, skill=s["skill"], seed=seed, rec=s["rec"], player=s["rec"].name))
+                    build=shlex.quote(s["build"]), engine=engine, skill=s["skill"], seed=seed, rec=s["rec"], player=s["rec"].name))
                 tasks.append({"model": s["model"], "task": str(task)})
             write_json(out / "pending.json", {"stage": "players", "tasks": tasks})
             return {"status": "waiting for players", "tasks": tasks, "config": cfg, "warnings": warnings}
@@ -155,7 +181,8 @@ def score_set(set_dir, out, players=None, models=None, via="auto"):
     man = read_json(set_dir / "manifest.json")
     picks, human, waiting = {}, {}, []
     for pair in man["pairs"]:
-        res = run(set_dir / pair["build_a"], set_dir / pair["build_b"], set_dir / pair["brief"], pair["engine"],
+        res = run(_ref_in_set(pair["build_a"], set_dir), _ref_in_set(pair["build_b"], set_dir), set_dir / pair["brief"],
+                  pair.get("engine", "browser"),
                   out / pair["id"], players, models, via)
         human[pair["id"]] = pair["preferred"]
         if res["status"] == "done":

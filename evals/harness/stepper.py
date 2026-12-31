@@ -142,7 +142,7 @@ class BrowserStepper:
             "t": round(t, 1) if t is not None else None,
             "shot": str(shot),
             "player": {"x": pos[1], "y": pos[2]} if pos else None,
-            "events": [e for e in (_tel(raw) for _, raw in tel) if e],
+            "events": [{**e, "t_ms": round(tt, 1)} for tt, e in ((tt, _tel(raw)) for tt, raw in tel) if e],
             "errors": [msg for _, msg in errors],
         }
 
@@ -257,7 +257,8 @@ class GodotStepper:
             time.sleep(0.005)
         new = self.lines[self.tel_cursor:]
         self.tel_cursor = len(self.lines)
-        events = [e for e in (_tel(l[10:]) for _, l in new if l.startswith("TELEMETRY ")) if e]
+        events = [{**e, "t_ms": round((f - self.start_frame) * 1000.0 / self.fps, 1)}
+                  for f, e in ((f, _tel(l[10:])) for f, l in new if l.startswith("TELEMETRY ")) if e]
         errors = [l for _, l in new if l.startswith(("SCRIPT ERROR", "ERROR:", "USER ERROR"))]
         shot = obs.get("shot") or None
         if shot:

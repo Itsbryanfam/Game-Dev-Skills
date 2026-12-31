@@ -97,6 +97,35 @@ def _check_text(text, where, own_branch):
     return found
 
 
+HIDDEN_KINDS = {
+    "glob or file search": (re.compile(r"glob|file_search", re.I), re.compile(r"glob|file search", re.I)),
+    "grep": (re.compile(r"^grep$|grep_search|ripgrep", re.I), re.compile(r"\bgrep\b", re.I)),
+    "codebase search": (re.compile(r"codebase", re.I), re.compile(r"codebase", re.I)),
+    "web": (re.compile(r"web_search|web_fetch|WebSearch|WebFetch", re.I), re.compile(r"web", re.I)),
+    "browser": (re.compile(r"browser|navigate", re.I), re.compile(r"browser|navigat", re.I)),
+}
+
+
+def _denied_kinds(transcript, quotes):
+    """Kinds of hidden-argument call the transcript shows but the quotes deny."""
+    counts = {k: 0 for k in HIDDEN_KINDS}
+    for name, args in _calls(transcript):
+        if args:
+            continue
+        for k, (tool_rx, _) in HIDDEN_KINDS.items():
+            if tool_rx.search(name):
+                counts[k] += 1
+    denied = []
+    for k, n in counts.items():
+        if not n:
+            continue
+        lines = [ln.replace("**", "") for ln in quotes.splitlines() if HIDDEN_KINDS[k][1].search(ln)]
+        if not lines or all(re.search(r"\bnone\b|\bno\b|didn't|did not", ln, re.I) and not re.search(r"[/\"`]", ln.split(":", 1)[-1])
+                            for ln in lines):
+            denied.append(f"{n} {k} call(s)")
+    return denied
+
+
 def violations(transcript, quotes=None, own_branch=None):
     """The pre-registered exclusion rule. Returns [{"rule", "tool", "text"}];
     an empty list means the run stands. Calls whose arguments the transcript
@@ -119,6 +148,8 @@ def violations(transcript, quotes=None, own_branch=None):
     if quotes:
         for rule, _ in _check_text(quotes, "quoted", own_branch):
             out.append({"rule": rule, "tool": "quoted call", "text": quotes[:240]})
+        for d in _denied_kinds(transcript, quotes):
+            out.append({"rule": "hidden calls not accounted for", "tool": d, "text": "the quotes deny calls the transcript shows"})
     elif hidden:
         out.append({"rule": "hidden calls not accounted for", "tool": f"{hidden} calls", "text": ""})
     return out

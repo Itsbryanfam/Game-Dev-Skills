@@ -1,0 +1,91 @@
+"""Label-based target checks: a vision labeller answers one fixed question
+about a blind strip of frames around the event (harness/strips.py).
+
+Validation (ship rule v4, target_check): the check's labels must agree with a
+reference label on at least 0.85 of 24 to 40 builds made without the skill.
+The reference is the majority of three labellers from model families other
+than the skill author's, fixed before their labels are seen; at least two of
+them must agree with that majority on at least 0.80 of builds.
+
+In a batch: every played build gets a strip with a fresh id; the strips and
+the question go on a branch of their own; the check labeller labels them as a
+sealed agent; `apply_labels` writes labels/<job>.json, which analysis merges
+into the build's metrics. A build without a strip (no qualifying event, no
+frames) gets no label and so counts as showing the failure.
+"""
+
+import json
+import shutil
+import subprocess
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+from .strips import make_label_set
+from .util import read_json, write_json
+
+
+def make_batch_strips(exp, events_by_brief, key_path, seed):
+    items = [{"job": j["id"], "play_dir": str(exp.out / "plays" / j["id"]), "events": events_by_brief[j["brief"]]}
+             for j in exp.jobs()]
+    out = Path(tempfile.mkdtemp(prefix="strips-"))
+    key, unmeasured = make_label_set(items, out, key_path, seed)
+    return out, key, unmeasured
+
+
+def push_label_set(strips_dir, question_path, branch, repo):
+    """A branch that holds only the strips and the question."""
+    tree = Path(tempfile.mkdtemp(prefix="label-set-"))
+    try:
+        shutil.copytree(Path(strips_dir) / "strips", tree / "strips")
+        n = len(list((tree / "strips").glob("*.jpg")))
+        (tree / "TASK.md").write_text(Path(question_path).read_text().replace("{n}", str(n)))
+        run = lambda *a, cwd=tree: subprocess.run(list(a), cwd=cwd, check=True, capture_output=True)
+        run("git", "init", "-q", "-b", "set")
+        run("git", "add", "-A")
+        run("git", "-c", "user.name=workspace", "-c", "user.email=workspace@localhost", "commit", "-q", "-m", "Images")
+        run("git", "fetch", "-q", str(tree), f"+set:refs/heads/{branch}", cwd=repo)
+        run("git", "push", "-q", "origin", f"refs/heads/{branch}:refs/heads/{branch}", cwd=repo)
+        run("git", "branch", "-D", "-q", branch, cwd=repo)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+def answer(labels, sid):
+    v = labels.get(sid)
+    a = v.get("answer") if isinstance(v, dict) else v
+    return a if a in ("cut", "shown") else None
+
+
+def apply_labels(exp, labels, key, metric):
+    """labels: strip id -> {"answer": "cut"|"shown"}; key: strip id -> {"job": ...}."""
+    out = exp.out / "labels"
+    out.mkdir(parents=True, exist_ok=True)
+    by_job = {v["job"]: sid for sid, v in key.items()}
+    for j in exp.jobs():
+        sid = by_job.get(j["id"])
+        a = answer(labels, sid) if sid else None
+        write_json(out / f"{j['id']}.json", {metric: None if a is None else (1.0 if a == "cut" else 0.0),
+                                             "_strip": sid})
+
+
+def validate(check, refs, groups):
+    """check: labels of the candidate check; refs: {name: labels} of the three
+    reference labellers; groups: {name: [strip ids]}. Returns agreements."""
+    ids = sorted({s for g in groups.values() for s in g})
+    majority = {}
+    for s in ids:
+        votes = Counter(answer(r, s) for r in refs.values())
+        votes.pop(None, None)
+        top = votes.most_common(2)
+        majority[s] = top[0][0] if top and (len(top) == 1 or top[0][1] > top[1][1]) else None
+    res = {"labellers_vs_majority": {}, "check_vs_majority": {}, "majority_counts": {}}
+    for name, r in refs.items():
+        sel = [s for s in ids if majority[s]]
+        res["labellers_vs_majority"][name] = sum(answer(r, s) == majority[s] for s in sel) / max(1, len(sel))
+    for g, sel in groups.items():
+        sel = [s for s in sel if majority[s]]
+        res["check_vs_majority"][g] = {"agree": sum(answer(check, s) == majority[s] for s in sel), "n": len(sel)}
+        res["majority_counts"][g] = dict(Counter(majority[s] for s in sel))
+    res["majority"] = majority
+    return res

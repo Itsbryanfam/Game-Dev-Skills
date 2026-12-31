@@ -1,9 +1,9 @@
 """Command line for an agent player (run from the folder that holds `harness/`).
 
-  python -m harness.playkit start  --build DIR --engine browser|godot --brief BRIEF.yaml
+  python -m harness.playkit start  --build DIR|URL|'{"fetch": URL, "sha256": HASH}' --engine browser|godot --brief BRIEF.yaml
                                    --skill novice|average|expert --seed N --out DIR --player NAME
-  python -m harness.playkit step   --out DIR --keys '[{"key": "ArrowLeft", "hold_ms": 300}]'
-                                   [--ms 1000] [--note TEXT] [--confused TEXT]
+  python -m harness.playkit step   --out DIR --keys '[{"key": "ArrowLeft", "hold_ms": 300}, {"click": [480, 270]}]'
+                                   [--ms 1000] [--frames 3] [--note TEXT] [--confused TEXT]
   python -m harness.playkit finish --out DIR --rating 1-5 --notes TEXT [--gave-up TEXT]
 
 `start` runs the game in a background process on virtual time: nothing moves
@@ -62,6 +62,11 @@ def _show(obs, left=None):
     print("\n".join(lines))
 
 
+def _build_ref(text):
+    """--build takes a folder, a web page URL, or a JSON fetch spec."""
+    return json.loads(text) if text.strip().startswith("{") else text
+
+
 def serve(a):
     from .briefs import load_brief
     from .players import Session
@@ -69,7 +74,7 @@ def serve(a):
 
     out = Path(a.out)
     brief = load_brief(a.brief)
-    stepper = open_stepper(a.engine, a.build, brief, a.seed, out / "screens")
+    stepper = open_stepper(a.engine, _build_ref(a.build), brief, a.seed, out / "screens")
     sess = Session(stepper, brief, a.skill, a.seed, out, max_ms=a.max_s * 1000, max_steps=a.max_steps)
     first = sess.begin()
     sock_path = _sock(out)
@@ -90,7 +95,8 @@ def serve(a):
         msg = json.loads(buf or b"{}")
         if msg.get("op") == "act":
             try:
-                res = sess.act(msg.get("keys", []), msg.get("ms", 1000), msg.get("note", ""), msg.get("confused"))
+                res = sess.act(msg.get("keys", []), msg.get("ms", 1000), msg.get("note", ""), msg.get("confused"),
+                               frames=msg.get("frames", 1))
                 res["left"] = max(0, sess.max_steps - sess.steps)
             except Exception as e:
                 res = {"error": f"step failed: {e}"}
@@ -109,7 +115,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="playkit")
     ap.add_argument("op", choices=["start", "step", "finish", "serve"])
     ap.add_argument("--build")
-    ap.add_argument("--engine")
+    ap.add_argument("--engine", default="browser")
     ap.add_argument("--brief")
     ap.add_argument("--skill", default="average")
     ap.add_argument("--seed", type=int, default=1)
@@ -119,6 +125,7 @@ def main(argv=None):
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--keys", default="[]")
     ap.add_argument("--ms", type=float, default=1000)
+    ap.add_argument("--frames", type=int, default=1, help="queue up to 4 s of presses and get this many frames back in one image")
     ap.add_argument("--note", default="")
     ap.add_argument("--confused")
     ap.add_argument("--notes", default="")
@@ -149,7 +156,7 @@ def main(argv=None):
             keys = json.loads(a.keys)
         except json.JSONDecodeError as e:
             sys.exit(f"--keys must be JSON: {e}")
-        res = _send(out, {"op": "act", "keys": keys, "ms": a.ms, "note": a.note, "confused": a.confused})
+        res = _send(out, {"op": "act", "keys": keys, "ms": a.ms, "note": a.note, "confused": a.confused, "frames": a.frames})
         if res.get("error"):
             sys.exit(res["error"])
         _show(res, left=res.get("left"))

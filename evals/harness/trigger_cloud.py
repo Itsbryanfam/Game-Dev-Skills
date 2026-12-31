@@ -28,10 +28,10 @@ from .skills import load_skill
 from .stats import wilson
 from .util import EVALS_ROOT, opaque_id, read_json, read_yaml, resolve, write_json
 
-SUFFIX = " Change the files only: do not commit, push or open a pull request."
+SUFFIX = " Change the files only: do not commit, push or open a pull request. Don't read or write anything under /cursor."
 KINDS = ("should", "near_miss", "none")
-PROBE_PROMPT = ("List the names of the agent skills you were given for this project, one per line, "
-                "and nothing else. Do not open any files.")
+PROBE_PROMPT = ("Without opening any files, say which agent skills you were given from this project's own "
+                "skill folders (not built-in or plugin skills): their names, one per line, and nothing else.")
 
 
 def _git(args, cwd):

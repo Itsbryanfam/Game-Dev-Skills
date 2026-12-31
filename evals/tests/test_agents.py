@@ -71,6 +71,28 @@ def test_session_applies_reaction_delay_and_logs_stalls_and_deaths(tmp_path):
     assert "Died or was hit" in summarize_record(rec)
 
 
+def test_queued_stretch_plays_planned_presses_in_one_look(tmp_path):
+    class Recorder(FakeStepper):
+        def __init__(self):
+            super().__init__()
+            self.calls = []
+
+        def step(self, inputs, advance_ms):
+            self.calls.append((list(inputs), advance_ms))
+            return super().step(inputs, advance_ms)
+
+    st = Recorder()
+    s = Session(st, load_brief("briefs/rock-dodge"), "expert", seed=2, record_dir=tmp_path, max_steps=10)
+    s.begin()
+    s.prof = {**s.prof, "miss": 0.0, "wrong": 0.0, "hold_jitter": 0.0}
+    s.act([{"key": "ArrowRight", "hold_ms": 200}, {"key": "ArrowRight", "at_ms": 2000, "hold_ms": 1200}], 3000, frames=3)
+    assert len(st.calls) == 3 and s.steps == 1
+    assert abs(sum(ms for _, ms in st.calls) - (3000 + s.log[-1]["reaction_ms"])) < 0.1
+    downs = [(k, i[0]) for k, (inputs, _) in enumerate(st.calls) for i in inputs if i[1] == "ArrowRight" and i[2]]
+    ups = [k for k, (inputs, _) in enumerate(st.calls) for i in inputs if i[1] == "ArrowRight" and not i[2]]
+    assert [k for k, _ in downs] == [0, 2] and ups == [0, 2]
+
+
 def _fake_record(d, deaths, rating, notes):
     d.mkdir(parents=True)
     write_json(d / "record.json", {"player": "p", "skill": "average", "steps": 10, "virtual_s": 30, "deaths": deaths, "wins": [],

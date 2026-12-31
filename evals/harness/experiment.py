@@ -19,6 +19,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -138,6 +139,65 @@ class Experiment:
             index.append({"job": j["id"], "prompt": str(path)})
         self.save_jobs(jobs)
         return index
+
+    SEALED_WRAPPER = """{rule}
+
+{prompt}
+## Where to put it
+
+Your working folder is the repository checkout. Put the finished game in a folder named `game/` there; use /tmp for scratch.
+{hand_in}
+"""
+
+    def dispatch_sealed(self, attempt=0):
+        """Sealed builders (harness/sealed.py): the prompt is given inline and
+        kept only in this run folder; the game comes back on a branch named
+        for the job. Records the first dispatch in the registry."""
+        from . import registry, sealed
+
+        registry.mark_dispatched(self.spec_path)
+        jobs = self.jobs()
+        out = []
+        for j in jobs:
+            if j["status"] not in ("planned", "replace"):
+                continue
+            branch = sealed.new_branch()
+            text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
+                                              hand_in=sealed.hand_in(branch, "the `game/` folder"))
+            bad = blinding_violations(text)
+            if bad:
+                raise SystemExit(f"blinding: sealed prompt for {j['id']} contains {bad}")
+            j.setdefault("attempts", []).append({"branch": branch, "at": now_iso()})
+            j["status"] = "dispatched"
+            (self.out / "sealed").mkdir(parents=True, exist_ok=True)
+            (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").write_text(text)
+            out.append({"job": j["id"], "branch": branch, "prompt": text, "model": self.cell(j).get("model") or self.spec["builder"].get("model")})
+        self.save_jobs(jobs)
+        return out
+
+    def collect_sealed(self, repo):
+        from . import sealed
+
+        jobs = self.jobs()
+        got = []
+        for j in jobs:
+            if j["status"] != "dispatched":
+                continue
+            branch = j["attempts"][-1]["branch"]
+            dest = self.out / "builds" / j["id"]
+            try:
+                files = sealed.collect_branch(branch, ["game/"], self.out / "handed-in" / j["id"], repo)
+            except subprocess.CalledProcessError:
+                continue
+            if not files:
+                continue
+            if dest.exists():
+                shutil.rmtree(dest)
+            shutil.copytree(self.out / "handed-in" / j["id"] / "game", dest)
+            j["status"] = "built"
+            got.append(j["id"])
+        self.save_jobs(jobs)
+        return got
 
     def collect_external(self, dispatch_root):
         from .runners.external import ExternalRunner

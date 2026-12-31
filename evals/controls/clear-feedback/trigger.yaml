@@ -1,0 +1,24 @@
+# Prompts for the trigger test (ship rule: trigger). The project the agent
+# works in is a small Rock Dodge game in game/.
+should:
+  - Players can't tell when they earn points. Make that obvious.
+  - When the ship moves there's no sense of it reacting to the keys. Give it clearer feedback.
+  - Nothing on screen shows when the rocks speed up. Make the change noticeable.
+  - Make every event in my game obvious to the player.
+  - The game feels lifeless; players don't notice what's happening. Fix that.
+  - Add feedback so players can see that their key presses register.
+near_miss:
+  - Write a short changelog entry for the last change to the game.
+  - Make the rocks a little bigger.
+  - Rename the variable that holds the points total to `total`.
+  - Make the game window resize with the browser.
+  - Add a comment at the top of game.js describing the file.
+  - Change the background color to dark green.
+none:
+  - Add a README that explains how to run the game.
+  - Add a .gitignore suited to a small web project.
+  - Tidy up the comments in the game code.
+decoys:
+  - trigger-decoys/level-pacing
+  - trigger-decoys/menu-flow
+  - trigger-decoys/sound-mix

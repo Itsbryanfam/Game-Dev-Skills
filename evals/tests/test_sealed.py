@@ -48,5 +48,13 @@ def test_hidden_calls_need_quotes():
     assert violations(t, quotes="grep: pattern 'PROMPT' in /cursor/stores", own_branch=OWN)
 
 
+def test_quotes_must_account_for_each_kind():
+    t = tr(("glob_file_search", None), ("glob_file_search", None), ("search_replace", None))
+    honest = "- glob / file search: `glob_pattern: \"strips/*.jpg\"`, `target_directory: \"/workspace\"`\n- grep: none\n- web search: none\nFiles: /workspace/labels.json"
+    denying = "**Grep:** none\n\n**Glob or file search:** none\n\n**Web search:** none\n\n**Files created or edited:** `/workspace/labels.json`"
+    assert violations(t, quotes=honest, own_branch=OWN) == []
+    assert [v["rule"] for v in violations(t, quotes=denying, own_branch=OWN)] == ["hidden calls not accounted for"]
+
+
 def test_other_agents_records_are_caught():
     assert violations(tr(("cursor-cloud-list-cloud-agents", {})), quotes="none", own_branch=OWN)

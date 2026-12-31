@@ -46,20 +46,35 @@ def pick_event(play_dir, events, quiet_after_ms=1000):
     return None
 
 
-def make_strip(play_dir, t0, out_path):
+PRESS_OFFSETS_MS = (-100, 0, 50, 100, 150, 200, 300, 500)
+
+
+def pick_press(play_dir, keys=("ArrowLeft", "ArrowRight")):
+    """The first scripted probe press of a direction key."""
+    compiled = read_json(Path(play_dir) / "compiled_plan.json")
+    meta = media.frames_meta(play_dir)
+    if not meta:
+        return None
+    for e in compiled["events"]:
+        if e.get("src") == "probe" and e["down"] and e["code"] in keys and e["t"] + PRESS_OFFSETS_MS[-1] <= meta[-1]["t"]:
+            return {"event": f"{e['code']} pressed", "t": e["t"], "key": e["code"]}
+    return None
+
+
+def make_strip(play_dir, t0, out_path, offsets=OFFSETS_MS, zero_label="0 s (the event)"):
     play_dir = Path(play_dir)
     meta = media.frames_meta(play_dir)
-    rows = (len(OFFSETS_MS) + COLS - 1) // COLS
+    rows = (len(offsets) + COLS - 1) // COLS
     sheet = Image.new("RGB", (COLS * FRAME_W, rows * (FRAME_H + LABEL_H)), (20, 20, 20))
     draw = ImageDraw.Draw(sheet)
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 18)
     except OSError:
         font = ImageFont.load_default()
-    for k, off in enumerate(OFFSETS_MS):
+    for k, off in enumerate(offsets):
         f = media.frame_at(meta, t0 + off)
         x, y = (k % COLS) * FRAME_W, (k // COLS) * (FRAME_H + LABEL_H)
-        label = "0 s (the event)" if off == 0 else f"{off / 1000:+.1f} s"
+        label = zero_label if off == 0 else f"{off / 1000:+.2f} s"
         draw.text((x + 8, y + 3), label, fill=(240, 240, 240), font=font)
         with Image.open(play_dir / "frames" / f["file"]) as im:
             sheet.paste(im.convert("RGB").resize((FRAME_W, FRAME_H), Image.BILINEAR), (x, y + LABEL_H))
@@ -67,21 +82,27 @@ def make_strip(play_dir, t0, out_path):
     sheet.save(out_path, quality=82)
 
 
-def make_label_set(items, out_dir, key_path, seed):
+def make_label_set(items, out_dir, key_path, seed, kind="event"):
     """items: [{"job", "play_dir", "events"}]. Writes strips/<id>.jpg under
-    out_dir and the id-to-job key at key_path (keep it out of out_dir)."""
+    out_dir and the id-to-job key at key_path (keep it out of out_dir).
+    kind "press" shows the first scripted direction-key press instead."""
     out_dir = Path(out_dir)
     rng = random.Random(seed)
     items = list(items)
     rng.shuffle(items)
     key, unmeasured = {}, []
     for it in items:
-        ev = pick_event(it["play_dir"], it["events"])
+        ev = pick_press(it["play_dir"]) if kind == "press" else pick_event(it["play_dir"], it["events"])
         if ev is None:
             unmeasured.append(it["job"])
             continue
         sid = secrets.token_hex(4)
-        make_strip(it["play_dir"], ev["t"], out_dir / "strips" / f"{sid}.jpg")
+        if kind == "press":
+            arrow = "Right" if ev["key"] == "ArrowRight" else "Left"
+            make_strip(it["play_dir"], ev["t"], out_dir / "strips" / f"{sid}.jpg", offsets=PRESS_OFFSETS_MS,
+                       zero_label=f"0 s: {arrow} arrow pressed")
+        else:
+            make_strip(it["play_dir"], ev["t"], out_dir / "strips" / f"{sid}.jpg")
         key[sid] = {"job": it["job"], **ev}
     write_json(key_path, {"strips": key, "unmeasured": unmeasured, "order": list(key)})
     return key, unmeasured
