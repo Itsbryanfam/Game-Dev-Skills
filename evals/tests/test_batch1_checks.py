@@ -2,6 +2,8 @@
 away or after coming back (pause-when-away), and input keeps acting after the
 moment it was meant for (fresh-press)."""
 
+import re
+
 import pytest
 
 from harness import analysis
@@ -117,9 +119,9 @@ def test_an_end_screen_that_waits_for_its_own_key_passes():
 CLICKS = {"key": "Space", "effect": "shots", "buttons": {"speed": "speed", "upgrade": "fire_level"}, "window_ms": 1500}
 
 
-def clicked(after_press_speed, after_press_shots):
+def clicked(after_press_speed, after_press_shots, label="Speed"):
     events = [st(4000, speed=1, shots=5, fire_level=0, screen="play"),
-              {"k": "click", "t": 5000, "label": "Speed", "x": 900, "y": 30},
+              {"k": "click", "t": 5000, "label": label, "x": 900, "y": 30},
               st(5050, speed=2, shots=5, fire_level=0, screen="play"),
               press(5600, "Space"),
               st(5650, speed=after_press_speed, shots=after_press_shots, fire_level=0, screen="play")]
@@ -131,6 +133,18 @@ def test_a_hotkey_taken_by_a_clicked_button_fails():
     assert fn_hotkey_after_click(clicked(1, 5), CLICKS) == 1.0, "Space pressed the focused Speed button"
     assert fn_hotkey_after_click(clicked(2, 5), CLICKS) == 1.0, "Space did nothing"
     assert fn_hotkey_after_click(ctx([st(4000, shots=0)], away=None), CLICKS) is None
+
+
+LABELS = ["Speed", "[1] Speed x1", "Speed: 2x", "\u23e9 SPEED", "Double speed", "[2] Upgrade (5)", "UPGRADE"]
+
+
+def test_buttons_are_found_and_matched_wherever_their_word_starts_in_the_label():
+    clicks = [s["click"]["button"] for s in load_brief(EVALS_ROOT / "briefs" / "comet-guard").input_plan["steps"]
+              if "click" in s]
+    for label in LABELS:
+        assert sum(bool(re.search("(?i)" + p, label)) for p in clicks) == 1, label
+    assert fn_hotkey_after_click(clicked(1, 6, label="[1] Speed x1"), CLICKS) == 1.0, "the key also did the button's job"
+    assert fn_hotkey_after_click(clicked(2, 6, label="[1] Speed x1"), CLICKS) == 0.0
 
 
 # -- checks made of probes, over requests they apply to --------------------------------------------

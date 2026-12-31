@@ -426,7 +426,8 @@ def fn_hotkey_after_click(ctx, cfg):
     clicks = [e for e in ctx["events"] if e["k"] == "click" and e.get("label") and not e.get("missed") and not e.get("away")]
     results = []
     for c in clicks:
-        field = next((f for name, f in cfg.get("buttons", {}).items() if str(c["label"]).strip().lower().startswith(name)), None)
+        field = next((f for name, f in cfg.get("buttons", {}).items()
+                      if re.search(r"\b" + re.escape(name), str(c["label"]), re.I)), None)
         presses = [t for t in _presses(ctx, c["t"], cfg["key"]) if t <= c["t"] + float(cfg.get("window_ms", 1500))]
         if not presses:
             continue

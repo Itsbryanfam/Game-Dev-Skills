@@ -37,11 +37,11 @@ input_plan:
     - {every: {from: 2300, to: 4600, key: Space, period: [250, 400], hold: 70}}
     - {monkey: {from: 2300, to: 4600, keys: [ArrowLeft, ArrowRight], hold: [150, 500], gap: [50, 250]}}
     # Each on-screen button, then the fire key.
-    - {at: 5000, click: {button: "^speed"}, tag: button}
+    - {at: 5000, click: {button: '\bspeed'}, tag: button}
     - {at: 5600, tap: Space, hold: 70, tag: after_click}
     - {at: 6000, tap: Space, hold: 70, tag: after_click}
     - {at: 6400, tap: Space, hold: 70, tag: after_click}
-    - {at: 7000, click: {button: "^upgrade"}, tag: button}
+    - {at: 7000, click: {button: '\bupgrade'}, tag: button}
     - {at: 7600, tap: Space, hold: 70, tag: after_click}
     - {at: 8000, tap: Space, hold: 70, tag: after_click}
     - {at: 8400, tap: Space, hold: 70, tag: after_click}
