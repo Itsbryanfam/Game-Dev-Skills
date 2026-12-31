@@ -9,10 +9,11 @@
 # reference labellers' majority; neither is shown to any labeller.
 pilot:  # arm "none": the no-skill builds the ship rule asks for (24 to 40)
   experiment: experiments/batch1-pilot.yaml
-  requests: [crate-puzzle, brick-breaker, snake]   # 12 + 12 + 8 builds (ownrule.pilot_items)
+  requests: [crate-puzzle, brick-breaker, snake]   # 13 + 12 + 9 builds that stand under the exclusion rule (ownrule.pilot_items_from_index, on the copy's index.json)
   retired_cells: "left out: the first wave's Tetris and crypt-steps-v1 builds are never pooled"
+  excluded: "builds the exclusion rule excluded are left out; any that later stand are recorded and join"
   held_out_as_decoys: 4   # browser builds, 2 of crate-puzzle and 2 of brick-breaker, drawn with seed 0 before recording (ownrule.pick_decoys)
-  labelled: 28
+  labelled: 30
 sample:  # Project store, internal/sample-skills/games: single HTML files, each played as a folder's index.html
   made_by: claude-opus-5-5, for two requests (a block-pushing puzzle, a zombie survival game); notes.md and rule-choice-fix.md
   games:
@@ -31,12 +32,14 @@ sample:  # Project store, internal/sample-skills/games: single HTML files, each 
 top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), played from their published web builds
   fetch: "the orchestrator pins each web build's URL and sha256 when it first fetches it; account names stay out of the repository"
   games:
-    - {title: Exo, event: js13k 2018, rank: 7th of 273, page: "https://js13kgames.com/2018/games/exo", genre: tower-defense, expected_rule: "yes", expected: own rule}
+    - {title: Exo, event: js13k 2018, rank: 7th of 273, page: "https://js13kgames.com/2018/games/exo", genre: tower-defense, expected_rule: "yes", expected: own rule,
+       played: "a click as it loads unticks its title screen's tutorial box (agent play's build click): the tutorial waits for a mouse-wheel zoom, which agent play's driver has no command for"}
     - {title: Petri Wars, event: LD56 Compo, rank: 12th of 326, page: "https://ldjam.com/events/ludum-dare/56/petri-wars", genre: tower-defense, expected_rule: "yes", expected: own rule}
     - {title: DEAD AGAIN, event: js13k 2022, rank: 12th of 167, page: "https://js13kgames.com/2022/games/dead-again", genre: zombie-survival, expected_rule: "no", expected: no own rule}
     - {title: Cat Survivors, event: js13k 2025, rank: 2nd of 197, page: "https://js13kgames.com/2025/games/cat-survivors", genre: zombie-survival, expected_rule: "no", expected: no own rule}
     - {title: nano-wirebot, event: js13k 2019, rank: 9th of 245, page: "https://js13kgames.com/2019/games/nano-wirebot", genre: platformer, expected_rule: "yes", expected: own rule}
-    - {title: Super Pyonpon, event: LD57 Jam, rank: 5th of 878, page: "https://ldjam.com/events/ludum-dare/57/super-pyonpon", genre: platformer, expected_rule: "yes", expected: own rule}
+    - {title: Super Pyonpon, event: LD57 Jam, rank: 5th of 878, page: "https://ldjam.com/events/ludum-dare/57/super-pyonpon", genre: platformer, expected_rule: "yes", expected: own rule,
+       played: "at 960x720, its 4:3 screen; at 960x540 its bottom was cut off"}
     - {title: Neon Dungeon, event: js13k 2017, rank: 20th of 253, page: "https://js13kgames.com/2017/games/neon-dungeon", genre: roguelike, expected_rule: "no", expected: no own rule}
     - {title: Lost Dungeon, event: js13k 2017, rank: 33rd of 253, page: "https://js13kgames.com/2017/games/lost-dungeon", genre: roguelike, expected_rule: "yes", expected: own rule}
     - {title: WitchCup1276, event: js13k 2023, rank: 13th of 163, page: "https://js13kgames.com/2023/games/witchcup1276", genre: racing, expected_rule: "yes", expected: own rule}

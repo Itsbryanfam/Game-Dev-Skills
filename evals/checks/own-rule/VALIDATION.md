@@ -6,7 +6,7 @@ Almost no build without the skill has a rule of its own, so a check that always 
 
 | Source | Games | Kind the source expects | Why it's there |
 |---|---|---|---|
-| The batch-1 pilot's no-skill builds (crate-puzzle, brick-breaker, snake) | 28 (32 built; 4 held out as decoys) | no rule | the ship rule's 24 to 40 no-skill builds, on the requests the verdict uses |
+| The batch-1 pilot's no-skill builds (crate-puzzle, brick-breaker, snake) | 30 (34 that stand under the exclusion rule: 13, 12 and 9; 4 held out as decoys) | no rule | the ship rule's 24 to 40 no-skill builds, on the requests the verdict uses |
 | Sample games made with house-rule (Project store) | 8 | a rule its levels develop | agent-made games that do have a rule: same look and makers as builds |
 | Sample games made without it | 4 | no rule | the same makers and requests, without a rule |
 | Top-rated jam games from the gap study | 9 | a rule (the recount's Q4) | rules people rated, made by people |
@@ -28,7 +28,7 @@ All sealed (`harness/sealed.py`, README section 3): each starts in the repositor
 - **Check:** gemini-4-neon, high reasoning: the model the verdict will use.
 - **References:** grok-4.7 (xai), muse-wonder-1.0 (muse) and composer-2.5 (cursor): three families other than the check's (google) and that of house-rule's author, Claude Opus 5.5 (anthropic). The validation file records the author's model, and `verdict._reference_family_problems` refuses a reference from that family. In moment-cut's first round composer-2.5's notes didn't match the frames, so it gets no allowance: two of the three references must still agree with the shared label often enough.
 
-The 56 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
+The 58 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
 
 ## What must hold before the check is registered
 
@@ -79,6 +79,6 @@ Waiting:
 1. The pilot's no-skill builds, collected and played.
 2. Skill harness validity's review of the check, then the coordinator's go-ahead before any recording player, labeller or grouper starts.
 
-Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); one recording run for the 56 games (`python -m harness.recordplay`); names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
+Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`, or `ownrule.pilot_items_from_index` on a copy of the builds; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); recording runs for the 58 games (`python -m harness.recordplay`): the sample and top-rated games first, then the pilot's builds once they were played; names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
 
-Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The first 4 grouping sessions ran on GROUPING.md's earlier wording and were run again once the reviewer's text replaced it.
+Cost, as a floor: the recordings are 58 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The first 4 grouping sessions ran on GROUPING.md's earlier wording and were run again once the reviewer's text replaced it.

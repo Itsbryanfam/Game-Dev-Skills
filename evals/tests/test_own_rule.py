@@ -303,6 +303,17 @@ def test_pilot_items_leave_out_retired_cells_other_requests_and_missing_builds(t
     assert [it["id"] for it, _ in ownrule.pick_decoys(items, seed=0)] == [it["id"] for it, _ in picked], "seeded"
 
 
+def test_pilot_items_from_a_copy_of_the_builds_keep_only_no_skill_builds_of_the_checks_requests():
+    records = [{"job": "a1", "request": "crate-puzzle", "engine": "browser", "model": "grok-4.7", "reasoning": "high", "arm": "none"},
+               {"job": "a2", "request": "snake", "engine": "godot", "model": "claude-sonnet-5-6", "reasoning": "medium",
+                "arm": "none"},
+               {"job": "a3", "request": "tetris", "engine": "browser", "model": "grok-4.7", "arm": "none"},
+               {"job": "a4", "request": "brick-breaker", "engine": "browser", "model": "grok-4.7", "arm": "house-rule"}]
+    items = ownrule.pilot_items_from_index(records)
+    assert [(it["id"], it["genre"], it["reasoning"]) for it in items] == [("a1", "sokoban", "high"), ("a2", "snake", "medium")]
+    assert all(it["source"] == "pilot" and it["arm"] == "none" for it in items)
+
+
 def test_a_decoy_shows_its_claim_from_the_first_frame(tmp_path):
     (tmp_path / "game").mkdir()
     (tmp_path / "game" / "index.html").write_text("<html><body><canvas></canvas></BODY></html>")

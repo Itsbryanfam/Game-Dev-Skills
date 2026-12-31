@@ -492,6 +492,16 @@ def pilot_items(exp):
     return out
 
 
+def pilot_items_from_index(records):
+    """pilot_items, from the job records that come with a copy of the pilot's
+    builds ({"job", "request", "engine", "model", "reasoning", "arm"}, one per
+    build folder named by its job)."""
+    req = genres()["requests"]
+    return [{"id": r["job"], "genre": req[r["request"]], "request": r["request"], "engine": r["engine"],
+             "model": r.get("model"), "reasoning": r.get("reasoning"), "source": "pilot", "arm": "none"}
+            for r in records if r.get("arm") == "none" and r.get("request") in req]
+
+
 def pick_decoys(items, seed=0):
     """The pilot builds held out to become decoys (validation-games.yaml):
     for each claim, a browser build of its request, drawn with a fixed seed
