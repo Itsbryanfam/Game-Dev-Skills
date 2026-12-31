@@ -32,4 +32,4 @@ Each check, the exit it reached, and what you saw.
 
 ## When not to use it
 
-Work next to a game that doesn't change how it plays or looks: store-page copy, engine questions, CI setup, asset conversion. When nothing in the list fits, step aside.
+Step aside for work next to a game that doesn't change how it plays or looks: store-page copy, engine questions, CI setup, asset conversion.

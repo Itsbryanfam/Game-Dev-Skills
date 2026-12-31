@@ -5,7 +5,7 @@
 - **Holds and key repeat.** A held key doesn't repeat by itself. To hold one, call `keyboard.down` once, then again about every 33 ms after a 500 ms wait; Playwright marks the later events as repeats. Release with `keyboard.up`.
 - **Focus.** A blur event you dispatch yourself only imitates focus loss. For the real thing, run a headed browser under a virtual display and move focus to another window (see `native-window.md`), release the key there, and come back. If you can only imitate it, say so at hand-over.
 - **Window size.** Set the viewport before the page loads, then change it during play with `page.setViewportSize`.
-- **State as text.** Read one console line per event with `page.on('console', ...)`, or a state object the game exposes.
+- **State as text.** Turn the state hook on with its switch, then read one console line per event with `page.on('console', ...)`, or a state object the game exposes.
 - **Frames.** `page.screenshot` around each check.
-- **Repeatable runs.** Seed `Math.random` before the game's scripts run, with `page.addInitScript`.
+- **Repeatable runs.** Seed `Math.random` before the game's scripts run, with `page.addInitScript`, and keep the script of key and mouse events you sent, with their times, so you can send it again after the fix.
 - **Sound.** Browsers start audio only after the first input, so press a key or click before listening for it.

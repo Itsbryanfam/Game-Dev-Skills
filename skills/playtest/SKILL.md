@@ -6,11 +6,11 @@ disable-model-invocation: true
 
 # Playtest
 
-Running your game is not playing it. Builds break at the edges nobody visits: focus lost mid-hold, a key held through a change of situation, the game's own keys pressed while a screen changes, a window size other than yours. Play your game there before anyone else does, and again after every fix.
+Running your game is not playing it. Builds break at the edges nobody visits, so play your game there before anyone else does, and again after every fix.
 
 ## 1. Cheap checks first
 
-- Read the game's state as text after every change: screen, HP or lives, points, position, turn, pause. If the game prints nothing, add a hook that prints one line per event.
+- Read the game's state as text after every change: screen, HP or lives, points, position, turn, pause. If the game prints nothing, add a hook that prints one line per event. Keep it off unless a switch turns it on, such as a URL parameter, an environment variable or a command-line flag, so players never see it; in a terminal game, write it to a file, never to the screen. Logging the request asks for stays as asked.
 - Check each requirement as a small, bounded scenario: set up the state, run a short interaction, read the outcome.
 - Play to a win or a loss, then restart: the points reset and the controls work at once.
 - Run once with input and once idle. If input changes neither the points nor the progress, the controls don't reach the game. If idling does as well as playing, say so at hand-over; don't make the game harder to hide it.
@@ -27,7 +27,7 @@ Send input the way a player's arrives, through the operating system or the brows
 
 Every skill you loaded lists its own checks; run them here too. Look at frames of the running game around each check, not just at its code.
 
-Make runs repeat: a fixed simulation step and seeded randomness, so a failing run can be replayed after the fix. Before you trust a check, break the game on purpose once and see the check catch it.
+Make runs repeat: a fixed simulation step, seeded randomness, and a record of the input you sent, with the frame or time of each press, release and focus change. After the fix, replay that record rather than repeating the moves by hand, so the game meets the same moment again. Before you trust a check, break the game on purpose once and see the check catch it.
 
 ## 3. A fresh checker after each fix
 
@@ -46,7 +46,7 @@ A passing check means a fault wasn't found, not that the game is good. Never cha
 
 ## Hand-over
 
-List each check, the exit it reached, and what you saw.
+List each check, the exit it reached, and what you saw, and say how to turn the state hook on.
 
 ## Engine notes
 

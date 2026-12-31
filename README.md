@@ -46,7 +46,7 @@ Agents do all the testing.
 
 What this can't show: whether people find a game more fun, beyond how well agent players match people's ratings.
 
-The harness is in review in pull requests [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1), [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2) and [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4).
+The harness is in `evals/` on `main`, merged from [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1). What it needs for this first batch is in review in [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2) and [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4).
 
 ## What we know so far
 
@@ -54,7 +54,7 @@ None of this is a verdict.
 
 - **Our baseline.** Two models each built the same six requested games (tower defense, zombie survival, platformer, roguelike, racer and Sokoban) with no skills, and every game was played with real input from first launch. The cards say what failed and how often.
 - **Top-rated small games beside ours.** Next to 12 top-rated jam games, an independent recount confirmed three differences. 9 of theirs have a rule of their own, and none of ours do. 8 of theirs have music, and 1 of ours does. And two of our games made for the same request matched on 81% of design choices, against 43% for two top-rated games of a genre. Teaching during play turned out not to be a difference: 7 of ours do it, and 6 of theirs.
-- **A first look at house-rule.** In sample builds on one model, every game made with the skill had a rule of its own, and none made without it did. An earlier wording let two builds land on the same rule. The current one lets a random number choose among eight drafts, which gave 11 different rules in 12 planned games per request. A confirmation run is going.
+- **A first look at house-rule.** In sample builds on one model, every game made with the skill had a rule of its own, and none made without it did. An earlier wording let two builds land on the same rule. The current one lets a random number choose among eight drafts. In a preregistered run, 24 new agents planned games with it: 11 different rules in 12 puzzle plans and 10 in 12 zombie plans, and every plan's levels developed its rule. 4 of the 24 reused a rule from the earlier sample games, and it's still one model and two kinds of game.
 - **Calibrating the agent players.** Asked which of two games is more original, agent players matched people's ratings in 13 of 16 pairs. Asked which of two games sounds better, our agent judge was right in 4 of 8 pairs, no better than chance, so add-music waits.
 
 ## Sources
