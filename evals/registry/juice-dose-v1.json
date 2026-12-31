@@ -47,6 +47,19 @@
       "reason": "Ship rule v3 (agents do all the testing): human picks removed; main result is the target-failure check; agent players and a calibrated panel; staged batches carrying the controls. The proving pass rules are in the experiment spec.",
       "file": "ship_rule",
       "sha256": "af8942c66b294b096a2ddab50c3e50263248b8d0a4824b8aff4a44594b8a27a4"
+    },
+    {
+      "at": "2026-12-31T12:22:54Z",
+      "reason": "Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This exploratory batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data).",
+      "file": "ship_rule",
+      "sha256": "8774441400c2538631e25704769ab6e4b2514bef7c2210d62718add0ec1c837a"
+    }
+  ],
+  "first_dispatch_at": "2026-12-31T11:22:00Z",
+  "void": [
+    {
+      "at": "2026-12-31T12:22:54Z",
+      "reason": "changed after the first dispatch: Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This exploratory batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data)."
     }
   ]
 }

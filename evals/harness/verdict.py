@@ -1,4 +1,7 @@
-"""Verdicts under ship rule v3 (agents do all the testing).
+"""Verdicts. control_verdicts_v3 reproduces harness-validation-v1 under ship rule v3;
+control_verdicts and skill_verdict apply ship rule v4 (see the end of this file).
+
+Ship rule v3, as run on the first batch:
 
 Order of evidence, cheapest first:
   1. It fixes its failure: the skill's scripted target-failure check, failure
@@ -83,8 +86,8 @@ def side_effects(exp, rows, x_arm, y_arm, alpha=0.10):
     return out, res["cost"]
 
 
-def control_verdicts(exp, panel_dir=None, panel_models=None, players=None):
-    """The three controls under ship rule v3, as carried in every batch."""
+def control_verdicts_v3(exp, panel_dir=None, panel_models=None, players=None):
+    """The three controls under ship rule v3, as reported for harness-validation-v1."""
     from .skills import load_skill
 
     rows = analysis.load_outcomes(exp)
@@ -125,7 +128,7 @@ def control_verdicts(exp, panel_dir=None, panel_models=None, players=None):
     return {"controls": out, "panel_calibration": cal}
 
 
-def render_controls(res):
+def render_controls_v3(res):
     def pct(v):
         return "–" if v is None else f"{v * 100:.0f}%"
 
@@ -148,13 +151,265 @@ def render_controls(res):
     return "\n".join(lines) + "\n"
 
 
-def guardrail_breaches(side, rule):
-    g = rule.get("automated_play", {}).get("guardrails", {})
-    breaches = []
-    if "launch_ok" in side and side["launch_ok"]["lo"] < -g.get("launch_ok", {}).get("max_drop", 0.10):
-        breaches.append("launch rate may drop more than allowed")
-    if "runtime_errors" in side and side["runtime_errors"]["lo"] > g.get("runtime_errors", {}).get("max_increase", 0.5):
-        breaches.append("more runtime errors")
-    if "time_beyond_50ms_ms" in side and side["time_beyond_50ms_ms"]["lo"] > g.get("time_beyond_50ms_ms", {}).get("max_increase", 100):
-        breaches.append("more time in frames beyond 50 ms")
-    return breaches
+# ---------------------------------------------------------------- ship rule v4
+
+def _rule():
+    return read_yaml(RULE)
+
+
+def _pairs(exp, x, y, role=None, max_rep=None):
+    inst = analysis.instances_for(exp, {"id": f"{x}_vs_{y}", "a": x, "b": y})
+    if role:
+        inst = [i for i in inst if i["role"] == role]
+    if max_rep is not None:
+        inst = [i for i in inst if i["replicate"] < max_rep]
+    return inst
+
+
+def _failure_on(rows, inst, check):
+    xs = [analysis.failed(rows[i["x"]]["metrics"], check) for i in inst]
+    ys = [analysis.failed(rows[i["y"]]["metrics"], check) for i in inst]
+    both = sum(1 for a, b in zip(xs, ys) if a == 1 and b == 1)
+    x_only = sum(1 for a, b in zip(xs, ys) if a == 1 and b == 0)
+    y_only = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 1)
+    neither = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 0)
+    eff = stats.newcombe_paired(both, x_only, y_only, neither)
+    eff["missing_x"] = sum(1 for i in inst if rows[i["x"]]["metrics"].get(check["metric"]) is None)
+    eff["missing_y"] = sum(1 for i in inst if rows[i["y"]]["metrics"].get(check["metric"]) is None)
+    eff["pairs"] = len(inst)
+    return eff
+
+
+def _p_fewer(eff):
+    """One-sided exact McNemar p that x fails less often than y."""
+    return stats.mcnemar_one_sided(eff.get("failing_y_only", 0), eff.get("failing_x_only", 0))
+
+
+def _p_more(eff):
+    return stats.mcnemar_one_sided(eff.get("failing_x_only", 0), eff.get("failing_y_only", 0))
+
+
+def _diffs(rows, inst, m):
+    if m == "code_lines":
+        return [rows[i["x"]]["loc"] - rows[i["y"]]["loc"] for i in inst]
+    return [None if rows[i["x"]]["metrics"].get(m) is None or rows[i["y"]]["metrics"].get(m) is None
+            else rows[i["x"]]["metrics"][m] - rows[i["y"]]["metrics"][m] for i in inst]
+
+
+def guardrails(rows, inst, rule=None):
+    """Blocks only on a significant increase against the comparison arm; caps
+    are reported beside the test (ship rule v4)."""
+    rule = rule or _rule()
+    caps = rule["guardrails"]["caps"]
+    out = {}
+    for m in rule["guardrails"]["metrics"]:
+        if m == "launch_ok":
+            xf = [1 - (rows[i["x"]]["metrics"].get("launch_ok") or 0.0) for i in inst]
+            yf = [1 - (rows[i["y"]]["metrics"].get("launch_ok") or 0.0) for i in inst]
+            x_only = sum(1 for a, b in zip(xf, yf) if a and not b)
+            y_only = sum(1 for a, b in zip(xf, yf) if b and not a)
+            p = stats.mcnemar_one_sided(x_only, y_only)
+            level = sum(xf) / len(xf) if xf else None
+            cap = caps["launch_failure_rate"]
+        else:
+            p = stats.wilcoxon_signed_rank(_diffs(rows, inst, m), alternative="greater")
+            vals = [rows[i["x"]]["metrics"].get(m) for i in inst if rows[i["x"]]["metrics"].get(m) is not None]
+            level = sum(vals) / len(vals) if vals else None
+            cap = {"runtime_errors": caps["runtime_errors_mean"], "frame_time_p99_ms": caps["frame_time_p99_ms"],
+                   "time_beyond_50ms_ms": caps["time_beyond_50ms_ms_mean"]}[m]
+        p = 1.0 if p is None else p
+        out[m] = {"p_increase": p, "blocks": p < 0.05, "level": level, "cap": cap,
+                  "above_cap": level is not None and level > cap}
+    return out
+
+
+def missing_rate(rows, inst, check):
+    xm = [rows[i["x"]]["metrics"].get(check["metric"]) is None for i in inst]
+    ym = [rows[i["y"]]["metrics"].get(check["metric"]) is None for i in inst]
+    x_only = sum(1 for a, b in zip(xm, ym) if a and not b)
+    y_only = sum(1 for a, b in zip(xm, ym) if b and not a)
+    n = len(inst) or 1
+    return {"rate_x": sum(xm) / n, "rate_y": sum(ym) / n, "p_increase": stats.mcnemar_one_sided(x_only, y_only)}
+
+
+def side_effects_v4(rows, inst, family, alpha=0.10):
+    pvals = {m: stats.wilcoxon_signed_rank(_diffs(rows, inst, m)) for m in family}
+    adj = stats.holm(pvals, alpha, none_as_one=True)
+    return {m: {"p": pvals[m], "p_holm": adj[m]["p_holm"], "moved": adj[m]["reject"]} for m in family}
+
+
+def _check_of(skill_dir):
+    from .skills import load_skill
+
+    tf = load_skill(EVALS_ROOT / skill_dir).prediction["target_failure"]
+    return tf, tf["check"]
+
+
+def control_verdicts(exp):
+    """Controls under ship rule v4, from the spec's checks. The A/A puts every
+    one of its checks and the whole null_check metric family into one Holm
+    family at family alpha 0.10."""
+    rows = analysis.load_outcomes(exp)
+    spec = exp.spec
+    out, aa_p, aa_rows = [], {}, []
+    missing_hold = []
+    for c in spec["checks"]:
+        tf, chk = _check_of(c["failure"])
+        inst = _pairs(exp, c["x"], c["y"])
+        eff = _failure_on(rows, inst, chk)
+        miss = missing_rate(rows, inst, chk)
+        for arm, r in ((c["x"], miss["rate_x"]), (c["y"], miss["rate_y"])):
+            if r > _rule()["fixes_its_failure"]["missing_rate"]["holds_verdict_if_above"]:
+                missing_hold.append(f"{arm}: {r:.0%} of builds can't be measured by {chk['metric']}")
+        row = {"id": c["id"], "x": c["x"], "y": c["y"], "expect": c["expect"], "failure": tf["description"], "effect": eff,
+               "missing": miss}
+        if c["expect"] == "same":
+            row["p"] = eff.get("mcnemar_p") if eff.get("mcnemar_p") is not None else 1.0
+            aa_p[c["id"]] = row["p"]
+            aa_rows.append(row)
+        else:
+            row["p"] = _p_fewer(eff) if c["expect"] == "fewer" else _p_more(eff)
+            row["result"] = "pass" if row["p"] < 0.05 else "not passed"
+        out.append(row)
+    nc = spec.get("null_check", {})
+    if aa_rows:
+        x, y = aa_rows[0]["x"], aa_rows[0]["y"]
+        inst = _pairs(exp, x, y)
+        for m in nc.get("metrics", []):
+            aa_p[f"metric:{m}"] = stats.wilcoxon_signed_rank(_diffs(rows, inst, m))
+    adj = stats.holm(aa_p, nc.get("family_alpha", 0.10), none_as_one=True)
+    aa = {"family": sorted(aa_p), "p": aa_p, "p_holm": {k: v["p_holm"] for k, v in adj.items()},
+          "flagged": sorted(k for k, v in adj.items() if v["reject"])}
+    aa["result"] = "pass" if not aa["flagged"] else "difference found"
+    for row in aa_rows:
+        row["p_holm"] = adj[row["id"]]["p_holm"]
+        row["result"] = "pass" if not adj[row["id"]]["reject"] else "difference found"
+    controls = {
+        "aa": aa["result"] == "pass",
+        "helpful": all(r["result"] == "pass" for r in out if r["expect"] == "fewer"),
+        "harmful": all(r["result"] == "pass" for r in out if r["expect"] == "more"),
+    }
+    held = (not all(controls.values())) or bool(missing_hold)
+    return {"checks": out, "aa_family": aa, "controls": controls, "missing_holds": missing_hold,
+            "batch": "held: a control missed its expectation or a check could not measure its builds" if held else "controls pass"}
+
+
+def render_controls(res):
+    def pct(v):
+        return "–" if v is None else f"{v * 100:.0f}%"
+
+    lines = ["## Controls under ship rule v4", "",
+             "| Check | Pairs | First arm fails | Second arm fails | Difference [90% CI] | Discordant | Unmeasurable (counted as failing) | p | Result |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for r in res["checks"]:
+        e = r["effect"]
+        p = f"{r['p']:.3f}" + (f" (Holm {r['p_holm']:.3f})" if "p_holm" in r else "")
+        lines.append(f"| {r['id']}: {r['x']} vs {r['y']}, expect {r['expect']} | {e.get('pairs')} | {pct(e.get('rate_x'))} | "
+                     f"{pct(e.get('rate_y'))} | {e.get('diff', 0):+.2f} [{e.get('lo', 0):+.2f}, {e.get('hi', 0):+.2f}] | "
+                     f"{e.get('failing_x_only')}:{e.get('failing_y_only')} | {e.get('missing_x')} / {e.get('missing_y')} | {p} | {r['result']} |")
+    aa = res["aa_family"]
+    lines += ["", f"A/A family ({len(aa['family'])} checks, Holm at family alpha 0.10): "
+              + ("nothing flagged." if not aa["flagged"] else "flagged " + ", ".join(aa["flagged"]) + "."),
+              "", "Controls: " + ", ".join(f"{k} {'pass' if v else 'NOT PASSED'}" for k, v in res["controls"].items())
+              + f". Batch: {res['batch']}."]
+    for h in res["missing_holds"]:
+        lines.append(f"- Held: {h}")
+    return "\n".join(lines) + "\n"
+
+
+def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
+    """Every clause of ship rule v4 for one skill. Refuses to give a verdict
+    without an untouched registration and a validated, independently approved
+    target check."""
+    from . import registry
+    from .skills import load_skill
+
+    rule = _rule()
+    ok, why = registry.verdict_allowed(exp.spec_path)
+    arm = exp.arms[skill_arm]
+    skill = arm.skills[0]
+    tf = (skill.prediction or {}).get("target_failure")
+    if not tf:
+        why.append(f"{skill.name} has no registered target_failure")
+    else:
+        val = tf.get("validation") or {}
+        tc = rule["target_check"]
+        if (val.get("agreement") or 0) < tc["agreement_min"] or not val.get("approved_by") or val.get("approved_by") == val.get("author"):
+            why.append("the target check is not validated against blind labels and approved by someone other than the skill's author")
+    if why:
+        return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
+    chk = tf["check"]
+    rows = analysis.load_outcomes(exp)
+    fx = rule["fixes_its_failure"]
+    reasons, report = [], {}
+
+    if look == "futility":
+        inst = _pairs(exp, skill_arm, none_arm, role="signal", max_rep=None)
+        half = sorted(inst, key=lambda i: (i["replicate"], i["cell"]))[: fx["futility_look_at"]]
+        eff = _failure_on(rows, half, chk)
+        stop = eff.get("n", 0) == 0 or eff["diff"] >= 0
+        return {"skill": skill.name, "status": "stopped for futility" if stop else "continue", "ships": False,
+                "look": {"pairs": len(half), "effect": eff},
+                "reasons": ["at the look the skill's failure rate is not below none's"] if stop else []}
+
+    main = {}
+    for other in (none_arm, placebo_arm):
+        inst = _pairs(exp, skill_arm, other, role="signal")
+        eff = _failure_on(rows, inst, chk)
+        p = _p_fewer(eff)
+        main[other] = {"effect": eff, "p_one_sided": p, "pass": p < 0.05}
+        if not main[other]["pass"]:
+            reasons.append(f"target failure not significantly fewer than with {other} (p {p:.3f})")
+    report["main"] = main
+
+    sig_none = _pairs(exp, skill_arm, none_arm, role="signal")
+    miss = missing_rate(rows, sig_none, chk)
+    report["missing"] = miss
+    if miss["p_increase"] < 0.05:
+        reasons.append(f"significantly more builds can't be measured with the skill ({miss['rate_x']:.0%} vs {miss['rate_y']:.0%})")
+    if max(miss["rate_x"], miss["rate_y"]) > fx["missing_rate"]["holds_verdict_if_above"]:
+        return {"skill": skill.name, "status": "held", "ships": False, "report": report,
+                "reasons": ["the check can't measure too many builds; the verdict is held"]}
+
+    g = guardrails(rows, sig_none, rule)
+    report["guardrails"] = g
+    reasons += [f"guardrail {m} rose significantly (p {v['p_increase']:.3f})" for m, v in g.items() if v["blocks"]]
+
+    neg = _pairs(exp, skill_arm, none_arm, role="negative")
+    if neg:
+        ng = guardrails(rows, neg, rule)
+        neff = _failure_on(rows, neg, chk)
+        moved = neff.get("mcnemar_p") is not None and neff["mcnemar_p"] < 0.10
+        report["negative_control"] = {"pairs": len(neg), "guardrails": ng, "target": neff, "target_moved": moved}
+        reasons += [f"negative-control brief: guardrail {m} rose" for m, v in ng.items() if v["blocks"]]
+        if moved:
+            reasons.append("negative-control brief: the target check moved where the skill should change nothing")
+
+    stack_minus = next((a for a, v in exp.arms.items() if v.kind == "stack" and v.info.get("minus") == skill.name), None)
+    stack_all = next((a for a, v in exp.arms.items() if v.kind == "stack" and not v.info.get("minus")), None)
+    if stack_minus and stack_all:
+        sinst = _pairs(exp, stack_all, stack_minus)
+        seff = _failure_on(rows, sinst, chk)
+        p_add = _p_fewer(seff)
+        harms = {}
+        for other in exp.arms[stack_all].skills:
+            if other.name == skill.name or not (other.prediction or {}).get("target_failure"):
+                continue
+            oeff = _failure_on(rows, sinst, other.prediction["target_failure"]["check"])
+            harms[other.name] = oeff.get("mcnemar_p") if oeff.get("diff", 0) > 0 else 1.0
+        hadj = stats.holm(harms, 0.10, none_as_one=True)
+        report["stack"] = {"adds_p": p_add, "harms": {k: v["p_holm"] for k, v in hadj.items()}}
+        if p_add >= 0.05:
+            reasons.append("in the stack, removing the skill doesn't make its failure significantly more frequent")
+        reasons += [f"in the stack it makes {k}'s failure more frequent" for k, v in hadj.items() if v["reject"]]
+
+    family = [m for m in GUARDRAILS + SIDE_EFFECT_METRICS + ["input_ramp_ms"] if m not in rule["guardrails"]["metrics"]]
+    report["side_effects"] = side_effects_v4(rows, sig_none, family)
+    pinst = _pairs(exp, placebo_arm, none_arm, role="signal")
+    report["placebo_vs_none"] = _failure_on(rows, pinst, chk)
+    if panel is not None:
+        report["panel"] = panel
+        if panel.get("counted") and panel.get("hi", 1) < 0.5:
+            reasons.append("the calibrated panel significantly prefers the other build")
+    return {"skill": skill.name, "status": "ships" if not reasons else "does not ship", "ships": not reasons,
+            "reasons": reasons, "report": report}

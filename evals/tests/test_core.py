@@ -61,6 +61,20 @@ def test_placebo_respects_excluded_tags():
     assert not any(b in placebo.body for b in banned)
 
 
+def test_harness_sets_placebo_exclusions_from_the_failure():
+    from harness.placebo import OPENING, failure_words
+
+    skill = load_skill(EVALS_ROOT / "controls/clear-feedback")
+    failure = "a death passes in an instant: the game cuts away before the player sees the crash"
+    words = failure_words(failure)
+    assert {"death", "crash", "instant"} <= words and not {"game", "player"} & words
+    placebo, info = make_placebo(skill, failure_text=failure, opening=OPENING)
+    body_words = {w for line in placebo.body.splitlines()[3:] for w in failure_words(line)}
+    assert not body_words & words
+    assert OPENING in placebo.body and info["excluded_failure_words"] == sorted(words)
+    assert abs(info["ratio"] - 1) < 0.1
+
+
 # ---------- blinding ----------
 
 @pytest.mark.parametrize("spec", EXPERIMENTS)
@@ -236,12 +250,16 @@ def test_unobserved_pairs_are_reported(capsys):
     orig = A.instances_for
     A.instances_for = lambda exp, comp: [{"id": "i1", "x": "x1", "y": "y1"}, {"id": "i2", "x": "x2", "y": "y2"}]
     try:
-        eff = failure_effect(Exp(), {"id": "helpful_vs_none", "a": "x", "b": "y"}, rows, check)
+        counted = failure_effect(Exp(), {"id": "helpful_vs_none", "a": "x", "b": "y"}, rows, check)
+        opted_out = failure_effect(Exp(), {"id": "helpful_vs_none", "a": "x", "b": "y"}, rows,
+                                   {**check, "missing_counts_as_failure": False})
     finally:
         A.instances_for = orig
-    assert eff["n"] == 1 and eff["unobserved"] == 1 and eff["pairs_planned"] == 2
-    assert eff["dropped"][0]["unobserved_in"] == ["x2"]
-    assert "1 of 2 pairs left out" in capsys.readouterr().err
+    assert counted["n"] == 2 and counted["unobserved"] == 0 and counted["missing_x"] == 1
+    assert counted["failing_x_only"] == 0 and counted["both_fail"] == 1
+    assert opted_out["n"] == 1 and opted_out["unobserved"] == 1 and opted_out["dropped"][0]["unobserved_in"] == ["x2"]
+    err = capsys.readouterr().err
+    assert "count as failures" in err and "1 of 2 pairs left out" in err
 
 
 # ---------- registry ----------

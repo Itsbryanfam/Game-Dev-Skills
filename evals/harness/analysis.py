@@ -44,6 +44,25 @@ def artifact_hit(build_dir: Path, regexes):
     return 0.0
 
 
+REALTIME_CLOCKS = {
+    "CSS animation or transition": re.compile(r"@keyframes|\banimation\s*:|\btransition\s*:"),
+    "Web Animations API": re.compile(r"\.animate\s*\("),
+    "Web Worker": re.compile(r"new\s+(?:Shared)?Worker\s*\("),
+    "audio clock": re.compile(r"AudioContext|\.currentTime\b"),
+}
+
+
+def realtime_clocks(build_dir: Path):
+    """Features that keep running in real time while an agent player thinks
+    (virtual time covers performance.now, Date, rAF and timers only). Effects
+    built on them are captured in stage 1 but missed in agent play."""
+    found = set()
+    for p in code_files(build_dir):
+        text = p.read_text(errors="ignore")
+        found.update(name for name, rx in REALTIME_CLOCKS.items() if rx.search(text))
+    return sorted(found)
+
+
 def load_outcomes(exp):
     jobs = exp.jobs()
     rows = {}
@@ -53,12 +72,16 @@ def load_outcomes(exp):
         r_path = exp.out / "runs" / f"{j['id']}.json"
         run = read_json(r_path) if r_path.exists() else {}
         b = exp.out / "builds" / j["id"]
+        lab = exp.out / "labels" / f"{j['id']}.json"
+        if lab.exists():
+            m = {**m, **read_json(lab)}
         rows[j["id"]] = {
             "job": j,
             "metrics": m,
             "run": run,
             "loc": code_lines(b) if b.exists() else 0,
             "build_dir": b,
+            "realtime_clocks": realtime_clocks(b) if b.exists() else [],
         }
     return rows
 
@@ -80,6 +103,9 @@ def instances_for(exp, comp):
                 "x": jid,
                 "y": other,
                 "stratum": f"{c['brief_id']}|{c['engine']}",
+                "cell": cell,
+                "replicate": rep,
+                "role": c.get("role", "signal"),
             })
     return out
 
@@ -128,11 +154,15 @@ def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
 
 
 def failed(metrics, check):
-    """1 if the build shows the target failure, 0 if not, None if the check
-    could not be made (for example no hit happened, so feedback is unobserved)."""
+    """1 if the build shows the target failure, 0 if not. A build the check
+    can't measure counts as a failure (ship rule v4); its share per arm is
+    guarded separately (missing_rate). Only an explicit
+    missing_counts_as_failure: false gives None."""
     v = metrics.get(check["metric"])
     if v is None:
-        return 1.0 if check.get("missing_counts_as_failure") else None
+        return 1.0 if check.get("missing_counts_as_failure", True) else None
+    if "fails_when" not in check:
+        return 1.0 if v else 0.0
     op, thr = check["fails_when"]
     return 1.0 if (v > thr if op == ">" else v < thr if op == "<" else v >= thr if op == ">=" else v <= thr) else 0.0
 
@@ -157,10 +187,15 @@ def failure_effect(exp, comp, rows, check, conf=0.90):
     eff["unobserved"] = len(dropped)
     eff["dropped"] = dropped
     eff["pairs_planned"] = len(inst)
+    eff["missing_x"] = sum(1 for i in inst if rows[i["x"]]["metrics"].get(check["metric"]) is None)
+    eff["missing_y"] = sum(1 for i in inst if rows[i["y"]]["metrics"].get(check["metric"]) is None)
     if dropped:
         print(f"WARNING: {comp.get('id', comp)}: {len(dropped)} of {len(inst)} pairs left out of the {check['metric']} check "
               f"because it could not be computed for {', '.join(j for d in dropped for j in d['unobserved_in'])}",
               file=sys.stderr)
+    if eff["missing_x"] or eff["missing_y"]:
+        print(f"WARNING: {comp.get('id', comp)}: {check['metric']} could not be measured on {eff['missing_x']} + {eff['missing_y']} "
+              f"of {len(inst)} + {len(inst)} builds; they count as failures", file=sys.stderr)
     return eff
 
 

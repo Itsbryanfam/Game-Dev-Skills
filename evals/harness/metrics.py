@@ -14,7 +14,10 @@ from . import media
 from .util import read_json, read_jsonl, write_json
 
 REST_MS = 150
-RESPONSE_PX = 2.0
+# The first displacement counts as the response: with a 2 px bar, ordinary run
+# acceleration read as delay (a 0.5 s ramp to 300 px/s needs about 82 ms to
+# cover 2 px). Ramp time is reported separately (input_ramp_ms).
+RESPONSE_PX = 0.5
 RESPONSE_WINDOW_MS = 1500
 
 
@@ -100,24 +103,47 @@ def press_latencies(events, tel, keys, duration):
         if len(prior) < 2:
             continue
         axis_moves = [abs((p["x"] - p0["x"]) * (dx != 0)) + abs((p["y"] - p0["y"]) * (dy != 0)) for p in prior]
-        if max(axis_moves) > 1.0:
+        if max(axis_moves) > RESPONSE_PX:
             continue
-        lat = None
-        for p in pos:
-            if p["t"] <= t:
-                continue
-            if p["t"] > t + RESPONSE_WINDOW_MS:
-                break
+        lat, first = None, None
+        after = [p for p in pos if t < p["t"] <= t + RESPONSE_WINDOW_MS]
+        for p in after:
             if (p["x"] - p0["x"]) * dx + (p["y"] - p0["y"]) * dy >= RESPONSE_PX:
-                lat = p["t"] - t
+                lat, first = p["t"] - t, p
                 break
-        out.append({"t": t, "code": code, "latency_ms": lat})
+        out.append({"t": t, "code": code, "latency_ms": lat, "ramp_ms": _ramp_ms(after, first, dx, dy, ins, code)})
     return out
+
+
+def _ramp_ms(after, first, dx, dy, ins, code):
+    """Time from the first movement until speed along the pressed direction
+    first reaches 90% of its top speed while the key stays held. Ordinary run
+    acceleration shows up here rather than as delay."""
+    if first is None:
+        return None
+    release = next((e["t"] for e in ins if e["code"] == code and not e["down"] and e["t"] > first["t"]), math.inf)
+    pts = [p for p in after if first["t"] <= p["t"] <= release]
+    speeds = []
+    for a, b in zip(pts, pts[1:]):
+        dt = b["t"] - a["t"]
+        if dt > 0:
+            speeds.append((b["t"], ((b["x"] - a["x"]) * dx + (b["y"] - a["y"]) * dy) / dt))
+    if len(speeds) < 3:
+        return None
+    top = max(v for _, v in speeds)
+    if top <= 0:
+        return None
+    return next(t for t, v in speeds if v >= 0.9 * top) - first["t"]
 
 
 def fn_latency(ctx, cfg):
     ls = [p["latency_ms"] for p in press_latencies(ctx["events"], ctx["tel"], cfg["keys"], ctx["duration"]) if p["latency_ms"] is not None]
     return float(np.median(ls)) if ls else None
+
+
+def fn_ramp(ctx, cfg):
+    rs = [p["ramp_ms"] for p in press_latencies(ctx["events"], ctx["tel"], cfg["keys"], ctx["duration"]) if p.get("ramp_ms") is not None]
+    return float(np.median(rs)) if rs else None
 
 
 def fn_response_rate(ctx, cfg):
@@ -258,6 +284,9 @@ def compute(play_dir, brief, compiled):
             v = None
             m.setdefault("_metric_errors", {})[name] = str(ex)[:200]
         m[name] = None if v is None else float(v)
+        if cfg["fn"] == "latency" and name == "input_latency_ms":
+            r = fn_ramp(ctx, cfg)
+            m["input_ramp_ms"] = None if r is None else float(r)
     write_json(play_dir / "metrics.json", m)
     return m
 

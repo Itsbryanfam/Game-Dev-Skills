@@ -10,7 +10,7 @@ An arm with `same_as` copies another arm exactly; that is how A/A twins are made
 
 from dataclasses import dataclass, field
 
-from .placebo import make_placebo
+from .placebo import OPENING, make_placebo
 from .skills import Skill, load_skill
 from .util import resolve
 
@@ -60,9 +60,17 @@ def _build_arm(a: dict, built: dict, base) -> Arm:
     if a.get("placebo_of"):
         target = load_skill(resolve(a["placebo_of"], base))
         pred = target.prediction or {}
-        exclude = a.get("exclude_tags", pred.get("placebo", {}).get("exclude_tags", []))
         frontmatter = a.get("frontmatter", "generic")
-        placebo, info = make_placebo(target, exclude_tags=exclude, frontmatter=frontmatter, seed=a.get("seed", "placebo"))
+        if a.get("placebo_policy", "v4") == "v3":
+            # Registrations made before ship rule v4: the skill's author chose the exclusions.
+            exclude = a.get("exclude_tags", pred.get("placebo", {}).get("exclude_tags", []))
+            placebo, info = make_placebo(target, exclude_tags=exclude, frontmatter=frontmatter, seed=a.get("seed", "placebo"))
+        else:
+            failure = pred.get("target_failure", {}).get("description")
+            if not failure:
+                raise ValueError(f"arm {aid}: {target.name} has no target_failure, so the harness can't set its placebo")
+            placebo, info = make_placebo(target, frontmatter=frontmatter, seed=a.get("seed", "placebo"), failure_text=failure,
+                                         opening=OPENING)
         return Arm(id=aid, kind="placebo", skills=[placebo], info={"placebo_of": target.name, **info})
     if a.get("stack"):
         skills = [load_skill(resolve(p, base)) for p in a["stack"]]

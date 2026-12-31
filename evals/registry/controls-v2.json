@@ -52,5 +52,28 @@
       "sha256": "af8942c66b294b096a2ddab50c3e50263248b8d0a4824b8aff4a44594b8a27a4"
     }
   },
-  "harness_code_sha256": "f4d5bb26ad62d7bcc0ec8006afb7c8326d540c207d12105d246f291ef2c291d1"
+  "harness_code_sha256": "f4d5bb26ad62d7bcc0ec8006afb7c8326d540c207d12105d246f291ef2c291d1",
+  "first_dispatch_at": "2026-12-31T12:02:52Z",
+  "amendments": [
+    {
+      "at": "2026-12-31T12:22:57Z",
+      "reason": "Withdrawn. All 72 builds were dispatched at 12:02Z UTC and finished, then discarded unseen on the coordinator's instruction: builders were given store paths and could reach earlier prompts and arm records, and an independent review then replaced the helpful check (feedback_motion does not measure what players see). No build was collected, played or analysed. controls-v3 replaces it."
+    },
+    {
+      "at": "2026-12-31T12:22:59Z",
+      "reason": "Ship rule v4 adopted after this batch was withdrawn.",
+      "file": "ship_rule",
+      "sha256": "8774441400c2538631e25704769ab6e4b2514bef7c2210d62718add0ec1c837a"
+    }
+  ],
+  "void": [
+    {
+      "at": "2026-12-31T12:22:57Z",
+      "reason": "changed after the first dispatch: Withdrawn. All 72 builds were dispatched at 12:02Z UTC and finished, then discarded unseen on the coordinator's instruction: builders were given store paths and could reach earlier prompts and arm records, and an independent review then replaced the helpful check (feedback_motion does not measure what players see). No build was collected, played or analysed. controls-v3 replaces it."
+    },
+    {
+      "at": "2026-12-31T12:22:59Z",
+      "reason": "changed after the first dispatch: Ship rule v4 adopted after this batch was withdrawn."
+    }
+  ]
 }

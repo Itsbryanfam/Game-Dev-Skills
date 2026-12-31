@@ -113,9 +113,10 @@ def win_rate(scores, strata=None, conf=0.90, seed=0):
     }
 
 
-def wilcoxon_signed_rank(diffs):
-    """Two-sided exact Wilcoxon signed-rank p (zeros dropped, average ranks for
-    ties). Small-sample safe where the percentile bootstrap is too narrow."""
+def wilcoxon_signed_rank(diffs, alternative="two-sided"):
+    """Exact Wilcoxon signed-rank p (zeros dropped, average ranks for ties).
+    alternative: "two-sided", "greater" (differences tend to be positive) or
+    "less". Small-sample safe where the percentile bootstrap is too narrow."""
     d = [x for x in diffs if x is not None and abs(x) > 1e-12]
     n = len(d)
     if n == 0:
@@ -142,13 +143,30 @@ def wilcoxon_signed_rank(diffs):
             nxt[s + r] = nxt.get(s + r, 0) + c
         dist = nxt
     obs = int(round(2 * w_plus))
+    if alternative == "greater":
+        return min(1.0, sum(c for s, c in dist.items() if s >= obs) / 2**n)
+    if alternative == "less":
+        return min(1.0, sum(c for s, c in dist.items() if s <= obs) / 2**n)
     mean = total / 2
     extreme = abs(obs - mean)
     p = sum(c for s, c in dist.items() if abs(s - mean) >= extreme - 1e-9) / 2**n
     return min(1.0, p)
 
 
-def holm(pvals: dict, alpha=0.10):
+def mcnemar_one_sided(x_only, y_only):
+    """Exact one-sided McNemar p that x fails more often than y."""
+    n = x_only + y_only
+    if n == 0:
+        return 1.0
+    return min(1.0, sum(math.comb(n, i) for i in range(x_only, n + 1)) / 2**n)
+
+
+def holm(pvals: dict, alpha=0.10, none_as_one=False):
+    """Holm step-down adjustment. With none_as_one, a family member that could
+    not be tested (no variation) counts as p = 1, so the family's size is the
+    one fixed in advance rather than whatever the data allowed."""
+    if none_as_one:
+        pvals = {k: (1.0 if p is None else p) for k, p in pvals.items()}
     items = sorted((p, k) for k, p in pvals.items() if p is not None)
     m = len(items)
     out = {}
@@ -183,7 +201,7 @@ def newcombe_paired(both, x_only, y_only, neither, conf=0.90):
         k = min(x_only, y_only)
         p = min(1.0, 2 * sum(math.comb(disc, i) for i in range(k + 1)) / 2**disc)
     return {"n": n, "diff": d, "lo": max(-1.0, d - delta), "hi": min(1.0, d + eps), "rate_x": p1, "rate_y": p2,
-            "failing_x_only": x_only, "failing_y_only": y_only, "mcnemar_p": p}
+            "failing_x_only": x_only, "failing_y_only": y_only, "both_fail": both, "neither_fail": neither, "mcnemar_p": p}
 
 
 # ---------- exact binomial planning for forced-choice human picks ----------

@@ -11,6 +11,7 @@
   judge-api EXP --out DIR --backend B --model M   run the judge through an API
   judge-collect EXP --out DIR   map verdicts back to comparisons
   human     EXP --out DIR --comparisons a,b [--serve]   human A/B session
+  verdict   EXP --out DIR --skill ARM [--look futility]   ship rule v4 for one skill
   recompute EXP --out DIR       recompute every play's metrics from its stored capture
   analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
@@ -51,6 +52,8 @@ def main(argv=None):
     ap.add_argument("--players", help="comma list of model:skill")
     ap.add_argument("--via", default="auto")
     ap.add_argument("--set")
+    ap.add_argument("--skill", help="skill arm id for `verdict`")
+    ap.add_argument("--look", default="final", choices=["final", "futility"])
     a = ap.parse_args(argv)
     cmd = a.command
 
@@ -152,6 +155,10 @@ def main(argv=None):
         print(f"session {sid}: {n} pairs; skipped {len(skipped)}")
         if a.serve:
             human.serve(exp, sid, port=a.port)
+    elif cmd == "verdict":
+        from . import verdict
+
+        print(json.dumps(verdict.skill_verdict(exp, a.skill, look=a.look), indent=2, default=str))
     elif cmd == "recompute":
         from concurrent.futures import ProcessPoolExecutor
 
@@ -169,11 +176,16 @@ def main(argv=None):
         res = analysis.analyze(exp, human_session=a.human)
         reg = registry.verify(exp.spec_path)
         md = report.render(exp, res, reg)
-        if any(arm in exp.arms for arm in ("helpful", "harmful", "none_twin")):
+        if exp.spec.get("checks"):
+            cv = verdict.control_verdicts(exp)
+            (exp.out / "analysis").mkdir(parents=True, exist_ok=True)
+            (exp.out / "analysis" / "controls.json").write_text(json.dumps(cv, indent=1, default=str))
+            md = verdict.render_controls(cv) + "\n" + md
+        elif any(arm in exp.arms for arm in ("helpful", "harmful", "none_twin")):
             players = a.players.split(",") if a.players else ["gemini-4-neon:average", "grok-4.7:novice"]
             models = a.model.split(",") if a.model else ["composer-2.5", "claude-sonnet-5-6"]
-            cv = verdict.control_verdicts(exp, exp.out / "panel", models, players)
-            md = verdict.render_controls(cv) + "\n" + md
+            cv = verdict.control_verdicts_v3(exp, exp.out / "panel", models, players)
+            md = verdict.render_controls_v3(cv) + "\n" + md
         (exp.out / "analysis" / "results.md").write_text(md)
         print(md)
     else:

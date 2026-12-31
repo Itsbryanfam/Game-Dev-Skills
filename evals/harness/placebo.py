@@ -28,12 +28,44 @@ def _shape(body: str):
     return max(sections, 1), max(bullets, 1)
 
 
-def _eligible(pool, exclude_tags):
+def _eligible(pool, exclude_tags, failure_text=None):
     exclude = set(exclude_tags or [])
-    return [it["text"] for it in pool["items"] if not exclude.intersection(it.get("tags", []))]
+    words = failure_words(failure_text) if failure_text else set()
+    return [it["text"] for it in pool["items"]
+            if not exclude.intersection(it.get("tags", [])) and not (words & _stems(it["text"]))]
 
 
-def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="placebo", pool=None) -> tuple[Skill, dict]:
+# Words too common in game advice to say anything about a particular failure.
+GENERIC_WORDS = {"game", "games", "player", "players", "screen", "make", "build", "code", "time", "work", "keep",
+                 "when", "with", "that", "this", "from", "into", "than", "then", "there", "their", "they", "what",
+                 "about", "after", "before", "within", "without", "every", "each", "some", "more", "most", "less",
+                 "only", "once", "still", "just", "very", "also", "have", "does", "show", "shows", "seen", "sees"}
+
+
+def _stems(text):
+    out = set()
+    for w in re.findall(r"[a-z]+", text.lower()):
+        if len(w) < 4 or w in GENERIC_WORDS:
+            continue
+        for suf in ("ing", "ed", "es", "s"):
+            if w.endswith(suf) and len(w) - len(suf) >= 4:
+                w = w[: -len(suf)]
+                break
+        out.add(w)
+    return out
+
+
+def failure_words(failure_text):
+    """Distinctive words of a target failure's description: the harness, not
+    the skill's author, decides what the placebo may not mention (ship rule v4)."""
+    return _stems(failure_text)
+
+
+OPENING = "Apply all of the following."
+
+
+def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="placebo", pool=None, failure_text=None,
+                 opening="Keep these points in mind while you work.") -> tuple[Skill, dict]:
     pool = pool or read_yaml(POOL_PATH)
     rng = seeded_rng(seed, skill.name)
     if frontmatter == "same":
@@ -45,7 +77,7 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     head = count_tokens(Skill(name=name, description=desc, body="").render())
     target = count_tokens(skill.render()) - head
     n_sections, n_bullets = _shape(skill.body)
-    items = _eligible(pool, exclude_tags)
+    items = _eligible(pool, exclude_tags, failure_text)
     if not items:
         raise ValueError("placebo pool is empty after exclusions")
     rng.shuffle(items)
@@ -59,7 +91,7 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     sections = []
     unused = list(items)
     text = lambda secs: "\n".join(
-        [title, "", "Keep these points in mind while you work.", ""]
+        [title, "", opening, ""]
         + [line for h, bs in secs for line in ([f"## {h}", ""] + [f"- {b}" for b in bs] + [""])]
     ).strip()
     while unused:
@@ -86,6 +118,8 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
         "placebo_render_tokens": count_tokens(placebo.render()),
         "frontmatter": frontmatter,
         "exclude_tags": list(exclude_tags or []),
+        "excluded_failure_words": sorted(failure_words(failure_text)) if failure_text else [],
+        "opening": opening,
     }
     info["ratio"] = round(info["placebo_render_tokens"] / max(1, info["skill_render_tokens"]), 3)
     return placebo, info
