@@ -39,3 +39,4 @@ def test_the_report_line_says_when_to_tell_the_coordinator_and_when_to_stop(tmp_
     assert t["stop"] and "stop" in t["line"]
     with pytest.raises(ValueError):
         hours.running_total([{"id": "x", "kind": "judge", "transcript": many[0]["transcript"]}])
+
