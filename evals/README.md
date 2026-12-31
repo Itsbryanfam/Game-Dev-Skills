@@ -174,7 +174,7 @@ Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 
 
 ## 9. Trigger test
 
-`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each skill goes in whole, as an agent gets it: `SKILL.md`, `references/` and the rest of its folder, but never `prediction.yaml`, `trigger.yaml` or `CARD.md`, which would give the test away. A skill whose `trigger.yaml` names a `router` is reached only through that router, so the router goes in beside it and the skill is tested through it (ship rule, `trigger`).
+`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each skill goes in as builders get it in content tests: `SKILL.md` with the files under `references/` and `scripts/` (`skills.delivered_files`), but never `prediction.yaml`, `trigger.yaml` or `CARD.md`, which would give the test away. A skill whose `trigger.yaml` names a `router` is reached only through that router, so the router goes in beside it and the skill is tested through it (ship rule, `trigger`).
 
 The test runs in one of two setups (`setup` in `prepare`):
 

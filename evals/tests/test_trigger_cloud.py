@@ -31,8 +31,8 @@ def stack(tmp_path):
     router = _skill(skills / "router", "router", files=["references/map.md", "CARD.md", "prediction.yaml"])
     decoy = _skill(tmp_path / "decoys" / "other", "other")
     leaf = _skill(skills / "leaf", "leaf", manual,
-                  files=["references/notes.md", "references/deep/prediction.yaml", "references/card.md",
-                         "scripts/run.sh", ".DS_Store", "__pycache__/x.pyc", "CARD.md", "prediction.yaml"])
+                  files=["references/notes.md", "references/deep/prediction.yaml", "references/card.md", "scripts/run.sh",
+                         "references/.DS_Store", "scripts/__pycache__/x.pyc", "NOTES-FOR-PEOPLE.md", "CARD.md", "prediction.yaml"])
     check = _skill(skills / "check", "check", manual, files=["references/how.md", "CARD.md"])
     (router / "trigger.yaml").write_text(yaml.safe_dump({"decoys": [str(decoy)], **PROMPTS}))
     for d in (leaf, check):

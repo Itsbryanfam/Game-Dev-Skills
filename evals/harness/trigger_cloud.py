@@ -1,9 +1,10 @@
 """Trigger test on Cursor cloud agents: no API key needed.
 
 The skill and its decoys are installed as project skills (.cursor/skills/<name>/)
-on a branch that holds only them and a small game. Each skill goes in as an
-agent gets it, its whole folder (SKILL.md, references/ and the rest), without
-the files that would give the test away (NEVER_INSTALLED). A skill whose
+on a branch that holds only them and a small game. Each skill goes in as
+builders get it in content tests: SKILL.md with the files under references/
+and scripts/, never the files that would give the test away
+(NEVER_INSTALLED). A skill whose
 trigger.yaml names a `router` is reached only through it, so the router goes in
 beside it. Two setups:
   description_only  the skills alone
@@ -46,7 +47,7 @@ from pathlib import Path
 import yaml
 
 from .experiment import blinding_violations
-from .skills import load_skill
+from .skills import delivered_files, load_skill
 from .stats import wilson
 from .util import EVALS_ROOT, opaque_id, read_json, read_yaml, resolve, write_json
 
@@ -71,12 +72,12 @@ def _git(args, cwd):
 
 
 def skill_files(skill_dir):
-    """The files of a skill's folder that an agent gets: all but NEVER_INSTALLED, dotfiles and caches."""
-    root = Path(skill_dir)
+    """The files of a skill's folder that an agent gets, as content tests deliver them: SKILL.md and the
+    files under references/ and scripts/ (skills.delivered_files), never NEVER_INSTALLED, dotfiles or caches."""
     never = {n.lower() for n in NEVER_INSTALLED}
-    return sorted(p.relative_to(root) for p in root.rglob("*")
-                  if p.is_file() and p.name.lower() not in never
-                  and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(root).parts))
+    rels = [Path("SKILL.md"), *(Path(r) for r in delivered_files(skill_dir))]
+    return sorted(r for r in rels if r.name.lower() not in never
+                  and not any(part.startswith(".") or part == "__pycache__" for part in r.parts))
 
 
 def rule_lines(text):
