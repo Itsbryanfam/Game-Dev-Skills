@@ -286,3 +286,14 @@ def test_a_check_left_to_the_harness_owner_comes_from_the_batch_plan(tmp_path):
     exp = make_batch(tmp_path / "b", rates, prediction={"description": "the target failure", "check": None})
     exp.spec["verdicts"] = {"skill": {"check": str(folder), "validation": dict(VALIDATED["validation"])}}
     assert verdict.skill_verdict(exp, "skill")["status"] == "ships"
+
+
+def test_a_rendered_verdict_shows_exclusions_by_arm_and_the_guardrails_power(tmp_path):
+    v = verdict.skill_verdict(make_batch(tmp_path, {"none": 0.8, "placebo": 0.8, "skill": 0.0}), "skill")
+    text = verdict.render_skill_verdict(v)
+    assert text.startswith("skill-x: ships.") and "Against none:" in text and "Against placebo:" in text
+    assert "the guardrails catch a harm that breaks about half the builds" in text
+    v["report"]["exclusions"] = verdict.exclusion_check({"none": {"runs": 30, "excluded": 0, "decided": 30},
+                                                         "skill": {"runs": 30, "excluded": 4, "decided": 30}})
+    text = verdict.render_skill_verdict(v)
+    assert "Runs excluded under the isolation rule: none 0/30; skill 4/30 (p above none" in text

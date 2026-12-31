@@ -581,6 +581,40 @@ def render_controls(res):
     return "\n".join(lines) + "\n"
 
 
+def render_skill_verdict(v):
+    """A skill verdict in words, with what ship rule v6 shows beside it: the
+    effect against none and placebo, the guardrails' power at its size,
+    ordinary play where agent play was left out, and the builds each arm
+    couldn't measure or lost to the exclusion rule."""
+    r = v.get("report") or {}
+    lines = [f"{v['skill']}: {v['status']}."] + [f"- {x}" for x in v.get("reasons", [])]
+    for arm, m in (r.get("main") or {}).items():
+        e = m["effect"]
+        if e.get("n"):
+            lines.append(f"- Against {arm}: target failure {e['rate_x']:.0%} with the skill, {e['rate_y']:.0%} without, "
+                         f"on {e['n']} pairs (difference {e['diff']:+.0%}, 90% interval {e['lo']:+.0%} to {e['hi']:+.0%}; "
+                         f"one-sided p {m['p_one_sided']:.3f}).")
+    if r.get("guardrail_power"):
+        lines.append(f"- {r['guardrail_power']['text']}")
+    op = r.get("ordinary_play")
+    if op:
+        lines.append("- Ordinary play, for leaving agent play out: " + (
+            "unchanged." if op["unchanged"] else "not shown unchanged ("
+            + "; ".join([f"moved: {', '.join(op['moved'])}"] * bool(op["moved"])
+                        + [f"not shown: {', '.join(op['not_shown'])}"] * bool(op["not_shown"])
+                        + [f"guardrails rose: {', '.join(op['guardrails_rose'])}"] * bool(op["guardrails_rose"])) + ")."))
+    for metric, mc in {"the target check": r.get("missing_by_arm")}.items():
+        if mc and mc.get("by_arm"):
+            lines.append(f"- Unmeasurable by {metric}: " + "; ".join(
+                f"{arm} {x['missing']}/{x['builds']}" for arm, x in mc["by_arm"].items()) + ".")
+    ex = r.get("exclusions") or {}
+    if ex.get("by_arm"):
+        lines.append("- Runs excluded under the isolation rule: " + "; ".join(
+            f"{arm} {x['excluded']}/{x['runs']}" + ("" if x.get("p_above_none") is None else f" (p above none {x['p_above_none']:.3f})")
+            for arm, x in ex["by_arm"].items()) + ".")
+    return "\n".join(lines) + "\n"
+
+
 def _target_failure(exp, skill_arm, skill):
     """The skill's target failure from its prediction. Where the prediction
     leaves the check to the harness owner (check: null), the check and its
