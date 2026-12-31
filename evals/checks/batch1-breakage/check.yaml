@@ -1,0 +1,20 @@
+# Draft target check for playtest: pause-when-away's and fresh-press's checks
+# combined. A build fails if it fails any probe of either that applies to its
+# request. playtest's restart and idle runs don't count toward it.
+failure: >
+  Either of two failures: the game keeps running while its window is
+  unfocused (pause-when-away's), or input keeps acting after the moment it was
+  meant for (fresh-press's).
+metric: batch1_breakage
+method: probes
+probes:
+  while_away: {metric: moved_while_away, fails_when: [">=", 1]}
+  after_return: {metric: moved_after_return, fails_when: [">=", 1]}
+  repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
+  repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
+  end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
+  hotkey: {metric: hotkey_after_click, fails_when: [">=", 1]}
+requests:  # candidates; the pilot's rates decide which two the verdict uses
+  signal: [honey-dash, crypt-steps, comet-guard, brick-breaker, rock-dodge-b1, tetris]
+  negative: [slide-tiles]
+validation: "each probe's blind labels, from checks/kept-running and checks/input-after-moment"

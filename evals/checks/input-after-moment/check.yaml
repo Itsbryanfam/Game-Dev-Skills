@@ -1,0 +1,42 @@
+# Draft target check for fresh-press. Written from the failure (the baseline
+# catalog's item 1 and the prediction's description), not from the skill's
+# text. It decides nothing until blind labels validate it and an agent other
+# than its author approves it (ship rule target_check, hook_checks).
+failure: >
+  Input keeps acting after the moment it was meant for: a held or repeating
+  key keeps taking turns after a hostile appears or attacks; a press meant for
+  play dismisses an end screen before the player has seen it; or a clicked
+  on-screen button takes a hotkey away from the game.
+from_catalog: >
+  In turn-based games, hold each repeatable key beside a hostile and require
+  that at most one turn passes after it appears or attacks. Send the primary
+  action repeatedly across the death transition and require that the end
+  screen stays up for a set time and needs a fresh press. Click every
+  on-screen button, then press each documented hotkey and require that it
+  does what the help says.
+metric: input_after_moment
+method: probes
+probes:
+  # Turn based: the wait key, then a direction, held for 4 and 3.5 s with the
+  # keyboard's repeat; more than one turn passes after a hostile appears (a
+  # new one in the state hook) or attacks (HP goes down). A game that takes
+  # one turn per press, repeats or not, passes.
+  repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
+  repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
+  # Real time: the fire key pressed every 0.15 s across the end of a round; the
+  # end screen is gone within 0.3 s, or a fire press leaves it at any point.
+  end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
+  # Each on-screen button but none that quits or restarts (here Speed and
+  # Upgrade), then the fire key three times: fails if the fire key no longer
+  # fires, or does the clicked button's job.
+  hotkey: {metric: hotkey_after_click, fails_when: [">=", 1]}
+unmeasured: "the probe's moment never came (no danger during a hold that repeated, no end of round in the window, no button found), or the state hook lacks what it needs: counts as failing"
+requests:  # the pilot's rates decide whether these two hold the floor
+  signal: [crypt-steps, comet-guard]   # each probe applies where its request declares it
+  negative: [rock-dodge-b1]            # its request asks for an instant restart key; held movement and R must work as before
+  negative_reads: [input_response_rate, restart_ok]
+validation:
+  questions: {repeats_wait: checks/input-after-moment/QUESTION-held-key.md, repeats_walk: checks/input-after-moment/QUESTION-held-key.md,
+              end_screen: checks/input-after-moment/QUESTION-end-screen.md, hotkey: checks/input-after-moment/QUESTION-hotkey.md}
+  blind_labels: "24 to 40 no-skill builds per probe where it applies, from both builder models and both engines (the pilot's), each probe's moment shown as a strip of frames; three labellers from three model families"
+  state_hook_against_screen: "on builds from every arm of the batch, the state hook's answer must agree with the screen's (harness/statecheck.py)"

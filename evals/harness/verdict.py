@@ -327,6 +327,15 @@ POSITION_HOOK_METRICS = ("input_latency_ms", "input_ramp_ms")
 LABELLED_METHODS = ("label", "probes", "state")
 
 
+TIME_AWAY_PROBES = ("moved_while_away", "moved_after_return")
+
+
+def _reads_time_away(chk):
+    """A check that reads the time-away probes, which the state hook measures."""
+    metrics = [p["metric"] for p in (chk.get("probes") or {}).values()] + [chk.get("metric")]
+    return any(m in TIME_AWAY_PROBES for m in metrics)
+
+
 def _validation_problems(tf, tc):
     """Recompute the check's agreement from its registered labels; the number
     written in prediction.yaml is not trusted. A label check, and a check the
@@ -497,6 +506,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         if not val.get("approved_by") or val.get("approved_by") == val.get("author"):
             why.append("the target check is not approved by someone other than the skill's author")
         why += _validation_problems(tf, tc)
+        if _reads_time_away(tf["check"]) and hasattr(exp, "cell"):
+            from . import statecheck
+            why += statecheck.problems(statecheck.summarize(exp), tc["agreement_min"])
     if why:
         return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
     chk = tf["check"]

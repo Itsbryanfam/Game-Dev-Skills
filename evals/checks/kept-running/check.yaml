@@ -1,0 +1,29 @@
+# Draft target check for pause-when-away. Written from the failure (the
+# baseline catalog's item 4 and the prediction's description), not from the
+# skill's text. It decides nothing until blind labels validate it and an agent
+# other than its author approves it (ship rule target_check, hook_checks).
+failure: >
+  The game keeps running while its window is unfocused: HP, lives, points,
+  timers or positions change while the player is away, or something moves
+  after focus returns before the player presses a key.
+from_catalog: "during play, switch focus away for five seconds and compare HP, lives and position before and after"
+metric: kept_running
+method: probes
+probes:
+  # The game's state (lives or HP, points, hostiles or the ball or piece) or the
+  # player moves while away, from 0.4 s after focus leaves (Godot treats focus
+  # as lost after 250 ms) until it comes back. A movement key is held when
+  # focus leaves and let go in the other window.
+  while_away: {metric: moved_while_away, fails_when: [">=", 1]}
+  # It moves after focus comes back, from 0.15 s on, within 1.5 s and before
+  # any key. The plan presses no key after coming back, and the time away
+  # comes last, so a game that waits for its own key loses nothing for it.
+  after_return: {metric: moved_after_return, fails_when: [">=", 1]}
+unmeasured: "play wasn't on when focus left, or the state hook doesn't report a field the request asks for: counts as failing"
+requests:  # candidates; the pilot's rates decide which two the verdict uses
+  signal: [honey-dash, comet-guard, brick-breaker, rock-dodge-b1, tetris]   # real time: things move without input
+  negative: [crypt-steps, slide-tiles]   # turn based: nothing should move, and no pause screen is expected
+validation:
+  question: checks/kept-running/QUESTION.md
+  blind_labels: "24 to 40 no-skill builds of the signal requests, from both builder models and both engines (the pilot's), each shown as a strip of frames before, during and after the time away; three labellers from three model families"
+  state_hook_against_screen: "on builds from every arm of the batch, the state hook's answer must agree with the screen's (harness/statecheck.py)"
