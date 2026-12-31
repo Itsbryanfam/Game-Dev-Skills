@@ -105,9 +105,13 @@ def _head(repo):
 
 def plan(builds_path, run, suffix, agent_play_commit, family=FAMILY, workers=3):
     """Agent play's plan, for one family, on BUILDS.json's builds each paired
-    with itself (written beside BUILDS.json, so relative folders resolve). The
-    run's state records the agent-play commit its code came from and the
-    commit the harness ran from."""
+    with itself (written beside BUILDS.json, so relative folders resolve):
+    single-build playthroughs of every part (panel.FULL), named outright,
+    since a later agent play plans two-build sessions unless told otherwise,
+    and a recording is made from one build's playthrough. The run's state
+    records the agent-play commit its code came from and the commit the
+    harness ran from."""
+    from . import panel
     from . import panel_cmd as pc
 
     builds_path = Path(builds_path).resolve()
@@ -117,7 +121,7 @@ def plan(builds_path, run, suffix, agent_play_commit, family=FAMILY, workers=3):
         raise SystemExit("every build in BUILDS.json needs an id of its own")
     pairs = builds_path.with_name(builds_path.stem + ".pairs.json")
     write_json(pairs, {"pairs": [{"id": b["id"], "a": b["build"], "b": b["build"]} for b in builds]})
-    st = pc.plan(pairs, run, suffix, families=(family,), workers=workers)
+    st = pc.plan(pairs, run, suffix, families=(family,), workers=workers, parts=panel.FULL)
     st["recording"] = {"family": family, "instructions_sha256": instructions_sha256(), "builds": str(builds_path),
                        "agent_play_commit": agent_play_commit, "harness_commit": _head(pc.REPO)}
     pc.save_state(run, st)

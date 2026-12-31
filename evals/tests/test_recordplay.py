@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from harness import ownrule, panel_cmd, playkit, players, recordplay, sealed
-from harness.util import EVALS_ROOT, read_json, sha256_bytes
+from harness import ownrule, panel, panel_cmd, playkit, players, recordplay, sealed
+from harness.util import EVALS_ROOT, read_json, read_yaml, sha256_bytes
 
 AGENT_RULES = "# Play a game\n\nRate the game from 1 to 5 when you stop.\n"
 
@@ -25,9 +25,10 @@ def agent_play(monkeypatch):
     def save_state(run, st):
         (Path(run) / "state.json").write_text(json.dumps(st))
 
-    def plan(pairs_path, run, suffix, families=None, workers=3):
+    def plan(pairs_path, run, suffix, families=None, workers=3, parts="session"):
         pairs = read_json(pairs_path)["pairs"]
-        calls["plan"] = {"pairs": pairs, "families": families, "suffix": suffix, "pairs_path": str(pairs_path)}
+        calls["plan"] = {"pairs": pairs, "families": families, "suffix": suffix, "pairs_path": str(pairs_path),
+                         "parts": parts}
         st = {"setup": {"id": "s0"}, "pairs": [{"id": p["id"], "a": f"b{i}", "b": f"b{i}"} for i, p in enumerate(pairs)],
               "builds": {f"b{i}": {"load_check": {"ok": True}} for i in range(len(pairs))}, "sessions": {}}
         Path(run).mkdir(parents=True, exist_ok=True)
@@ -67,6 +68,8 @@ def builds_file(tmp_path, ids=("job1", "job2")):
 def test_plan_gives_each_build_one_playthrough_by_the_recording_family(tmp_path, agent_play):
     st = recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx", "31e4aed")
     assert agent_play["plan"]["families"] == ("anthropic",) and agent_play["plan"]["suffix"] == "-xxxx"
+    assert agent_play["plan"]["parts"] == panel.FULL == read_yaml(EVALS_ROOT / "checks" / "own-rule" / "check.yaml")[
+        "recording"]["budget"]["parts"] == 3, "single-build playthroughs of every part, whatever agent play's default"
     assert agent_play["plan"]["pairs"] == [{"id": "job1", "a": "games/job1", "b": "games/job1"},
                                            {"id": "job2", "a": "games/job2", "b": "games/job2"}]
     assert Path(agent_play["plan"]["pairs_path"]).parent == tmp_path, "relative folders resolve beside BUILDS.json"
