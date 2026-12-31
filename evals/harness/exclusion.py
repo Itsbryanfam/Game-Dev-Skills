@@ -32,6 +32,9 @@ from . import shellparse
 
 WORKSPACE_BRANCH = "cursor/game-workspace-6faa"
 CHECKOUT = "/workspace"
+# Newer cloud machines check the repository out under /agent/repos; another
+# repository there is still outside the agent's own work.
+CHECKOUTS = (CHECKOUT, "/agent/repos/Game-Dev-Skills")
 HOME = "/home/agent"
 
 RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on "
@@ -86,6 +89,9 @@ WRAPPERS = {"sudo", "doas", "env", "timeout", "nohup", "nice", "time", "command"
             "xvfb-run", "unbuffer", "ionice", "taskset"}
 SEARCH = {"find", "grep", "egrep", "fgrep", "rg", "ag", "ack", "ack-grep", "fd", "fdfind", "ls", "tree", "du",
           "locate", "mlocate", "plocate"}
+# Given no path, these read a pipe or redirect instead of searching the folder;
+# grep -r searches the folder even then.
+READS_STDIN = {"rg", "ag", "ack", "ack-grep"}
 LITERAL_COMMANDS = {"git", "gh", "curl", "wget", "find", "grep", "egrep", "rg", "ag", "fd", "ls", "tree", "du",
                     "locate", "cat", "bash", "sh", "zsh", "cp", "mv", "head", "tail", "sed", "tar", "rsync", "scp"}
 PATTERN_OPTS = {
@@ -131,7 +137,7 @@ def _in_git_dir(path):
 
 
 def _is_wide_root(path):
-    if not path:
+    if not path or any(path == c or path.startswith(c + "/") for c in CHECKOUTS):
         return False
     return path == "/" or any(path == r or path.startswith(r + "/") for r in ("/home", "/root", "/agent", "/opt"))
 
@@ -232,8 +238,11 @@ class _Ctx:
     def check_shell(self, text, where, out, depth=0):
         scan_text(text, self.own, where, out, self.start)
         cmds = shellparse.parse(text, depth)
+        fed = {next((i for i in range(k + 1, len(cmds)) if cmds[i].depth == c.depth), None)
+               for k, c in enumerate(cmds) if c.piped}
         for k, cmd in enumerate(cmds):
-            self.check_argv(cmd.argv, cmd.redirects, where, out, depth=cmd.depth, top=(cmd.depth == 0 and depth == 0))
+            self.check_argv(cmd.argv, cmd.redirects, where, out, depth=cmd.depth, top=(cmd.depth == 0 and depth == 0),
+                            fed=k in fed)
             if cmd.piped:
                 nxt = next((c for c in cmds[k + 1:] if c.depth == cmd.depth), None)
                 if nxt is not None:
@@ -267,8 +276,10 @@ class _Ctx:
             if rest:
                 self.check_argv(rest + content.split(), [], where + " (via xargs)", out, consumer.depth)
 
-    def check_argv(self, argv, redirects, where, out, depth=0, top=False):
+    def check_argv(self, argv, redirects, where, out, depth=0, top=False, fed=False):
+        """`fed`: the command reads a pipe from the command before it."""
         argv = _unwrap(argv)
+        fed = fed or any(r.op in ("<", "<<", "<<-", "<<<") for r in redirects)
         written = next((r.target for r in redirects if r.op in (">", ">>", ">|")), None)
         if written is None and argv and posixpath.basename(argv[0]) == "tee":
             written = next((a for a in argv[1:] if not a.startswith("-")), None)
@@ -302,7 +313,7 @@ class _Ctx:
             for sub in _find_execs(argv):
                 self.check_argv(sub, [], where, out, depth)
         if name in SEARCH:
-            self._search(name, argv, where, out)
+            self._search(name, argv, where, out, fed)
         if name not in TEXT_COMMANDS:
             self._paths(name, argv, where, out)
 
@@ -368,14 +379,14 @@ class _Ctx:
                 scan_code(argv[i + 1], self, where + " (inline code)", out)
                 break
 
-    def _search(self, name, argv, where, out):
+    def _search(self, name, argv, where, out, fed=False):
         if name in ("locate", "mlocate", "plocate"):
             out.add("filesystem-wide search", where, " ".join(argv))
             return
         if _patterns_into_git(name, argv):
             out.add(".git read directly", where, " ".join(argv))
         recursive, roots = _search_roots(name, argv)
-        if not recursive:
+        if not recursive or (fed and not roots and name in READS_STDIN):
             return
         for root in roots or ["."]:
             path = _resolve(root, self.cwd)
