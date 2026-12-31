@@ -24,6 +24,8 @@ Read `references/notes.md` before you start.
 """
 NOTES = "# Notes\n\nThe game holds still while its window is away.\n"
 PREDICTION = {"target_failure": {"description": "the game keeps running while its window is away"}}
+PLACEBO_REFERENCES = {"files": {"references/notes.md": {"path": "references/general.md", "title": "# General notes"}},
+                      "pointer": "## Notes\n\nRead `references/general.md` before you start."}
 
 sha = lambda b: hashlib.sha256(b).hexdigest()
 git = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -51,7 +53,8 @@ def write_spec(tmp_path, pins=True, placebo_pin=None, skill_pins=None):
     spec = {"id": "route", "pilot": True, "delivery": "branch", "replicates": 1, "builder": BUILDER,
             "cells": [{"brief": "briefs/slide-tiles", "engine": "browser"}],
             "arms": [{"id": "none"}, {"id": "demo", "skill": str(d)},
-                     {"id": "placebo-demo", "placebo_of": str(d), **({"sha256": {"SKILL.md": placebo_pin}} if placebo_pin else {})}]}
+                     {"id": "placebo-demo", "placebo_of": str(d), "placebo_references": PLACEBO_REFERENCES,
+                      **({"sha256": placebo_pin} if placebo_pin else {})}]}
     if pins:
         spec["skills"] = {"demo-skill": {"sha256": skill_pins or {
             "SKILL.md": sha(SKILL_MD.encode()), "references/notes.md": sha(NOTES.encode()), "prediction.yaml": "f" * 64}}}
@@ -61,10 +64,11 @@ def write_spec(tmp_path, pins=True, placebo_pin=None, skill_pins=None):
 
 
 def experiment(tmp_path, **kw):
-    """The batch with its placebo's text pinned by its hash, as a registration pins it."""
+    """The batch with its placebo's files pinned by their hashes, as a registration pins them."""
     e = Experiment(write_spec(tmp_path, **kw), tmp_path / "out")
     placebo = e.arms["placebo-demo"].skills[0]
-    e = Experiment(write_spec(tmp_path, placebo_pin=sha(placebo.render().encode()), **kw), tmp_path / "out")
+    pins = {"SKILL.md": sha(placebo.render().encode()), **{rel: sha(t.encode()) for rel, t in placebo.files.items()}}
+    e = Experiment(write_spec(tmp_path, placebo_pin=pins, **kw), tmp_path / "out")
     e.plan()
     return e
 
@@ -85,7 +89,8 @@ def test_each_attempt_starts_on_a_branch_with_exactly_its_arms_files(tmp_path, r
         seen[arm] = sorted(found)
     assert seen["none"] == ["README.md"]
     assert seen["demo"] == [".cursor/skills/demo-skill/SKILL.md", ".cursor/skills/demo-skill/references/notes.md", "README.md"]
-    assert seen["placebo-demo"] == [".cursor/skills/general-practice/SKILL.md", "README.md"]
+    assert seen["placebo-demo"] == [".cursor/skills/general-practice/SKILL.md",
+                                    ".cursor/skills/general-practice/references/general.md", "README.md"]
     assert "prediction.yaml" not in str(seen), "only the files a builder gets: never the prediction"
     assert IN_CHECKOUT in by_arm["demo"]["prompt"] and IN_CHECKOUT in by_arm["placebo-demo"]["prompt"]
     assert "# Skills" not in by_arm["none"]["prompt"]

@@ -79,6 +79,8 @@ placebo:
   excludes: "pool items that share a distinctive word with the target failure's description, and items a reviewer finds bear on it in meaning"
   reviewed_by_meaning: "someone other than the skill's author reads the exact text the harness generates and lists any item that bears on the target failure in either direction (placebo/reviews.yaml); the text's sha256 is registered with the approval"
   framing: "the same imperative opening and the same number of sections and bullets as the skill"
+  files: "a skill with reference files gets a placebo with reference files of its own: one for each of the skill's, of that file's length and shape, and a SKILL.md of the skill's SKILL.md's length that ends by pointing to them as the skill's does. The approval's sha256 then covers every file"
+  pool: "a batch may name a pool of its own (placebo_pool); one that gives the original items reasons adds no new topics, and its reasons stay clear of what the batch's skills change"
   reported: "placebo against none, next to every verdict"
 
 guardrails:  # side effects that can block

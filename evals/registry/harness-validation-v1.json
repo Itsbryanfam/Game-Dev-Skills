@@ -182,6 +182,12 @@
       "reason": "Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6.",
       "file": "ship_rule",
       "sha256": "b61eb8550e05b2de438d04cb7adf22a34803147aad37a226601b29f1fdfe1e3d"
+    },
+    {
+      "at": "2026-12-31T22:46:31Z",
+      "reason": "Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "197e594bc8c932adf651198597eb05ce9fc48751c7844478e7a26ffec35fa0a6"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -245,6 +251,10 @@
     {
       "at": "2026-12-31T22:37:41Z",
       "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T22:46:31Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6."
     }
   ]
 }

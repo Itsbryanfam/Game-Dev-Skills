@@ -1,6 +1,8 @@
 """A skill's reference files go to builders with its SKILL.md; its prediction,
 trigger prompts and card never do."""
 
+import pytest
+
 from harness import registry
 from harness.arms import build_arms
 from harness.placebo import make_placebo
@@ -37,10 +39,34 @@ def test_a_skill_without_reference_files_is_delivered_as_before(tmp_path):
     assert guidance_block([s]).endswith(f"<skill>\n{s.render().strip()}\n</skill>\n\n")
 
 
-def test_the_placebo_matches_the_whole_delivered_text(tmp_path):
-    short = make_placebo(load_skill(skill_dir(tmp_path / "a", with_files=False)))[1]
-    long = make_placebo(load_skill(skill_dir(tmp_path / "b")))[1]
-    assert long["skill_render_tokens"] > short["skill_render_tokens"] and long["placebo_tokens"] > short["placebo_tokens"]
+REFERENCES = {"files": {"references/browser.md": {"path": "references/browser.md", "title": "# Notes for a browser game"},
+                        "references/godot.md": {"path": "references/godot.md", "title": "# Notes for a Godot game"}},
+              "pointer": "## Engine notes\n\nRead the one that fits: `references/browser.md` or `references/godot.md`."}
+
+
+def test_the_placebo_matches_the_skill_file_by_file(tmp_path):
+    from harness.tokens import count_tokens
+
+    short, _ = make_placebo(load_skill(skill_dir(tmp_path / "a", with_files=False)))
+    assert not short.files
+    skill = load_skill(skill_dir(tmp_path / "b"))
+    with pytest.raises(ValueError, match="needs its own named"):
+        make_placebo(skill)
+    pool = read_yaml(EVALS_ROOT / "placebo/generic-advice-reasons.yaml")
+    long, info = make_placebo(skill, references=REFERENCES, pool=pool)
+    assert sorted(long.files) == ["references/browser.md", "references/godot.md"]
+    assert long.body.endswith(REFERENCES["pointer"]) and long.files["references/godot.md"].startswith("# Notes for a Godot game\n")
+    for rel, f in info["files"].items():
+        target, got = f["tokens"]
+        assert f["of"] == rel and abs(got - target) <= 0.1 * target, (rel, f)
+    assert abs(count_tokens(long.delivered()) - count_tokens(skill.delivered())) <= 0.05 * count_tokens(skill.delivered())
+    texts = [b for t in [long.body, *long.files.values()] for b in t.splitlines() if b.startswith("- ")]
+    assert len(texts) == len(set(texts)), "no item is used twice"
+
+
+def test_a_review_that_excludes_an_item_the_pool_lacks_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="doesn't have"):
+        make_placebo(load_skill(skill_dir(tmp_path, with_files=False)), exclude_items=["Advice no pool holds."])
 
 
 def test_the_approved_placebo_is_unchanged():

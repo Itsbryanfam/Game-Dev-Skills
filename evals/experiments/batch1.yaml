@@ -27,7 +27,7 @@ skills:  # each verdict loads one skill at a time; pinned in PR #5 at f0bbe3d, w
       references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
 waits_for:
   - "playtest's frozen text, and its trial builds' minutes on Sonnet and grok-4.7 at medium"
-  - "placebo-playtest at playtest's rendered length (now 39% of it), pinned again with playtest's frozen text"
+  - "the reviewer's reading of the reason-giving pool, the proposed exclusions in placebo/reviews.yaml and both placebos' full text; then both placebos pinned, playtest's with its frozen text"
   - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
   - "the harness work under before_registration"
 publish: hash_until_done
@@ -87,6 +87,10 @@ builder_options:  # passed to CreateAgent as model_options; both at medium (ship
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
 placebo_policy: v4
+# The generic-advice items with a reason added to each, so playtest's placebo
+# can reach playtest's length without new topics; earlier batches keep the
+# original pool.
+placebo_pool: placebo/generic-advice-reasons.yaml
 arms:
   - {id: none}                                     # shared by both skills, its 6 neutral pairs included
   - {id: none_twin, same_as: none, replicates: 1}  # the A/A on the batch's own requests: one twin per cell, 12
@@ -94,15 +98,23 @@ arms:
   - id: placebo-pause-when-away
     placebo_of: ../skills/pause-when-away
     roles: [signal]
-    sha256: {SKILL.md: aa7d083985498fc310378f433e418ee945290f8e04084168f70fe6d193f1ed2d}  # its rendered text, from pause-when-away at f0bbe3d; 766 tokens to the skill's 767
+    # sha256: pinned once the reviewer has read the new pool and this text
   - {id: playtest, skill: ../skills/playtest}
   - id: placebo-playtest
     placebo_of: ../skills/playtest
     roles: [signal]
-    # From playtest at f0bbe3d, pending with playtest's text. Only 885 tokens to
-    # the skill's 2,271: every one of the 62 generic-advice items its failure
-    # words leave is used, so it isn't the same rendered length (waits_for).
-    sha256: {SKILL.md: d5b82ec6acb54fe3237f505ef1a821204641a9f1ac1fb559c99dd4fd6f6de73d}
+    # Length and shape: a SKILL.md matched to playtest's, ending in a section
+    # that points to its reference files as playtest's does, and one reference
+    # file for each of playtest's, of that file's length and shape. No file is
+    # named for a window, a word of the target failure.
+    placebo_references:
+      files:
+        references/browser.md: {path: references/browser.md, title: "# Notes for a browser game"}
+        references/godot.md: {path: references/godot.md, title: "# Notes for a Godot 4 game"}
+        references/native-window.md: {path: references/desktop.md, title: "# Notes for a desktop game"}
+        references/terminal.md: {path: references/terminal.md, title: "# Notes for a terminal game"}
+      pointer: "## Engine notes\n\nRead the one that fits: `references/browser.md`, `references/godot.md`, `references/desktop.md` (a desktop app) or `references/terminal.md`."
+    # sha256: pinned once the reviewer has read the new pool and this text, and playtest's text is frozen
 controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the browser, with Sonnet
 
 verdicts:
@@ -184,8 +196,8 @@ before_registration:  # harness work, each with the reviewer's yes where it defi
   - "done: the skill files' route (delivery_route): a start branch for each attempt with exactly its arm's pinned files, checked before dispatch; hand-ins that must descend from it; the verdict refusing a build whose recorded hashes differ; replacements counted per arm and by cause under the exclusions' bound"
   - "done: the dispatch step refuses while the stores hold a path a lookup for a program or for a skill the batch delivers would match (isolation)"
   - "the orchestrator's first-message check on every builder as it starts, stopping and replacing one whose prompt didn't arrive exactly (delivery_route)"
-  - "placebo-playtest at playtest's rendered length: the generic-advice pool runs out at 885 of 2,271 tokens"
-  - "the placebos' pins taken again from the skills' final text"
+  - "done: placebos of each skill's length and shape, from a pool that gives each generic-advice item a reason: playtest's has a reference file for each of playtest's and a SKILL.md that points to them as playtest's does (2,243 of 2,271 tokens), pause-when-away's is 754 of 767"
+  - "the placebos' pins taken from the skills' final text, after the reviewer's reading"
 
 pass_rule: >
   As ship rule v6, for each skill on its own: its target check's failure falls

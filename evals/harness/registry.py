@@ -78,7 +78,7 @@ def frozen_files(spec_path):
         files.setdefault(f"check:{c['failure']}:prediction.yaml", d / "prediction.yaml")
     for i, lab in enumerate(spec.get("check_labels", [])):
         files[f"labels:{i}"] = resolve(lab)
-    files["placebo_pool"] = EVALS_ROOT / "placebo" / "generic-advice.yaml"
+    files["placebo_pool"] = resolve(spec.get("placebo_pool") or "placebo/generic-advice.yaml")
     if (EVALS_ROOT / "placebo" / "reviews.yaml").exists():
         files["placebo_reviews"] = EVALS_ROOT / "placebo" / "reviews.yaml"
     files["ship_rule"] = EVALS_ROOT / "rules" / "ship-rule.yaml"

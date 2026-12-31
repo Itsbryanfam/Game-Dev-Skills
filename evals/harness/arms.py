@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from .placebo import OPENING, make_placebo, reviews
 from .skills import Skill, load_skill
-from .util import resolve
+from .util import read_yaml, resolve
 
 
 @dataclass
@@ -34,6 +34,8 @@ class Arm:
 def build_arms(spec: dict, base=None) -> dict[str, Arm]:
     arms: dict[str, Arm] = {}
     pending = list(spec["arms"])
+    # A batch may name its own pool (`placebo_pool`, a path under evals/); the default is placebo/generic-advice.yaml.
+    pool = read_yaml(resolve(spec["placebo_pool"])) if spec.get("placebo_pool") else None
     # `same_as` may refer to an arm defined later, so resolve in passes.
     for _ in range(len(pending) + 1):
         if not pending:
@@ -43,14 +45,14 @@ def build_arms(spec: dict, base=None) -> dict[str, Arm]:
             if "same_as" in a and a["same_as"] not in arms:
                 rest.append(a)
                 continue
-            arms[a["id"]] = _build_arm(a, arms, base)
+            arms[a["id"]] = _build_arm(a, arms, base, pool)
         pending = rest
     if pending:
         raise ValueError(f"unresolved same_as in arms: {[a['id'] for a in pending]}")
     return arms
 
 
-def _build_arm(a: dict, built: dict, base) -> Arm:
+def _build_arm(a: dict, built: dict, base, pool=None) -> Arm:
     aid = a["id"]
     if "same_as" in a:
         src = built[a["same_as"]]
@@ -64,14 +66,16 @@ def _build_arm(a: dict, built: dict, base) -> Arm:
         if a.get("placebo_policy", "v4") == "v3":
             # Registrations made before ship rule v4: the skill's author chose the exclusions.
             exclude = a.get("exclude_tags", pred.get("placebo", {}).get("exclude_tags", []))
-            placebo, info = make_placebo(target, exclude_tags=exclude, frontmatter=frontmatter, seed=a.get("seed", "placebo"))
+            placebo, info = make_placebo(target, exclude_tags=exclude, frontmatter=frontmatter, seed=a.get("seed", "placebo"),
+                                         pool=pool)
         else:
             failure = pred.get("target_failure", {}).get("description")
             if not failure:
                 raise ValueError(f"arm {aid}: {target.name} has no target_failure, so the harness can't set its placebo")
             review = reviews().get(target.name, {})
             placebo, info = make_placebo(target, frontmatter=frontmatter, seed=a.get("seed", "placebo"), failure_text=failure,
-                                         opening=OPENING, exclude_items=review.get("exclude_items", []))
+                                         opening=OPENING, exclude_items=review.get("exclude_items", []), pool=pool,
+                                         references=a.get("placebo_references"))
             info["review"] = next((r for r in review.get("approved", []) if r.get("text_sha256") == info["text_sha256"]), None)
         return Arm(id=aid, kind="placebo", skills=[placebo], info={"placebo_of": target.name, **info})
     if a.get("stack"):

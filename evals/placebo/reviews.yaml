@@ -19,3 +19,34 @@ skills:
     exclude_items: ["Respect the player's time.", "Make sure the player can tell when something important happens.", "Make the game fair: losing should feel like the player's mistake."]
     approved:
       - {text_sha256: 188798112d01d0b5cc17028868c124edfe6c51dca141499f2705623748f48d2c, reviewed_by: "bc-2eae57c3-f94c-59ff-976f-6eae02d65525 (Claude Opus 5.5, independent reviewer)", at: "2026-12-31T14:11:07Z", note: "read every item against the target failure; dropped one that pushes toward instant restarts and two that push toward showing the moment"}
+  # From placebo/generic-advice-reasons.yaml, proposed by the harness owner on Dec 31 for the reviewer to
+  # confirm, strike or add to: the items that push towards playing or testing the build, checking that it
+  # runs, or handling input. The same for both of batch 1's skills, which share their target failure.
+  pause-when-away:
+    exclude_items:
+      - "Work in small steps and check each step before moving to the next. Small steps put any mistake close to the edit that caused it, so it is quick to find and cheap to undo."
+      - "Play the game from start to finish before calling it done. Calling something done is a promise that the whole of it fits together, not only the parts written last."
+      - "Check the browser console or engine output for errors and fix them. Messages in the output often name the exact line at fault, which is far quicker than guessing, and warnings left alone tend to grow into errors later."
+      - "Try unusual sequences of actions to find bugs. Bugs tend to hide in combinations nobody planned for, rather than in the ordinary path the code was written around."
+      - "Make sure the project starts cleanly from a fresh checkout. A project that relies on files or settings outside the repository will not work for anyone else who opens it."
+      - "Verify that every requirement in the request is met. Requests often contain small requirements that are easy to overlook, and each missed one leaves the result short of what was asked."
+      - "Play through the difficulty yourself and adjust it if it feels wrong. Difficulty set on paper rarely matches how it feels in practice, and small adjustments make a large difference."
+      - "Make sure the controls match what the request asks for. The request describes the game it wants, and departing from it means building something other than what was asked."
+      - "Keep the controls simple and consistent. Simplicity and consistency here mean less to learn and less to remember, which leaves more room for the ideas that make the game worth making."
+      - "Leave the project in a state where it runs without extra setup. Every extra setup step is a chance for something to go wrong on another machine and a reason for someone to give up."
+      - "Check that the game can be restarted without reloading. A game that can only be started over by reloading loses its state and makes every new attempt slower than it needs to be."
+      - "Make sure the game does not crash when it ends. The ending is the last thing people see, and a crash there spoils everything that came before it."
+  playtest:
+    exclude_items:
+      - "Work in small steps and check each step before moving to the next. Small steps put any mistake close to the edit that caused it, so it is quick to find and cheap to undo."
+      - "Play the game from start to finish before calling it done. Calling something done is a promise that the whole of it fits together, not only the parts written last."
+      - "Check the browser console or engine output for errors and fix them. Messages in the output often name the exact line at fault, which is far quicker than guessing, and warnings left alone tend to grow into errors later."
+      - "Try unusual sequences of actions to find bugs. Bugs tend to hide in combinations nobody planned for, rather than in the ordinary path the code was written around."
+      - "Make sure the project starts cleanly from a fresh checkout. A project that relies on files or settings outside the repository will not work for anyone else who opens it."
+      - "Verify that every requirement in the request is met. Requests often contain small requirements that are easy to overlook, and each missed one leaves the result short of what was asked."
+      - "Play through the difficulty yourself and adjust it if it feels wrong. Difficulty set on paper rarely matches how it feels in practice, and small adjustments make a large difference."
+      - "Make sure the controls match what the request asks for. The request describes the game it wants, and departing from it means building something other than what was asked."
+      - "Keep the controls simple and consistent. Simplicity and consistency here mean less to learn and less to remember, which leaves more room for the ideas that make the game worth making."
+      - "Leave the project in a state where it runs without extra setup. Every extra setup step is a chance for something to go wrong on another machine and a reason for someone to give up."
+      - "Check that the game can be restarted without reloading. A game that can only be started over by reloading loses its state and makes every new attempt slower than it needs to be."
+      - "Make sure the game does not crash when it ends. The ending is the last thing people see, and a crash there spoils everything that came before it."
