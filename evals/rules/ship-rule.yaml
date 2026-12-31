@@ -32,6 +32,12 @@ target_check:  # 0. before a check can decide anything
   agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
   position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
   hook_checks: "a check the game's hooks measure otherwise (made of probes, or read from the state hook) is validated as a label check is: the hooks' answers against registered blind labels on 24 to 40 no-skill builds; only the position hook is checked against the video instead, and a check with no known method can't be validated"
+  per_answer:  # a check that gives the same answer every time could clear agreement_min on a lopsided set
+    builds_min: 10       # no-skill builds of each answer, by the labellers' majority
+    agreement_min: 0.80  # the check against the labellers within each answer
+  strips: "cut and marked from the input plan alone, by time and key, never from the hooks' own fields, so a hook that's wrong can't agree with itself (harness/strips.py, harness/probestrips.py)"
+  hook_answers: "a hook check's answer on each labelled build is recomputed at verdict time from that build's stored capture with the registered code; a strip with no build, a missing or changed capture, or a different answer refuses the check"
+  arm_builds: [10, 12]   # a hook check, at verdict time: this many builds of every arm of the batch are labelled blind the same way, and the hooks must agree with the labels on at least agreement_min of each arm's builds
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
@@ -43,11 +49,11 @@ fixes_its_failure:  # 1. the main result
   signal_pairs: 48          # 2 briefs x 2 engines x 2 model families x 6 replicates, on briefs where the skill should help
   builder_model_families: 2  # people install skills on different models; now claude-sonnet-5-6 (medium) and grok-4.7 (high, as the baseline's B games)
   futility_look_at: 24      # stop as a fail if the skill's failure rate is not below none's (difference zero or the wrong way); guardrails are not judged at the look; never stop early for success
-  baseline_failure_rate_min: 0.30  # on all no-skill builds of the pilot, twins included
+  baseline_failure_rate_min: 0.30  # on the pilot's no-skill builds the check could measure, twins included; the unmeasured share is reported beside it, not counted in it
   negative_control:
     pairs: 6                # one brief where the skill should change nothing
     analysed: "on its own, never pooled with the signal pairs"
-    check: "no guardrail rises (same tests as below), and the skill's target check, where it applies, does not move (two-sided exact McNemar, p >= 0.10)"
+    check: "no guardrail rises (same tests as below), and what the check reads there does not move (two-sided exact McNemar, p >= 0.10): its negative_reads where it names them, what the skill must not do on that request, since the target failure may rightly show and fall there too; otherwise its target check, where it applies"
   missing_rate:
     blocks_if: "the skill arm's share of unmeasurable builds is significantly above none's (one-sided exact McNemar, p < 0.05)"
     hold_if_significantly_above_none: "any arm, one-sided Fisher exact test on unmeasurable builds, p < alpha"

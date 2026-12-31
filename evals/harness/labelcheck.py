@@ -178,9 +178,29 @@ def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
     groups = {"unaided": unaided, "aided": [sid for sid in strips if sid not in unaided]}
     res = validate(check, refs, groups, allowed)
     cu = res["check_vs_majority"]["unaided"]
-    return {"agreement": (cu["agree"] / cu["n"]) if cu["n"] else None, "n_unaided": cu["n"],
+    per = {}
+    for a in allowed:
+        sel = [s for s in unaided if res["majority"].get(s) == a]
+        per[a] = {"n": len(sel), "agree": sum(answer(check, s, allowed) == a for s in sel)}
+    return {"agreement": (cu["agree"] / cu["n"]) if cu["n"] else None, "n_unaided": cu["n"], "per_answer": per,
             "aided": res["check_vs_majority"]["aided"], "labellers_vs_majority": res["labellers_vs_majority"],
             "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min)}
+
+
+def arm_agreement(path, arms):
+    """A check the hooks measure, at verdict time: on blind-labelled builds of
+    every arm of the batch, how often the hooks' answer matches the
+    labellers' majority, arm by arm."""
+    d = read_json(path)
+    allowed = tuple(d.get("answers") or MOMENT_ANSWERS)
+    strips = d["strips"]
+    names = [n for n in d["labellers"] if n != "check"]
+    refs = {n: {sid: {"answer": s.get(n)} for sid, s in strips.items()} for n in names}
+    check = {sid: {"answer": s.get("check")} for sid, s in strips.items()}
+    groups = {a: [sid for sid, s in strips.items() if s.get("arm") == a] for a in arms}
+    res = validate(check, refs, groups, allowed)
+    return {a: {"n": v["n"], "agreement": v["agree"] / v["n"] if v["n"] else None}
+            for a, v in res["check_vs_majority"].items()}
 
 
 def validate(check, refs, groups, allowed=MOMENT_ANSWERS):

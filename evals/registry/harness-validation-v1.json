@@ -146,6 +146,12 @@
       "reason": "Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void.",
       "file": "ship_rule",
       "sha256": "11c13c8924128000ceb86a311562091235bc7f870dc8fec4e955210166917f8c"
+    },
+    {
+      "at": "2026-12-31T20:27:34Z",
+      "reason": "ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds",
+      "file": "ship_rule",
+      "sha256": "a038bf4fe976171995f4023d24882bf40e1fb817c8b50ab7ebe7e0fc5457e770"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -185,6 +191,10 @@
     {
       "at": "2026-12-31T19:59:44Z",
       "reason": "changed after the first dispatch: Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T20:27:34Z",
+      "reason": "changed after the first dispatch: ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds"
     }
   ]
 }

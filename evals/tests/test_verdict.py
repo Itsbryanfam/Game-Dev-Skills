@@ -51,8 +51,32 @@ class FakeExp:
         return self._jobs
 
 
-def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None, prediction=VALIDATED, seed=1):
-    """rates: arm -> failure probability on signal cells. Writes metrics.json per job."""
+def arm_labels(out, arms, n=10):
+    """n builds of every arm, labelled blind; the hooks agree with the labels."""
+    strips = {}
+    for arm in arms:
+        for i in range(n):
+            d = Path(out) / "arm-plays" / f"{arm}-{i}"
+            d.mkdir(parents=True, exist_ok=True)
+            for f in labelcheck.HOOK_CAPTURE:
+                (d / f).write_text(f"{f} of {arm}-{i}\n")
+            HOOK_SEES[str(d)] = {"failure_seen": float(i % 2)}
+            build = {"job": f"{arm}-{i}", "brief": "briefs/rock-dodge", "capture": str(d),
+                     "sha256": {f: labelcheck._sha256(d / f) for f in labelcheck.HOOK_CAPTURE}}
+            strips[f"{arm}-{i}"] = {"arm": arm, "build": build,
+                                    **dict.fromkeys(("check", "ref-a", "ref-b", "ref-c"), "fails" if i % 2 else "passes")}
+    p = Path(out) / "arm-labels" / "failure_seen.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips,
+                             "labellers": {"check": {}, "ref-a": {"model": "claude-sonnet-5-6"},
+                                           "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}}}))
+    return p
+
+
+def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None, prediction=VALIDATED, seed=1,
+               arm_labelled=True, neg_pause=None):
+    """rates: arm -> failure probability on signal cells; neg_pause: arm -> how
+    often a negative-cell build adds a pause. Writes metrics.json per job."""
     rng = random.Random(seed)
     skill = Skill(name="skill-x", description="d", body="b", prediction={"target_failure": prediction})
     arms = {"none": Arm("none"), "placebo": Arm("placebo"), "skill": Arm("skill", [skill])}
@@ -63,9 +87,11 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
             for arm in arms:
                 jid = f"{arm}-{cell}-{r}"
                 jobs.append({"id": jid, "cell": cell, "replicate": r, "arm": arm})
-                p = rates[arm] if cell == 0 else rates["none"]
+                p = rates[arm] if cell == 0 else rates.get(f"neg_{arm}", rates["none"])
                 m = {"failure_seen": 1.0 if rng.random() < p else 0.0, "launch_ok": 1.0, "runtime_errors": 0.0,
                      "frame_time_p99_ms": 17 + rng.random(), "time_beyond_50ms_ms": 0.0}
+                if cell == 1 and neg_pause is not None:
+                    m["added_pause"] = 1.0 if rng.random() < neg_pause.get(arm, 0) else 0.0
                 if launch_fail and rng.random() < launch_fail.get(arm, 0):
                     m["launch_ok"] = 0.0
                 if missing and rng.random() < missing.get(arm, 0):
@@ -73,6 +99,8 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
                 d = Path(tmp_path) / "plays" / jid
                 d.mkdir(parents=True, exist_ok=True)
                 (d / "metrics.json").write_text(json.dumps(m))
+    if arm_labelled:
+        arm_labels(tmp_path, arms)
     return FakeExp(tmp_path, {"id": "t"}, cells, arms, jobs)
 
 
@@ -81,6 +109,35 @@ def registered(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(registry, "verdict_allowed", lambda spec: (True, []))
     monkeypatch.setattr(labelcheck, "_hook_metrics", lambda play, brief, root: dict(HOOK_SEES[str(play)]))
     monkeypatch.setitem(VALIDATED["validation"], "labels", blind_labels(tmp_path_factory.mktemp("labels") / "check.json"))
+
+
+def test_a_hook_check_needs_blind_labels_on_every_arm_of_the_batch(tmp_path):
+    rates = {"none": 0.8, "placebo": 0.75, "skill": 0.05}
+    v = verdict.skill_verdict(make_batch(tmp_path / "a", rates, negative=6, arm_labelled=False), "skill")
+    assert v["status"] == "refused" and "no blind labels on builds from every arm of the batch" in json.dumps(v)
+    exp = make_batch(tmp_path / "b", rates, negative=6)
+    p = exp.out / "arm-labels" / "failure_seen.json"
+    d = json.loads(p.read_text())
+    for i in (1, 3, 5):
+        d["strips"][f"skill-{i}"].update({"ref-a": "passes", "ref-b": "passes", "ref-c": "passes"})
+    p.write_text(json.dumps(d))
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "refused" and v["reasons"] == ["arm skill: the hooks agree with the blind labels on 0.70 of its builds, below 0.85"]
+
+
+NEUTRAL = {**VALIDATED, "check": {**CHECK, "negative_reads": {"added_pause": {"metric": "added_pause", "fails_when": [">=", 1]}}}}
+
+
+def test_a_check_that_names_its_neutral_reads_is_judged_on_them_there(tmp_path):
+    fixed_there_too = {"none": 0.8, "placebo": 0.75, "skill": 0.05, "neg_skill": 0.05}
+    v = verdict.skill_verdict(make_batch(tmp_path / "a", fixed_there_too, negative=24), "skill")
+    assert "negative-control brief: the target check moved where the skill should change nothing" in v["reasons"]
+    v = verdict.skill_verdict(make_batch(tmp_path / "b", fixed_there_too, negative=24, prediction=NEUTRAL,
+                                         neg_pause={}), "skill")
+    assert v["status"] == "ships", v["reasons"]
+    v = verdict.skill_verdict(make_batch(tmp_path / "c", fixed_there_too, negative=24, prediction=NEUTRAL,
+                                         neg_pause={"skill": 0.6}), "skill")
+    assert "negative-control brief: added_pause moved where the skill should change nothing" in v["reasons"]
 
 
 def test_a_hook_check_whose_answers_changed_since_validation_is_refused(tmp_path):

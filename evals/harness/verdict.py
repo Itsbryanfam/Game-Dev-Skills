@@ -15,6 +15,8 @@ Order of evidence, cheapest first:
   5. What was not tested.
 """
 
+from pathlib import Path
+
 from . import analysis, panel as panel_mod, stats
 from .util import read_json, read_yaml, EVALS_ROOT
 
@@ -327,23 +329,41 @@ POSITION_HOOK_METRICS = ("input_latency_ms", "input_ramp_ms")
 LABELLED_METHODS = ("label", "probes", "state")
 
 
-TIME_AWAY_PROBES = ("moved_while_away", "moved_after_return")
+def _hook_check(chk):
+    return bool(chk.get("probes")) or chk.get("method") in ("probes", "state")
 
 
-def _reads_time_away(chk):
-    """A check that reads the time-away probes, which the state hook measures."""
-    metrics = [p["metric"] for p in (chk.get("probes") or {}).values()] + [chk.get("metric")]
-    return any(m in TIME_AWAY_PROBES for m in metrics)
+def _arm_label_problems(exp, chk, tc):
+    """A check the hooks measure decides a batch only if the hooks agree with
+    blind labels on 10 to 12 builds of every arm of that batch, labelled the
+    way its validation set was; the answers are recomputed from each build's
+    capture."""
+    from .labelcheck import arm_agreement, hook_answer_problems
+
+    path = Path(exp.out) / "arm-labels" / f"{chk['metric']}.json"
+    if not path.exists():
+        return [f"no blind labels on builds from every arm of the batch (arm-labels/{path.name})"]
+    lo = tc["arm_builds"][0]
+    out = []
+    for arm, r in arm_agreement(path, list(exp.arms)).items():
+        if r["n"] < lo:
+            out.append(f"arm {arm}: {r['n']} builds blind-labelled, fewer than {lo}")
+        elif r["agreement"] < tc["agreement_min"]:
+            out.append(f"arm {arm}: the hooks agree with the blind labels on {r['agreement']:.2f} of its builds, "
+                       f"below {tc['agreement_min']}")
+    return out + hook_answer_problems(path, chk)
 
 
 def _validation_problems(tf, tc):
     """Recompute the check's agreement from its registered labels; the number
     written in prediction.yaml is not trusted. A label check, and a check the
     game's hooks measure (one made of probes, or read from the state hook),
-    needs registered blind labels on at least 24 no-skill builds. Only the
-    position hook is validated against the video instead, and a check with no
-    known method has no validation at all. A hook check's answers are also
-    recomputed from each validation build's stored capture."""
+    needs registered blind labels on at least 24 no-skill builds, with about
+    10 of each answer and agreement within each, so a check that says the same
+    thing every time can't pass. Only the position hook is validated against
+    the video instead, and a check with no known method has no validation at
+    all. A hook check's answers are also recomputed from each validation
+    build's stored capture."""
     from .labelcheck import hook_answer_problems, recompute
 
     chk, val = tf["check"], tf.get("validation") or {}
@@ -359,6 +379,13 @@ def _validation_problems(tf, tc):
             out.append("fewer than two labellers agree with the shared label often enough; the question is unclear")
         if r["n_unaided"] < 24:
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
+        pa = tc["per_answer"]
+        for a, v in r["per_answer"].items():
+            if v["n"] < pa["builds_min"]:
+                out.append(f"validated on {v['n']} no-skill builds the labellers call {a!r}, fewer than {pa['builds_min']}")
+            elif v["agree"] / v["n"] < pa["agreement_min"]:
+                out.append(f"the check agrees with the labellers on {v['agree']} of the {v['n']} builds they call {a!r}, "
+                           f"below {pa['agreement_min']}")
         if method == "label":
             out += _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
         else:
@@ -509,9 +536,8 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         if not val.get("approved_by") or val.get("approved_by") == val.get("author"):
             why.append("the target check is not approved by someone other than the skill's author")
         why += _validation_problems(tf, tc)
-        if _reads_time_away(tf["check"]) and hasattr(exp, "cell"):
-            from . import statecheck
-            why += statecheck.problems(statecheck.summarize(exp), tc["agreement_min"])
+        if _hook_check(tf["check"]):
+            why += _arm_label_problems(exp, tf["check"], tc)
     if why:
         return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
     chk = tf["check"]
@@ -559,13 +585,21 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
 
     neg = _pairs(exp, skill_arm, none_arm, role="negative")
     if neg:
+        # A check may name what the skill must not do on its neutral request
+        # (negative_reads); those are judged there instead of the target check,
+        # which may rightly move where the failure shows too.
         ng = guardrails(rows, neg, rule)
         neff = _failure_on(rows, neg, chk)
-        moved = neff.get("mcnemar_p") is not None and neff["mcnemar_p"] < 0.10
-        report["negative_control"] = {"pairs": len(neg), "guardrails": ng, "target": neff, "target_moved": moved}
+        reads = {name: _failure_on(rows, neg, r) for name, r in (chk.get("negative_reads") or {}).items()}
+        judged = reads or {"target": neff}
+        moved = {name: e.get("mcnemar_p") is not None and e["mcnemar_p"] < 0.10 for name, e in judged.items()}
+        report["negative_control"] = {"pairs": len(neg), "guardrails": ng, "target": neff, "reads": reads,
+                                      "target_moved": neff.get("mcnemar_p") is not None and neff["mcnemar_p"] < 0.10,
+                                      "moved": moved}
         reasons += [f"negative-control brief: guardrail {m} rose" for m, v in ng.items() if v["blocks"]]
-        if moved:
-            reasons.append("negative-control brief: the target check moved where the skill should change nothing")
+        reasons += ["negative-control brief: the target check moved where the skill should change nothing" if name == "target"
+                    else f"negative-control brief: {name} moved where the skill should change nothing"
+                    for name, m in moved.items() if m]
 
     stack_minus = next((a for a, v in exp.arms.items() if v.kind == "stack" and v.info.get("minus") == skill.name), None)
     stack_all = next((a for a, v in exp.arms.items() if v.kind == "stack" and not v.info.get("minus")), None)
