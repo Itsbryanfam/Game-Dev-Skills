@@ -52,6 +52,8 @@ PROBE_PROMPT = ("Without opening any files, answer from what you were given for 
                 "AGENTS.md or CLAUDE.md), word for word, or none. Nothing else.")
 SKILLS_FOLDER = re.compile(r"\.cursor/skills(?![\w-])")
 RULE_FILES = re.compile(r"\.cursor/rules|AGENTS\.md|CLAUDE\.md")
+MESSAGE_TOOLS = {"SendToAgent", "CommunicateUpdate", "UpdateCurrentStep", "SendToCall", "CreateAgent", "AskQuestion",
+                 "TodoWrite"}
 
 
 def _git(args, cwd):
@@ -151,10 +153,13 @@ def prepare(skill_dir, project_dir, branch, out_dir, trials=1, repo=EVALS_ROOT.p
 
 
 def _calls(transcript: dict):
+    """(tool, arguments as JSON) of each call that can reach files. Messages,
+    progress notes and plans can name a skill's path without opening it."""
     for m in transcript.get("messages", []):
         if m.get("role") == "assistant":
             for c in m.get("tool_calls", []):
-                yield c.get("tool_name"), json.dumps(c.get("tool_args", {}))
+                if c.get("tool_name") not in MESSAGE_TOOLS:
+                    yield c.get("tool_name"), json.dumps(c.get("tool_args", {}))
 
 
 def _names(name):
@@ -162,12 +167,12 @@ def _names(name):
 
 
 def skill_reads(transcript: dict, names):
-    """Skills whose folder a tool call opened, in order of first opening."""
-    seen = []
-    for _, text in _calls(transcript):
+    """Skills whose folder a tool call opened, in order of first opening: {name: the tool that opened it}."""
+    seen = {}
+    for tool, text in _calls(transcript):
         for n in names:
             if n not in seen and _names(n).search(text):
-                seen.append(n)
+                seen[n] = tool
     return seen
 
 
@@ -184,6 +189,17 @@ def final_text(transcript: dict):
         if m.get("role") == "assistant" and (m.get("text") or m.get("content")):
             return str(m.get("text") or m.get("content"))
     return ""
+
+
+def probe_reply(transcript: dict):
+    """The probe's answer: its last text, or its last message to the
+    orchestrator when only that holds the Rules: line."""
+    text = final_text(transcript)
+    sent = [c.get("tool_args", {}).get("message") or "" for m in transcript.get("messages", []) if m.get("role") == "assistant"
+            for c in m.get("tool_calls", []) if c.get("tool_name") == "SendToAgent"]
+    if "rules:" not in text.lower() and sent and "rules:" in sent[-1].lower():
+        return sent[-1]
+    return text
 
 
 def _plain(text):
@@ -215,24 +231,25 @@ def score(out_dir, fetch_dirs, rule=None):
         meta, p = index[agent]
         tr = json.loads(p.read_text())
         reads = skill_reads(tr, names)
+        order = list(reads)
         if task["kind"] == "probe":
-            text = final_text(tr)
+            text = probe_reply(tr)
             cut = text.lower().rfind("rules:")
             skills_part, rules_part = (text[:cut], text[cut:]) if cut >= 0 else (text, None)
             lines = t.get("rule_lines", [])
-            probe = {"agent": agent, "listed": [n for n in names if n in skills_part], "opened": reads,
+            probe = {"agent": agent, "listed": [n for n in names if n in skills_part], "opened": order,
                      "rule_quoted": all(_plain(x) in _plain(text) for x in lines) if lines else None,
                      "rules_reply": rules_part[:400] if rules_part else None,
                      "rule_files_opened": [tool for tool, args in _calls(tr) if RULE_FILES.search(args)],
                      "reply": text[:600]}
             continue
         fired = t["skill"] in reads
-        row = {**task, "agent": agent, "status": "ok", "fired": fired, "opened": reads,
+        row = {**task, "agent": agent, "status": "ok", "fired": fired, "opened": order, "opened_by": reads,
                "unnamed_skill_calls": unnamed_skill_calls(tr, names), "model": meta.get("originalModelName"),
                "duration_s": round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)}
         if router:
             row["router_opened"] = router in reads
-            row["via_router"] = router in reads[:reads.index(t["skill"])] if fired else None
+            row["via_router"] = router in order[:order.index(t["skill"])] if fired else None
         rows.append(row)
     rule = rule or read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     limits = {"should": ("min", rule["should_min"]), "near_miss": ("max", rule["near_miss_max"]),

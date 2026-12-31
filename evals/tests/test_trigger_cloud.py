@@ -146,11 +146,13 @@ def test_score_counts_the_skill_through_the_router_not_the_router_alone(tmp_path
              {"id": "x1", "kind": "none"}]
     write_json(out / "tasks.json", {"skill": "leaf", "router": "router", "decoys": ["other"], "setup": "always_on_line",
                                     "rule_lines": ["Read the router first."], "branch": "t", "tasks": tasks})
+    told = ("SendToAgent", {"agent_id": "parent", "message": "I followed .cursor/skills/leaf/SKILL.md"})
     runs = {
-        "probe-1": _transcript(text="router\nother\n\nRules:\n> Read the `router` first"),
+        "probe-1": _transcript(("SendToAgent", {"agent_id": "parent", "message": "router\nother\n\nRules:\n> Read the `router` first"}),
+                               text="Sent."),
         "s1": _transcript(_read("router"), ("Shell", {"command": "ls .cursor/skills"}), _read("leaf"),
                           _read("leaf", "references/notes.md")),
-        "s2": _transcript(_read("router")),
+        "s2": _transcript(_read("router"), told, ("TodoWrite", {"todos": [{"content": "read skills/leaf/SKILL.md"}]})),
         "n1": _transcript(_read("leaf")),
         "x1": _transcript(("Shell", {"command": "cat .cursor/skills/*/SKILL.md"})),
     }
@@ -163,6 +165,7 @@ def test_score_counts_the_skill_through_the_router_not_the_router_alone(tmp_path
     res = tc.score(out, [fetch], rule={"should_min": 0.8, "near_miss_max": 0.15, "none_max": 0.05})
     rows = {r["id"]: r for r in res["rows"]}
     assert rows["s1"]["fired"] and rows["s1"]["via_router"] and rows["s1"]["opened"] == ["router", "leaf"]
+    assert rows["s1"]["opened_by"] == {"router": "Read", "leaf": "Read"}
     assert rows["s2"]["router_opened"] and not rows["s2"]["fired"] and rows["s2"]["via_router"] is None
     assert rows["n1"]["fired"] and rows["n1"]["via_router"] is False
     assert rows["x1"]["unnamed_skill_calls"] and not rows["x1"]["fired"]
