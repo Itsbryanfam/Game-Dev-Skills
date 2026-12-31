@@ -53,6 +53,7 @@ Add `--stop "<why>"` if you would stop playing this game here, or if it is finis
 ## Rules
 
 - Play only through play.py. Don't open, list, copy or search the game's files, session.json, or any other file on this machine except the screenshots play.py gives you.
+- Look at the screenshots yourself, the way a person looks at a screen; don't measure or analyse them with code.
 - Don't use web search, web fetch or a browser, don't look the game up, and don't call MCP tools or start other agents.
 - Don't run git yourself: `end` hands your answers in.
 - If you lose track of these instructions, run `python3 play.py rules`. If a command fails, run `python3 play.py status` and go on.
