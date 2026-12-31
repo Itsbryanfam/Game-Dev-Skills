@@ -106,9 +106,13 @@ def test_exclusions_that_track_an_arm_hold_the_batch():
     even = exclusion_check({"none": {"runs": 26, "excluded": 2}, "helpful": {"runs": 26, "excluded": 2}})
     assert even["holds"] == []
     skewed = exclusion_check({"none": {"runs": 24, "excluded": 0}, "helpful": {"runs": 30, "excluded": 6}})
-    assert any("significantly" in h for h in skewed["holds"]) and any("above 15%" in h for h in skewed["holds"])
-    capped = exclusion_check({"none": {"runs": 10, "excluded": 2}, "placebo": {"runs": 10, "excluded": 2}})
-    assert len(capped["holds"]) == 2
+    assert any("significantly" in h for h in skewed["holds"])
+    small_arm = exclusion_check({"none": {"runs": 24, "excluded": 1}, "harmful": {"runs": 8, "excluded": 2},
+                                 "helpful": {"runs": 24, "excluded": 1}})
+    assert small_arm["holds"] == []  # two ordinary exclusions in an arm of 8 don't hold a healthy batch
+    failing = exclusion_check({"none": {"runs": 24, "excluded": 4}, "placebo": {"runs": 24, "excluded": 4},
+                               "helpful": {"runs": 24, "excluded": 4}})
+    assert [h for h in failing["holds"] if "in the batch" in h]
 
 
 def test_skill_verdict_is_held_by_exclusions(tmp_path):

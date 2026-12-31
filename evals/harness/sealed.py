@@ -44,12 +44,12 @@ HIDDEN_ARG_TOOLS = re.compile(r"grep|glob|search|codebase|fetch|browser|navigate
 AGENT_TOOLS = re.compile(r"cloud-agent|list-cloud|batch-fetch|ReadAgentTranscript|GetAgentStatus|run-info", re.I)
 
 GIT_ALLOWED = {"status", "add", "commit", "push", "checkout", "switch", "branch", "rev-parse", "diff", "log",
-               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files"}
+               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files", "remote"}
 # Calls that only talk to the orchestrator; quoting the rule there is not a read.
 MESSAGE_TOOLS = re.compile(r"^(SendToAgent|CommunicateUpdate|UpdateCurrentStep|TodoWrite|todo_write)$")
-GIT_REMOTE_READ = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(fetch|pull|clone|ls-remote|remote|reflog|cat-file|for-each-ref|"
+GIT_REMOTE_READ = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(fetch|pull|clone|ls-remote|reflog|cat-file|for-each-ref|"
                              r"worktree|archive|grep|ls-tree|bundle|gc|fsck|show-ref|describe|blame|name-rev|show-branch)\b")
-GIT_LISTING = re.compile(r"(?:^|\s)(--all|--remotes|--branches|--tags|--glob\S*|--exclude\S*|-[a-zA-Z]*[ar][a-zA-Z]*)(?=\s|$)")
+GIT_LISTING = re.compile(r"(?:^|\s)(--(?:all|remotes|branches|tags)(?:=\S*)?|--glob\S*|--exclude\S*|-[a-zA-Z]*[ar][a-zA-Z]*)(?=\s|$)")
 # Anything that names a ref: a remote-tracking or full ref, a cursor/ branch, the default branch, FETCH_HEAD, @{...}.
 REF_TOKEN = re.compile(r"^(?:refs/\S+|origin/\S+|cursor/\S+|main|master|FETCH_HEAD|ORIG_HEAD|\S*@\{[^}]*\}\S*)$")
 # The .git folder itself, not .gitignore or an exclusion glob such as '!.git'.
@@ -127,8 +127,15 @@ def _git_ref_problem(sub, args, own_branch):
     allowed = {own_branch, WORKSPACE_BRANCH, "HEAD", "-"} - {None}
     allowed |= {f"origin/{b}" for b in (own_branch, WORKSPACE_BRANCH) if b}
     toks = _tokens(args)
-    if sub in ("branch", "log", "show", "diff", "rev-parse") and any(GIT_LISTING.match(" " + t) for t in toks
-                                                                     if t.startswith("-") and t not in ("-p", "-s", "-n", "-q")):
+    if sub == "remote":
+        # `git remote -v` and `get-url` only print the remote's address; anything else reads or changes the remote.
+        if not toks or toks[0] in ("-v", "--verbose", "get-url"):
+            return None
+        return "git read beyond own work"
+    if any(t.startswith(":/") for t in toks):
+        return "git searches every branch's history"
+    if any(GIT_LISTING.match(" " + t) for t in toks if t.startswith("-") and t not in ("-p", "-s", "-n", "-q")) \
+            and sub in ("branch", "log", "show", "diff", "rev-parse"):
         return "git lists other branches"
     for t in toks:
         for part in re.split(r"[:]|\.\.\.?|[~^]\d*", t.lstrip("+")):

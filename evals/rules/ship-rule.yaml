@@ -99,7 +99,7 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
     reported: per arm
     hold_if_significantly_above_none: "one-sided Fisher exact test on excluded runs, p < alpha"
     alpha: 0.05
-    hold_if_any_arm_above: 0.15
+    hold_if_batch_above: 0.15   # share of all runs in the batch; a per-arm cap held healthy batches with small arms
   branches:
     order: "dispatch every first attempt together; collect, verify and delete every hand-in branch; only then start replacements"
     hand_in: "deleted as soon as its copy is verified against the branch"

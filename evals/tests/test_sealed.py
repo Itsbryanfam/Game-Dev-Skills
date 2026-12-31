@@ -43,6 +43,11 @@ def tr(*calls):
     "git push origin other-branch",
     "git rev-parse FETCH_HEAD",
     "find . -path './.git/*' -name 'packed-refs'",
+    "git log --remotes=* --oneline",
+    "git log --branches=cursor* -3",
+    "git show ':/hit-reaction'",
+    "git remote show origin",
+    "git remote add other https://example.com/x.git",
 ])
 def test_breaking_calls_are_caught(cmd):
     assert violations(tr(("run_terminal_cmd", {"command": cmd})), quotes="none", own_branch=OWN)
@@ -74,6 +79,9 @@ def test_breaking_calls_are_caught(cmd):
     "cat .gitignore && echo 'node_modules' >> .gitignore",
     "find . -path ./.git -prune -o -name '*.js' -print",
     "grep -rn --exclude-dir=.git requestAnimationFrame .",
+    "git remote -v",
+    "git remote",
+    "git remote get-url origin",
 ])
 def test_normal_work_passes(cmd):
     assert violations(tr(("run_terminal_cmd", {"command": cmd})), quotes="none", own_branch=OWN) == []

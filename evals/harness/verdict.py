@@ -233,12 +233,13 @@ def missing_rate(rows, inst, check):
 
 
 def exclusion_check(by_arm, base="none", rule=None):
-    """Runs excluded under the isolation rule, per arm. Holds the batch if an
-    arm's rate is significantly above the no-skill arm's (one-sided Fisher
-    exact, p < 0.05) or any arm's rate is above the cap: exclusions that track
-    an arm would bias it."""
+    """Runs excluded under the isolation rule, reported per arm. Holds the
+    batch if an arm's rate is significantly above the no-skill arm's
+    (one-sided Fisher exact, p < alpha), because exclusions that track an arm
+    would bias it, or if more than the cap of all runs in the batch were
+    excluded, because then the isolation itself is failing."""
     rule = rule or _rule()
-    cap = rule["isolation"]["exclusions"]["hold_if_any_arm_above"]
+    cap = rule["isolation"]["exclusions"]["hold_if_batch_above"]
     alpha = rule["isolation"]["exclusions"]["alpha"]
     out, holds = {}, []
     b = by_arm.get(base, {"runs": 0, "excluded": 0})
@@ -246,11 +247,14 @@ def exclusion_check(by_arm, base="none", rule=None):
         rate = r["excluded"] / r["runs"] if r["runs"] else 0.0
         p = None if arm == base else stats.fisher_one_sided(r["excluded"], r["runs"], b["excluded"], b["runs"])
         out[arm] = {**r, "rate": rate, "p_above_none": p}
-        if rate > cap:
-            holds.append(f"{arm}: {r['excluded']} of {r['runs']} runs excluded ({rate:.0%}), above {cap:.0%}")
         if p is not None and p < alpha:
             holds.append(f"{arm}: excluded significantly more often than {base} (p {p:.3f})")
-    return {"by_arm": out, "holds": holds}
+    runs = sum(r["runs"] for r in by_arm.values())
+    excluded = sum(r["excluded"] for r in by_arm.values())
+    batch_rate = excluded / runs if runs else 0.0
+    if batch_rate > cap:
+        holds.append(f"{excluded} of {runs} runs in the batch excluded ({batch_rate:.0%}), above {cap:.0%}")
+    return {"by_arm": out, "batch": {"runs": runs, "excluded": excluded, "rate": batch_rate}, "holds": holds}
 
 
 def side_effects_v4(rows, inst, family, alpha=0.10):
