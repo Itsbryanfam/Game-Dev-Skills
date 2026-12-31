@@ -12,7 +12,7 @@
 
 **What it costs.** Time. In trial builds, games took 1.6 to 9 times as long to build with it (one went from 4 minutes to 38), mostly for its own checks and the fresh checker's rounds. After a small requested change to a game already checked, it runs only the checks the change could affect and skips the fresh checker unless one of them fails; in one trial, such a change took about 2.5 minutes.
 
-**Evidence.** Untested: no verdict yet. Prediction: loaded alone, builds with either of those two failures drop from about two thirds to 40% or fewer, and in the whole stack, leaving it out makes those failures more frequent. The restart and idle runs don't count toward this. The check, written by the harness owner rather than the skill's author, is pause-when-away's and fresh-press's checks combined: a build fails if either fails.
+**Evidence.** Untested: no verdict yet. This batch judges it only on games that keep running while the player is away; fresh-press's failures are too rare on these requests to judge it on them now. Prediction: loaded alone, builds that keep running while the player is away drop from about 90% on real-time requests to 40% or fewer, and in the whole stack, leaving it out makes that failure more frequent. The restart and idle runs don't count toward this. The check, written by the harness owner rather than the skill's author, is pause-when-away's: a build fails if HP, lives, points, timers or positions change while the player is away.
 
 **Playable pair.** None yet. One build without the skill and one with it, from the same request, is published with the verdict.
 
