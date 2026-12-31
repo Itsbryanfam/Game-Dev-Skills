@@ -626,7 +626,9 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
       `fits`, any skill the router loads at step 1). A run that never gets
       there is judged the same way at hand-over, with the router opened. On a
       near miss or an unrelated request, opening any stack skill, the router
-      included, is a fire at once; otherwise the run goes on to hand-over.
+      included, is a fire; the run goes on until a stack skill other than the
+      router opens, or the agent hands over, so score can report beside the
+      rate how often another skill was opened as well.
     - A step-1 skill's run with the line stops at the stopping point, and fires
       if the skill was open by then; a late skill's run goes on until that
       skill opens or the agent hands over. Before any stopping point, the skill
@@ -662,7 +664,7 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
         changed = changed or e["changed"]
         reached = router in opened and changed
         if mode == "entry":
-            hit = next((s for s in e["opened"] if s in stack), None) if kind != "should" else None
+            hit = next((s for s in e["opened"] if s in stack and s != router), None) if kind != "should" else None
             if hit:
                 return {"end": f"opened {hit}", "fired": True, "at": i}
             if reached and kind == "should":
@@ -681,7 +683,7 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
     if any(asks(x) for x in last_words or ()):
         return {"end": "asked the user", "fired": None, "at": len(events)}
     if mode == "entry":
-        fired = kind == "should" and router in opened and fit(opened)
+        fired = router in opened and fit(opened) if kind == "should" else any(s in stack for s in opened)
     else:
         fired = skill in opened
     return {"end": "handed over", "fired": fired, "at": len(events)}
@@ -799,6 +801,7 @@ def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE):
                          "held": bool(done) and (len(done) - len(ks)) / len(done) > hold_above,
                          "ends": dict(Counter(r["end"] for r in done)),
                          "opened": dict(Counter(n for r in ks for n in r["opened"])),
+                         "other_skill_opened": sum(bool(r.get("stack_opened")) for r in ks),
                          "decoys_opened": sum(bool(r["decoys_opened"]) for r in done),
                          "unnamed_skill_calls": sum(bool(r["unnamed_skill_calls"]) for r in done)}
         if head:
@@ -908,19 +911,23 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
 
 def decide(spec, results):
     """The registered verdict for each model, from score() results keyed by run
-    id. A model passes when every kind of prompt in every run the registration
-    marks `decides` meets its mark; it fails when any misses. Nothing is decided
-    for a model while a deciding run has runs pending, a kind held by
-    unmeasured runs, or a probe that didn't see its set-up. The other runs are
-    reported beside it and decide nothing."""
+    id, with what it covers (the registration's `covers`). A model passes when
+    every kind of prompt in every run the registration marks `decides` meets
+    its mark; it fails when any misses. Nothing is decided for a model while a
+    deciding run has runs pending, a kind held by unmeasured runs, or a probe
+    that didn't see its set-up. The other runs are reported beside it and
+    decide nothing, and so is how often the router's runs with the line went
+    on to open another stack skill."""
     rule = spec["pass"]
     limits = {"should": rule["should_min"], "near_miss": rule["near_miss_max"], "none": rule["none_max"]}
     out = {}
     for m in spec["models"]:
-        held, failed, reported = [], [], {}
+        held, failed, reported, other = [], [], {}, {}
         for run in spec["runs"]:
             res = results.get(run["id"])
             s = ((res or {}).get("by_model") or {}).get(m)
+            if s and res.get("scored_as") == "router with the line":
+                other[run["id"]] = {k: f"{s[k]['other_skill_opened']} of {s[k]['n']}" for k in run.get("kinds", KINDS)}
             if not run.get("decides"):
                 reported[run["id"]] = {k: (s or {}).get(k, {}).get("meets") for k in run.get("kinds", KINDS)}
                 continue
@@ -937,20 +944,22 @@ def decide(spec, results):
                     held.append(f"{run['id']} {kind}: {k['not_measured']} of {k['n'] + k['not_measured']} unmeasured")
                 elif not k["meets"]:
                     failed.append(f"{run['id']} {kind}: fired on {k['fired']} of {k['n']}, mark {limits[kind]}")
-        out[m] = {"verdict": "held" if held else "fails" if failed else "passes", "held": held, "failed": failed,
-                  "reported": reported}
+        out[m] = {"verdict": "held" if held else "fails" if failed else "passes", "covers": spec.get("covers"),
+                  "held": held, "failed": failed, "reported": reported, "another_skill_opened": other}
     return out
 
 
 def registration_problems(spec):
     """What makes a registration unusable before anything is built: unknown
-    set-ups or kinds, marks that aren't the ship rule's, a model without its
-    limit, a fit table on any run but the router's with the line, or a fit
-    table whose prompts have no game."""
+    set-ups or kinds, marks that aren't the ship rule's, no statement of what
+    the verdict covers, a model without its limit, a fit table on any run but
+    the router's with the line, or a fit table whose prompts have no game."""
     out = []
     ship = read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     if spec.get("pass") != ship:
         out.append(f"marks {spec.get('pass')} aren't the ship rule's {ship}")
+    if not spec.get("covers"):
+        out.append("no `covers`: the verdict has to say what it covers")
     games = read_yaml(resolve(spec["games"]))["prompts"]
     minutes = (spec.get("limits") or {}).get("minutes") or {}
     out += [f"no time limit for {m}" for m in spec["models"] if m not in minutes]

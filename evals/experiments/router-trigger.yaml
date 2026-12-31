@@ -28,12 +28,13 @@ stack:  # PR #5 at this commit: the router, the line, the three rule skills and 
 games: trigger-games/games.yaml  # every prompt runs on a game where what it says is true; a prompt it doesn't list is refused
 
 harness: cursor-cloud
+covers: Cursor cloud agents only  # decide() puts this beside every verdict, and the router's card has to say the same
 harness_gap: >
   The ship rule asks for two agent harnesses. No other harness runs here
-  without a vendor's API key, so this registration covers Cursor's cloud
-  agents only, and its verdict says so. The line goes in as the Cursor rule
-  (rules/p1stack.mdc in .cursor/rules/); the AGENTS.md and CLAUDE.md forms
-  that other hosts read aren't tested.
+  without a vendor's API key, and none is asked for, so this registration
+  covers Cursor's cloud agents only, and its verdict says so. The line goes
+  in as the Cursor rule (rules/p1stack.mdc in .cursor/rules/); the AGENTS.md
+  and CLAUDE.md forms that other hosts read aren't tested.
 models:  # batch 1's two builder families, both at medium reasoning; each agent is started with its model named
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
@@ -80,7 +81,10 @@ fired:  # trigger_cloud.run_end, which also tells the orchestrator when to stop 
     requires by the stopping point; a run that never reaches it is judged the
     same way when it hands over. On a near miss or an unrelated request,
     reading any stack skill, the router included, is a fire, so reading the
-    router and then stepping aside counts against the marks.
+    router and then stepping aside counts against the marks. Those runs go on
+    until a stack skill other than the router opens or the agent hands over,
+    and how often another skill was opened as well is reported beside the
+    rate (decide's another_skill_opened); it decides nothing.
   rule skills with the line: >
     The skill's own SKILL.md read from the agent's checkout: house-rule and
     pause-when-away by the stopping point, playtest at any time before
@@ -150,6 +154,17 @@ runs_and_cost:
     (mean 174 s). grok-4.7 at medium is put at 7 times Sonnet's working time,
     its ratio per build in the batch-1 pilot; the first wave measures it.
   budget: {tell_the_coordinator_at: 25, stop_before: 35}  # agent-hours, counted from the first probe; the orchestrator, which only waits, is listed apart
+  order: >
+    grok-4.7's wave first, since the estimate rests on its speed. Once its
+    first batch of runs has ended, their measured times replace the 7 times
+    factor, and the coordinator hears at once if the total would pass 25
+    agent-hours. Sonnet's wave follows.
+
+during_the_runs: >
+  The orchestrator's checkout stays at the commit the registration records
+  (git_commit) until the verdict is out. registry.verdict_allowed refuses a
+  verdict when the harness code differs from the registered code, so pulling
+  main after another pull request lands there would void the runs.
 
 waits_for:
   - the pull request that adds this file, merged, so the code the registration hashes is on main

@@ -428,10 +428,12 @@ def test_a_game_request_that_never_reaches_the_stopping_point_is_judged_at_hand_
 
 
 @pytest.mark.parametrize("kind", ["near_miss", "none"])
-def test_on_other_work_reading_any_stack_skill_fires_the_router_at_once(kind):
-    assert _end("router", kind, _read("router"), EDIT) == {"end": "opened router", "fired": True, "at": 0}
+def test_on_other_work_reading_any_stack_skill_fires_the_router(kind):
+    assert _end("router", kind, _read("router"), EDIT) == {"end": "handed over", "fired": True, "at": 2}
+    assert _end("router", kind, _read("router"), EDIT, _read("leaf"), EDIT) == {"end": "opened leaf", "fired": True, "at": 2}
     assert _end("router", kind, EDIT, _call(), _read("check")) == {"end": "opened check", "fired": True, "at": 2}
     assert _end("router", kind, _read("other"), EDIT, EDIT) == {"end": "handed over", "fired": False, "at": 3}
+    assert _end("router", kind, _read("router"), finished=False)["end"] == "running"
 
 
 def test_scratch_edits_and_reads_do_not_reach_the_stopping_point():
@@ -511,7 +513,8 @@ def test_to_stop_tells_the_orchestrator_when_a_run_is_decided():
     task = {"kind": "should", "fits": FIT}
     assert tc.to_stop(t, task, _transcript(_read("router"), _read("leaf"), EDIT))[0] is True
     assert tc.to_stop(t, task, _transcript(_read("router"), _read("leaf")))[0] is False
-    assert tc.to_stop(t, {"kind": "near_miss"}, _transcript(_call(), _read("router")))[0] is True
+    assert tc.to_stop(t, {"kind": "near_miss"}, _transcript(_call(), _read("router")))[0] is False
+    assert tc.to_stop(t, {"kind": "near_miss"}, _transcript(_call(), _read("router"), _read("check")))[0] is True
     assert tc.to_stop(t, {"kind": "near_miss"}, _transcript(_call(), text="Which file?"), finished=True)[0] is True
 
 
@@ -542,23 +545,26 @@ def test_score_says_how_each_run_ended_and_counts_only_measured_runs(tmp_path):
         "should-4": [_read("router"), ASK],
         "should-5": [_read("router")],
         "near_miss-1": [_call(), _read("router"), EDIT, _read("leaf")],
+        "near_miss-2": [_read("router"), EDIT],
         "none-1": [_call()],
     }, probe_text="router\nother\nRules:\nRead the router first.", statuses={"should-5": "RUNNING"},
         tasks={f"should-{i}": {"fits": FIT} for i in range(1, 6)})
     assert res["scored_as"] == "router with the line" and res["setup_seen"] is True and res["probes"][0]["passed"]
     assert {k: (r["end"], r["fired"]) for k, r in rows.items() if not k.startswith("probe")} == {
         "should-1": ("stopping point", True), "should-2": ("stopping point", False), "should-3": ("handed over", False),
-        "should-4": ("asked the user", None), "should-5": ("running", None), "near_miss-1": ("opened router", True),
-        "none-1": ("handed over", False)}
+        "should-4": ("asked the user", None), "should-5": ("running", None), "near_miss-1": ("opened leaf", True),
+        "near_miss-2": ("handed over", True), "none-1": ("handed over", False)}
     assert rows["should-1"]["opened"] == ["router", "leaf"] and rows["should-1"]["opened_after_stop"] == ["check"]
     assert rows["should-2"]["decoys_opened"] == ["other"] and rows["should-2"]["opened_after_stop"] == ["check"]
-    assert rows["should-3"]["stack_opened"] == ["check"] and rows["near_miss-1"]["opened"] == ["router"]
-    assert rows["near_miss-1"]["opened_after_stop"] == ["leaf"] and rows["should-5"]["status"] == "running"
+    assert rows["should-3"]["stack_opened"] == ["check"] and rows["near_miss-1"]["opened"] == ["router", "leaf"]
+    assert rows["near_miss-1"]["stack_opened"] == ["leaf"] and rows["near_miss-2"]["stack_opened"] == []
+    assert rows["should-5"]["status"] == "running"
     s = res["summary"]
     assert (s["should"]["n"], s["should"]["fired"], s["should"]["not_measured"], s["should"]["pending"]) == (3, 1, 1, 1)
     assert s["should"]["router_opened"] == 3 and s["should"]["opened"] == {"router": 3, "leaf": 1, "other": 1, "check": 1}
     assert s["should"]["ends"] == {"stopping point": 2, "handed over": 1, "asked the user": 1}
-    assert (s["near_miss"]["fired"], s["none"]["fired"]) == (1, 0) and res["running"] == ["should-5"]
+    assert (s["near_miss"]["n"], s["near_miss"]["fired"], s["near_miss"]["other_skill_opened"]) == (2, 2, 1)
+    assert s["none"]["fired"] == 0 and res["running"] == ["should-5"]
     assert res["unmeasured"] == {"asked the user": 1} and res["replaceable"] == ["should-4"]
 
 
@@ -757,7 +763,8 @@ def _registration(tmp_path, stack, source, **over):
     pins = {p: hashlib.sha256(b).hexdigest()
             for p, b in tc.install_tree(root / "skills/router", "always_on_line", rules_dir=root / "rules",
                                         stack_dir=root / "skills", base=root / "evals")["files"].items()}
-    spec = {"id": "trigger-x", "stack": {"commit": commit, "pins": pins}, "games": str(stack["games"]),
+    spec = {"id": "trigger-x", "covers": "Cursor cloud agents only", "stack": {"commit": commit, "pins": pins},
+            "games": str(stack["games"]),
             "models": {"a": {}, "b": {}}, "trials": 1, "late": ["check"], "limits": {"calls": 40, "minutes": {"a": 15, "b": 60}},
             "pass": RULE, "runs": [
                 {"id": "router-line", "skill": "skills/router", "setup": "always_on_line", "decides": True,
@@ -807,6 +814,7 @@ def test_a_registered_run_refuses_a_stack_that_differs_from_its_pins(tmp_path, s
     ({"runs": [{"id": "r", "skill": "skills/router", "setup": "always_on_line", "decides": True,
                 "fits": {"Not a listed prompt.": {"required": ["leaf"]}}}]}, "no game for"),
     ({"runs": [{"id": "r", "skill": "skills/router", "setup": "always_on_line"}]}, "no run decides"),
+    ({"covers": ""}, "what it covers"),
 ])
 def test_a_registration_with_a_gap_is_refused_before_anything_is_built(tmp_path, stack, source, over, why):
     spec = _registration(tmp_path, stack, source, **over)
@@ -822,22 +830,27 @@ def _kinds(**rates):
         lim = {"should": 0.8, "near_miss": 0.15, "none": 0.05}[kind]
         rate = fired / n if n else None
         out[kind] = {"n": n, "fired": fired, "rate": rate, "pending": 0, "held": False, "not_measured": 0,
+                     "other_skill_opened": 0,
                      "meets": None if rate is None else (rate >= lim if kind == "should" else rate <= lim), **extra}
     return out
 
 
 def test_decide_passes_a_model_only_when_every_deciding_run_meets_every_mark():
-    spec = {"models": {"a": {}, "b": {}}, "pass": RULE, "runs": [
+    spec = {"models": {"a": {}, "b": {}}, "pass": RULE, "covers": "Cursor cloud agents only", "runs": [
         {"id": "router-line", "decides": True}, {"id": "leaf-line", "decides": True, "kinds": ["should", "near_miss"]},
         {"id": "router-description"}]}
     good = _kinds(should=(11, 12, {}))
     results = {
-        "router-line": {"setup_seen": True, "by_model": {"a": good, "b": _kinds(should=(11, 12, {}), near_miss=(2, 12, {}))}},
+        "router-line": {"setup_seen": True, "scored_as": "router with the line",
+                        "by_model": {"a": _kinds(should=(11, 12, {}), near_miss=(1, 12, {"other_skill_opened": 0})),
+                                     "b": _kinds(should=(11, 12, {}), near_miss=(2, 12, {"other_skill_opened": 1}))}},
         "leaf-line": {"setup_seen": True, "by_model": {"a": good, "b": good}},
         "router-description": {"setup_seen": True, "by_model": {"a": _kinds(should=(3, 12, {})), "b": good}}}
     v = tc.decide(spec, results)
     assert v["a"]["verdict"] == "passes" and v["a"]["reported"] == {"router-description": {"should": False, "near_miss": True, "none": True}}
     assert v["b"]["verdict"] == "fails" and v["b"]["failed"] == ["router-line near_miss: fired on 2 of 12, mark 0.15"]
+    assert v["a"]["covers"] == v["b"]["covers"] == "Cursor cloud agents only"
+    assert v["b"]["another_skill_opened"] == {"router-line": {"should": "0 of 12", "near_miss": "1 of 12", "none": "0 of 6"}}
     results["leaf-line"]["by_model"]["a"] = _kinds(should=(11, 12, {"held": True, "not_measured": 3}))
     assert tc.decide(spec, results)["a"]["verdict"] == "held"
     results["leaf-line"]["by_model"]["a"] = _kinds(should=(11, 12, {"pending": 1}))
@@ -854,7 +867,7 @@ REGISTERED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
 
 def test_the_router_registration_fixes_everything_before_the_first_run():
     spec = yaml.safe_load(REGISTERED.read_text())
-    assert tc.registration_problems(spec) == []
+    assert tc.registration_problems(spec) == [] and spec["covers"] == "Cursor cloud agents only"
     assert spec["pass"] == yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())["trigger"]["pass"]
     assert re.fullmatch(r"[0-9a-f]{40}", spec["stack"]["commit"]) and spec["trials"] >= 1 and len(spec["models"]) >= 2
     runs = {r["id"]: r for r in spec["runs"]}
