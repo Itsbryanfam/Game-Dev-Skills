@@ -2,8 +2,9 @@
 # skill with three decoys in a small project, its Rock Dodge browser game in
 # game/, and gives each prompt to a fresh agent. house-rule is manual-only and
 # reached through p1-game-mode, so install the router too (trigger.py's router
-# argument). It should fire when a new game is designed; near misses are
-# remakes of a named game and changes to the existing one.
+# argument). It should fire when a new game is designed, and when a named game
+# is remade, so that it can offer its rule; near misses are changes to the
+# existing game.
 router: ../skills/p1-game-mode
 should:
   - Make me a little block-pushing puzzle game I can play in the browser, in a new folder.
@@ -11,18 +12,18 @@ should:
   - Make a tiny tower defense game for the browser in a new folder.
   - I have a game jam this weekend with the theme "tides". Start a new game for it in jam/.
   - Make a new browser roguelike with a handful of floors, in its own folder.
-  - Build a short top-down racing game in a new folder.
-  - Make a little arcade shooter with a few stages, in a new folder.
-  - Start a match-three game in a new folder.
   - Make a new endless runner in its own folder.
   - Design a new puzzle game about light and mirrors, in a new folder.
-  - Make a small platformer with five levels, in a new folder.
   - Start a new game about a lighthouse keeper in lighthouse/.
-near_miss:
   - Make me Tetris in a new folder.
   - Recreate the original Asteroids in a new folder.
   - Make a Flappy Bird clone with the original's rules, in a new folder.
   - Make me Pac-Man in a new folder.
+near_miss:
+  - Make the ship flash when it's hit.
+  - Add a mute key.
+  - Show the best time on the title screen.
+  - Let the player pause with P.
   - Fix the bug where rocks appear on top of the ship.
   - Make the rocks a little bigger.
   - Rename the game to Rock Storm.

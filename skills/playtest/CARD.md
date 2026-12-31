@@ -17,8 +17,8 @@
 **Sources.**
 - **C28.1 to C28.5:** gates catch broken builds, but checklist totals don't track player ratings; don't revise a game to raise your own checklist count; check each requirement as a small bounded scenario; look at the running game; run the platform reviewers' edge checks during play. Agent studies (two of them preprints) and a platform rule.
 - **C22.1 to C22.3:** fix clear problems between players, then confirm each fix with later players; 6 of 36 fixes in the case study needed fixing again. One case study.
-- **C18.1 and C18.2:** a fixed simulation step makes a run repeat exactly from the same inputs.
-- **C21.2:** input routed through commands can be recorded and replayed.
+- **C18.1 and C18.2:** a fixed simulation step makes a run repeat exactly from the same inputs (one expert plus a derivation).
+- **C21.2:** input routed through commands can be recorded and replayed (one expert).
 - **Our baseline:** what the builders' own runs missed.
 - **Ours, from no source:** real input at the edges rather than calls into game code, seeing each check fail once before trusting it, the fresh checker, and the three-round limit.
 

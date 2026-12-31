@@ -18,7 +18,7 @@
 - **C26.1:** three shipped roguelikes stop running, resting and repeated commands when a hostile comes into view (practitioner agreement).
 - **C27.1 and C27.2:** end screens ignore input for a short, fixed time, then leave only on a new press (one studio's code comments plus a browser analogy).
 - **C29.1:** decide which keys drive on-screen buttons and which drive the game (Unity's rule, one engine).
-- **C15.1 and C21.1:** inconsistent response to input is the most common usability problem across 108 reviewed games; explicit game states.
+- **C15.1 and C21.1:** inconsistent response to input is the most common usability problem across 108 reviewed games; explicit game states (a systematic study of game reviews; one expert).
 - **Our baseline:** 12 games agents built unaided, played with real input from first launch.
 - **Ours, from no source:** held keys as repeated commands, the attack and lost-HP signals, rule 1 outside roguelikes, the own-key rule for end screens, keeping hotkeys with the game until the player starts keyboard navigation, the shorter hold for runs under a minute, and the 0.15 s gap. The 1 s hold sits inside the range shipped code uses (C27.1), but nobody measured what players need.
 

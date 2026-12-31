@@ -5,4 +5,4 @@
 - **Focus.** Open a second window on the same display, such as a terminal. Mid-hold, activate it with `xdotool windowactivate`, release the key there, wait, then activate the game again.
 - **Window size.** Set the size the game starts at with its own option or config, and change it during play with `xdotool windowsize`.
 - **Frames.** `import -window root shot.png` (ImageMagick), or record with `ffmpeg -f x11grab`.
-- **State as text.** Have the game print one line per event to standard output, and read it.
+- **State as text.** Have the game print one line per event to standard output when a flag or environment variable turns it on, and read it.

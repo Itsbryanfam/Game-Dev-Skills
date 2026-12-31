@@ -4,7 +4,7 @@
 
 **What the player gets.** Nothing directly. It matters through the skills it loads, and through a game that comes with instructions for running it.
 
-**Why it exists.** Skills picked from their descriptions often never load. In an independent check of pstack's routing, matching on descriptions picked the pack's own skill 0 of 30 times, while an explicit router picked it 30 of 30. pstack's own router is started by hand. And in our baseline, 9 of the 10 games that needed run instructions had them only in the builder's chat reply.
+**Why it exists.** Skills picked from their descriptions can fail to load. In one public test of pstack's routing, on a small setup of two skills, matching on descriptions picked the pack's own skill 0 of 30 times, while an explicit router picked it 30 of 30 (https://thinhdanggroup.github.io/pstack-skill-router/). pstack's own router is started by hand. And in our baseline, 9 of the 10 games that needed run instructions had them only in the builder's chat reply.
 
 **Use it for** making, changing, fixing or finishing a game, in any engine or language.
 

@@ -16,7 +16,9 @@ The other skills sit next to this one, in the same skills folder. To load one, r
 - Keys can be held or repeat, play ends on a screen, or on-screen buttons sit beside hotkeys: `fresh-press`
 - Nothing fits: load no rule skill, but still do steps 3 to 5.
 
-## 2. Skip any skill whose "When not to use it" fits
+## 2. Respect each loaded skill's "When not to use it"
+
+A line there may skip the whole skill or only part of it: fresh-press still guards end screens in a real-time game, and pause-when-away still lets go of held keys in a turn-based one.
 
 ## 3. Before hand-over, load `playtest` and follow it
 
@@ -28,7 +30,7 @@ A line in the README, or a script: the command, and what to open. Not only in yo
 
 ## 5. Hand over with playtest's list
 
-Each check, the exit it reached, and what you saw.
+playtest's hand-over says what goes in it.
 
 ## When not to use it
 

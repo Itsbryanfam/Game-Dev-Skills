@@ -6,4 +6,5 @@
 - **Focus.** Godot treats focus as lost only a short time after it goes (about a quarter of a second on X11), so stay away longer than that.
 - **Window size.** Set it before the first frame with `--resolution 1280x800` or the project settings, and change it during play with `xdotool windowsize`.
 - **Repeatable runs.** Seed the random number generator at start, and use `--fixed-fps` with `--write-movie` when you need the same frames every run.
+- **State as text.** Turn the state hook on with a command-line flag or an environment variable.
 - **Frames.** `--write-movie`, or save `get_viewport().get_texture().get_image()` to a PNG around each check.

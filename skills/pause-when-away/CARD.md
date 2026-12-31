@@ -18,7 +18,7 @@
 - **C24.1:** pause single-player play when focus is lost. Meta requires it for immersive apps, Apple recommends it, Microsoft suggests it, and Unity does it by default (platform rules).
 - **C24.2:** treat every held key as released and ignore input until focus returns. SDL, GLFW, Godot, Unity's Input System and Phaser do this in their own code (platform rules).
 - **C24.3:** on return, show that the game is paused and how to resume. This rests on Apple's retired and archived guides and a Microsoft suggestion.
-- **C15.1 and C21.1:** inconsistent response to input is the most common usability problem across 108 reviewed games; explicit game states.
+- **C15.1 and C21.1:** inconsistent response to input is the most common usability problem across 108 reviewed games; explicit game states (a systematic study of game reviews; one expert).
 - **Our baseline:** 12 games agents built unaided, played with real input from first launch.
 - **Ours, from no source:** waiting for the resume key, which Meta, Valve, Phaser and Unity don't do (conflict 6); pausing when only input focus is lost, which is stricter than the platforms' own reviews; the 5 s check; and applying all of it to browser games, for which no browser maker states a rule.
 

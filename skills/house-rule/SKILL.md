@@ -1,6 +1,6 @@
 ---
 name: house-rule
-description: "Use when designing a new game or new levels for it: finding it one rule of its own and building the levels around that rule. Not for remakes or small changes."
+description: "Use when designing a new game or new levels for it: finding it one rule of its own and building the levels around that rule. For a remake, build as asked and offer the rule."
 disable-model-invocation: true
 ---
 
@@ -12,8 +12,8 @@ A game built only from its genre's defaults works but looks generic. Most top-ra
 
 1. **List the defaults.** Write the genre's standard parts you're about to use (verbs, pieces, numbers, screens) in five to ten lines, as a comment at the top of the game's main file.
 2. **Keep what serves the game.** Conventions players expect stay, such as undo, coyote time or a restart key.
-3. **Cross out your first idea.** Note the first rule that comes to mind and strike it: every other agent has it too.
-4. **Draft two other rules for each of four things:** what moves, what stays, what the player can see, and what something costs. Each changes what the player does or decides, fits in one sentence, and surprises someone who knows the genre. A new skin, a bigger number or one more enemy type isn't a rule. Cross out any that levels couldn't introduce, develop and turn.
+3. **Cross out your first idea.** Note the first rule that comes to mind and strike it: other agents likely have it too.
+4. **Draft two other rules for each of four things:** what moves, what stays, what the player can see, and what something costs. Each changes what the player does or decides, fits in one sentence, and surprises someone who knows the genre. A new skin, a bigger number or one more enemy type isn't a rule. Cross out any that levels couldn't introduce, develop and turn, or that don't fit the request's theme.
 5. **Let chance choose.** Number the drafts left and pick one with a random number from the system, such as a shell command, never by taste or reroll; if you can't, ask the user. Swap exactly one default for that rule.
 
 ## Build the levels around it
@@ -33,7 +33,7 @@ If the request names a game to remake ("Tetris", not "Sokoban-like") or its clas
 ## Check it on your game
 
 - Say the game's own rule in one sentence, and name the level for each beat.
-- A fresh agent plays the first level from the screen alone: it meets the rule there, and nothing punishes it for not knowing it yet. Without one, use playtest's fallback.
+- A fresh agent, given your limits as playtest says, plays the first level from the screen alone: it meets the rule there, and nothing punishes it for not knowing it yet. If you can't start one, use playtest's fallback.
 - Confirm that the swapped default is gone, and that the conventions you kept still work.
 
 ## When not to use it
