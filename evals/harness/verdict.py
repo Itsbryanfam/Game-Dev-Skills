@@ -319,13 +319,22 @@ def _reference_family_problems(labels_path, check_model=None):
     return out
 
 
+POSITION_HOOK_METRICS = ("input_latency_ms", "input_ramp_ms")
+LABELLED_METHODS = ("label", "probes", "state")
+
+
 def _validation_problems(tf, tc):
     """Recompute the check's agreement from its registered labels; the number
-    written in prediction.yaml is not trusted."""
+    written in prediction.yaml is not trusted. A label check, and a check the
+    game's hooks measure (one made of probes, or read from the state hook),
+    needs registered blind labels on at least 24 no-skill builds. Only the
+    position hook is validated against the video instead, and a check with no
+    known method has no validation at all."""
     from .labelcheck import recompute
 
     chk, val = tf["check"], tf.get("validation") or {}
-    if chk.get("method") == "label":
+    method = chk.get("method")
+    if chk.get("probes") or method in LABELLED_METHODS:
         if not val.get("labels"):
             return ["the target check has no registered blind labels"]
         r = recompute(EVALS_ROOT / val["labels"])
@@ -336,8 +345,13 @@ def _validation_problems(tf, tc):
             out.append("fewer than two labellers agree with the shared label often enough; the question is unclear")
         if r["n_unaided"] < 24:
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
-        return out + _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
-    if chk.get("metric") in ("input_latency_ms", "input_ramp_ms") or chk.get("method") == "hook":
+        if method == "label":
+            out += _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
+        return out
+    if chk.get("metric") in POSITION_HOOK_METRICS or method == "hook":
+        if chk.get("metric") not in POSITION_HOOK_METRICS:
+            return [f"the video validates only the position hook; a check on {chk.get('metric')} needs registered blind "
+                    "labels (method probes or state)"]
         hv = val.get("hook_validation")
         if not hv:
             return ["the position hook has not been validated against the video for this check"]
@@ -345,7 +359,8 @@ def _validation_problems(tf, tc):
         s = summarize(EVALS_ROOT / hv)
         if s["agreement"] is None or s["agreement"] < tc["agreement_min"]:
             return [f"the position hook agrees with the video on {s['agreement']} of builds, below {tc['agreement_min']}"]
-    return []
+        return []
+    return [f"the check's method {method!r} has no validation; it must be one of label, probes, state or hook"]
 
 
 def _check_of(skill_dir):

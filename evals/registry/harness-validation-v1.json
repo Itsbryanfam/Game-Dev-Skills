@@ -134,6 +134,12 @@
       "reason": "Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void.",
       "file": "ship_rule",
       "sha256": "79b67abb94c66265955e6fb250bb258040429001148c0164777aff9a2ffd7a22"
+    },
+    {
+      "at": "2026-12-31T19:58:46Z",
+      "reason": "Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "6f388c666b0741ff20a086cd53e0014732a9c6f7640301a2bedb886b7e89b0a0"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -165,6 +171,10 @@
     {
       "at": "2026-12-31T19:48:56Z",
       "reason": "changed after the first dispatch: Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T19:58:46Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void."
     }
   ]
 }

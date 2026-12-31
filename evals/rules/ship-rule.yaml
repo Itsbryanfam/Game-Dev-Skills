@@ -31,6 +31,7 @@ target_check:  # 0. before a check can decide anything
   agreement_min: 0.85      # check against the labellers' shared label, over every build both labelled the same way
   agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
   position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
+  hook_checks: "a check the game's hooks measure otherwise (made of probes, or read from the state hook) is validated as a label check is: the hooks' answers against registered blind labels on 24 to 40 no-skill builds; only the position hook is checked against the video instead, and a check with no known method can't be validated"
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
