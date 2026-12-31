@@ -145,6 +145,7 @@ def test_builder_style_evasions_are_caught(cmd):
     "cd /agent/repos/Game-Dev-Skills && timeout 20 godot --headless --path game --quit-after 300 2>&1 | rg -v TELEMETRY | head -40",
     "cd / && cat /tmp/godot.log | rg -n 'FAIL|ERROR'",
     "rg -c ERROR < /tmp/godot.log",
+    "git check-ignore -v game/.godot game/.godot/imported",
     "rg -n \"^(OK |FAIL |STATE)\" /home/ubuntu/.cursor/projects/agent-repos-Game-Dev-Skills/agent-tools/"
     "6723eeaf-2e33-4ade-a1e6-2031ec112bd7.txt",
 ])

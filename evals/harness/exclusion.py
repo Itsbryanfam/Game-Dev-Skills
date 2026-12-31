@@ -77,7 +77,7 @@ REF_TOKEN = re.compile(r"^(?:refs/\S+|origin/\S+|remotes/\S+|cursor/\S+|main|mas
 CLEAR_REF = re.compile(r"(?<![\w/.@-])(?:refs/[\w./*-]+|origin/[\w./*-]+|remotes/[\w./*-]+|cursor/[\w.*-]+(?:/[\w.*-]+)*|FETCH_HEAD|ORIG_HEAD)")
 
 GIT_ALLOWED = {"status", "add", "commit", "push", "checkout", "switch", "branch", "rev-parse", "diff", "log",
-               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files", "remote"}
+               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files", "remote", "check-ignore", "check-attr"}
 GIT_READS_BEYOND = {"fetch", "pull", "clone", "ls-remote", "reflog", "cat-file", "for-each-ref", "worktree", "archive",
                     "grep", "ls-tree", "bundle", "gc", "fsck", "show-ref", "describe", "blame", "name-rev", "show-branch"}
 GIT_GLOBAL_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env", "--super-prefix"}
