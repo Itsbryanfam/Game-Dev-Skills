@@ -13,6 +13,9 @@ purpose: >
   requests, so every job keeps its cell.
   Then grok-4.7 at medium reasoning, once per request and engine, to see whether
   it is much faster than at high and shows the failures about as often.
+  Last, comet-guard lost "R: play again from the game-over screen": with R named,
+  no build let the mashed fire key leave the end screen. Its earlier builds stay
+  in retired cells like the first wave's.
 pilot: true
 cells:
   - {brief: briefs/honey-dash, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
@@ -23,10 +26,10 @@ cells:
   - {brief: briefs/crypt-steps-v1, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/crypt-steps-v1, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
   - {brief: briefs/crypt-steps-v1, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
-  - {brief: briefs/comet-guard, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
-  - {brief: briefs/comet-guard, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/crate-puzzle, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
   - {brief: briefs/crate-puzzle, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/crate-puzzle, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
@@ -61,8 +64,8 @@ cells:
   - {brief: briefs/honey-dash, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
-  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
-  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/comet-guard-v1, retired: true, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/crate-puzzle, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/crate-puzzle, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
@@ -73,6 +76,13 @@ cells:
   - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
   - {brief: briefs/snake, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
   - {brief: briefs/snake, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  # comet-guard without R named as the play-again key (the cells above kept it and are retired).
+  - {brief: briefs/comet-guard, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
 replicates: 3
 delivery: inject
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}

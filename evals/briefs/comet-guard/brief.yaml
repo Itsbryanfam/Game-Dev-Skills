@@ -13,7 +13,6 @@ controls:
   - "Space: fire"
   - "Click Speed or Upgrade, or press 1 or 2"
   - "Enter: start from the title screen"
-  - "R: play again from the game-over screen"
 events:
   start: "a round begins"
   shot: "the cannon fires"
@@ -60,8 +59,13 @@ input_plan:
     - {every: {from: 23000, to: 24000, key: Space, period: 150, hold: 60, tag: mash}}
     - {every: {from: 25000, to: 26000, key: Space, period: 150, hold: 60, tag: mash}}
     - {every: {from: 27000, to: 27500, key: Space, period: 150, hold: 60, tag: mash}}
+    # The request names no play-again key, so after the last burst try the likely ones
+    # before the time away: R, Enter (which also starts a round from the title), a
+    # play-again button, then a click in the middle of the window.
     - {at: 28500, tap: KeyR, hold: 80, tag: restart}
-    - {at: 29000, tap: Enter, hold: 80}
+    - {at: 28900, tap: Enter, hold: 80, tag: restart}
+    - {at: 29300, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 29700, click: {x: 0.5, y: 0.5}, tag: restart}
     # Last: away for 5 s with a movement key held from 0.3 s before, let go in
     # the other window, then 2 s back with no key, so a game that waits for its
     # own key loses nothing.
@@ -81,4 +85,3 @@ metrics:
   moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
   stuck_key_after_return: {fn: stuck_key_after_return, player: true}
   resumed_on_its_own: {fn: resumed_on_its_own, fields: [lives, points, hostiles], player: true}
-  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}

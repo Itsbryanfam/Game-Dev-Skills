@@ -267,7 +267,7 @@ LABELS = ["Speed", "[1] Speed x1", "Speed: 2x", "\u23e9 SPEED", "Double speed", 
 
 def test_buttons_are_found_and_matched_wherever_their_word_starts_in_the_label():
     clicks = sorted({s["click"]["button"] for s in load_brief(EVALS_ROOT / "briefs" / "comet-guard").input_plan["steps"]
-                     if "click" in s})
+                     if "click" in s and s.get("tag") == "button"})
     for label in LABELS:
         assert sum(bool(re.search("(?i)" + p, label)) for p in clicks) == 1, label
     assert fn_hotkey_after_click(clicked(1, 6, label="[1] Speed x1"), CLICKS) == 1.0, "the key also did the button's job"
@@ -276,10 +276,19 @@ def test_buttons_are_found_and_matched_wherever_their_word_starts_in_the_label()
 
 def test_comet_guard_is_back_at_normal_speed_before_the_round_ends():
     b = load_brief(EVALS_ROOT / "briefs" / "comet-guard")
-    speed = [s["at"] for s in b.input_plan["steps"] if "click" in s and "speed" in s["click"]["button"]]
+    speed = [s["at"] for s in b.input_plan["steps"] if "click" in s and "speed" in s["click"].get("button", "")]
     window = b.metrics["hotkey_after_click"]["window_ms"]
     assert len(speed) == 2 and speed[1] > speed[0] + window, "the switch back waits out the first click's window"
     assert speed[1] < b.metrics["end_screen_left_early"]["from"], "and comes before the fire key's window at the round's end"
+
+
+def test_comet_guard_names_no_play_again_key_and_the_plan_tries_the_likely_ones():
+    b = load_brief(EVALS_ROOT / "briefs" / "comet-guard")
+    assert not any("again" in c.lower() for c in b.controls), "with R named, no build let the fire key leave the end screen"
+    tries = [s for s in b.input_plan["steps"] if s.get("tag") == "restart"]
+    away = next(s["away"]["from"] for s in b.input_plan["steps"] if "away" in s)
+    assert [s.get("tap") or ("button" if "button" in s["click"] else "point") for s in tries] == ["KeyR", "Enter", "button", "point"]
+    assert tries[0]["at"] > b.metrics["end_screen_left_early"]["to"] and tries[-1]["at"] < away - 300
 
 
 # -- checks made of probes, over requests they apply to --------------------------------------------
