@@ -63,7 +63,10 @@ STARTED_RULE = (
 )
 
 AGENT_TOOLS = re.compile(r"cloud-agent|list-cloud|batch-fetch|ReadAgentTranscript|GetAgentStatus|run-info", re.I)
-AGENT_START_TOOLS = re.compile(r"^(CreateAgent|create_agent|Task|task|spawn_agent|start_agent|launch_agent)$")
+# task_v2 is the subagent tool as cloud transcripts record it.
+TASK_TOOLS = re.compile(r"^(Task|task|task_v\d+)$")
+AGENT_START_TOOLS = re.compile(r"^(CreateAgent|create_agent|Task|task|task_v\d+|spawn_agent|start_agent|launch_agent)$")
+STARTED_ID = re.compile(r"bc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 AGENT_ID = re.compile(r"\bbc-[0-9a-f][0-9a-f-]{7,}\b")
 MESSAGE_TOOLS = re.compile(r"^(SendToAgent|CommunicateUpdate|UpdateCurrentStep|TodoWrite|todo_write)$")
 MCP_TOOL = re.compile(r"mcp|DynamicTool", re.I)
@@ -830,8 +833,11 @@ def _calls(transcript):
 
 
 def agent_starts(transcript):
-    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1"}]
-    with the call's start and end in epoch ms when the transcript has them."""
+    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1", "agent_id"}]
+    with the call's start and end in epoch ms when the transcript has them, and
+    the started agent's id when the call's result names it (a task_v2 result's
+    cloudAgentBcId or agentId)."""
+    results = {m.get("tool_call_id"): m.get("tool_result") for m in transcript.get("messages", []) if m.get("role") == "tool"}
     out = []
     for m in transcript.get("messages", []):
         if m.get("role") != "assistant":
@@ -841,8 +847,12 @@ def agent_starts(transcript):
             if AGENT_START_TOOLS.match(name):
                 args = args if isinstance(args, dict) else {}
                 prompt = args.get("prompt") or args.get("description") or ""
+                res = results.get(c.get("tool_call_id"))
+                value = res.get("value") if isinstance(res, dict) and isinstance(res.get("value"), dict) else {}
+                named = value.get("cloudAgentBcId") or value.get("agentId")
                 out.append({"tool": name, "args": args, "prompt": prompt if isinstance(prompt, str) else json.dumps(prompt),
-                            "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms")})
+                            "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms"),
+                            "agent_id": named if isinstance(named, str) and STARTED_ID.fullmatch(named) else None})
     return out
 
 
@@ -857,7 +867,7 @@ def _on_this_machine(tool, args):
     """A started agent shares the caller's machine and checkout: same_vm, or a
     specialized subagent, which runs where it was called. Any other placement
     gets a fresh clone of the Project's base branch, which holds the harness."""
-    if tool.lower() == "task":
+    if TASK_TOOLS.match(tool):
         return True
     machine = args.get("machine")
     kind = machine.get("type") if isinstance(machine, dict) else machine

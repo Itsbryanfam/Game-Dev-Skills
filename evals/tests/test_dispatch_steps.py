@@ -63,3 +63,14 @@ def test_the_first_message_check_replaces_a_builder_whose_prompt_didnt_arrive(tm
     assert jobs[rows[1]["job"]]["status"] == "replace"
     assert jobs[rows[1]["job"]]["attempts"][-1]["replaced_for"] == "prompt not delivered exactly"
     assert e.check_arrivals(tmp_path / "nothing") == {"arrived": [], "stop": [], "not_fetched": [rows[0]["job"]]}
+
+
+def test_a_builder_fetched_before_its_first_message_shows_is_not_yet_checked(tmp_path):
+    e = experiment(tmp_path)
+    rows = e.dispatch_sealed()
+    e.record_agents({rows[0]["job"]: "bc-a", rows[1]["job"]: "bc-b"})
+    for agent in ("bc-a", "bc-b"):
+        (tmp_path / "fetch" / agent).mkdir(parents=True)
+        (tmp_path / "fetch" / agent / "transcript.json").write_text(json.dumps({"messages": []}))
+    assert e.check_arrivals(tmp_path / "fetch") == {"arrived": [], "stop": [], "not_fetched": [r["job"] for r in rows]}
+    assert all(j["status"] == "dispatched" and "replaced_for" not in j["attempts"][-1] for j in e.jobs())

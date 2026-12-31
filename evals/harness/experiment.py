@@ -336,7 +336,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         its first message must be the sealed prompt it was sent, word for word
         (sealed.prompt_arrived). One whose prompt didn't arrive is replaced
         before it builds (record_replacement), and its dispatcher stops it.
-        fetch_dir holds <agent>/transcript.json for the started builders.
+        fetch_dir holds <agent>/transcript.json for the started builders; one
+        fetched before its first message shows counts as not fetched.
         Returns {"arrived": [job], "stop": [{"job", "agent"}], "not_fetched": [job]}."""
         from . import sealed
 
@@ -346,11 +347,12 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
                 continue
             a = j["attempts"][-1]
             t = Path(fetch_dir) / str(a.get("agent")) / "transcript.json"
-            if not a.get("agent") or not t.exists():
+            got = read_json(t) if a.get("agent") and t.exists() else {}
+            if not sealed.first_message(got):
                 out["not_fetched"].append(j["id"])
                 continue
             sent = (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").read_text()
-            if sealed.prompt_arrived(read_json(t), sent):
+            if sealed.prompt_arrived(got, sent):
                 out["arrived"].append(j["id"])
             else:
                 out["stop"].append({"job": j["id"], "agent": a["agent"]})

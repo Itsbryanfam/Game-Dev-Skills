@@ -90,7 +90,8 @@ def child_window(starts, before_ms=5000, after_ms=120000):
 def match_children(starts, candidates):
     """Pair each start call (exclusion.agent_starts) with the agent it started:
     an agent created after the call began whose first message carries the
-    call's prompt, taken in creation order. candidates: {agent id: {"transcript",
+    call's prompt, taken in creation order, or the agent the call's result
+    names (a task_v2 result). candidates: {agent id: {"transcript",
     "created_ms"}}, the agents created in child_window. Returns a list aligned
     with starts, of {"id", "transcript"} or None for a start with no match.
     Started agents that start agents need their own match_children, put under
@@ -99,8 +100,10 @@ def match_children(starts, candidates):
     order = sorted(candidates.items(), key=lambda kv: kv[1].get("created_ms") or 0)
     for s in starts:
         want = (s.get("prompt") or "").strip()
-        pick = next((cid for cid, c in order if cid not in used and want and want in first_message(c["transcript"])
-                     and not (s.get("t0") and c.get("created_ms") and c["created_ms"] < s["t0"] - 5000)), None)
+        named = s.get("agent_id")
+        pick = named if named in candidates and named not in used else None
+        pick = pick or next((cid for cid, c in order if cid not in used and want and want in first_message(c["transcript"])
+                             and not (s.get("t0") and c.get("created_ms") and c["created_ms"] < s["t0"] - 5000)), None)
         if pick:
             used.add(pick)
         out.append({"id": pick, "transcript": candidates[pick]["transcript"]} if pick else None)
