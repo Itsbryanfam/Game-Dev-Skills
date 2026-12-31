@@ -20,7 +20,7 @@
 - **C18.1 and C18.2:** a fixed simulation step makes a run repeat exactly from the same inputs (one expert plus a derivation).
 - **C21.2:** input routed through commands can be recorded and replayed (one expert).
 - **Our baseline:** what the builders' own runs missed.
-- **Ours, from no source:** real input at the edges rather than calls into game code, seeing each check fail once before trusting it, the fresh checker, and the three-round limit.
+- **Ours, from no source:** real input at the edges rather than calls into game code, asking what each edge cost the player, seeing each check fail once before trusting it, the fresh checker, the three-round limit, and running only the checks a small change could affect.
 
 **Credit.** The fresh checker and the named exits come from gdpstack's fix loop, which closes a task as "cannot playtest, unfixable, or a declared cap"; from OpenGame, where "The builder never grades its own work"; and from pstack, where only a verdict from an agent that didn't write the code counts. Cheap checks before real windows come from gdpstack. The restart run comes from Good Start Labs, whose benchmark found that only 19 of 40 of its games' check files tried a restart, and playing against doing nothing comes from PlayProof.
 

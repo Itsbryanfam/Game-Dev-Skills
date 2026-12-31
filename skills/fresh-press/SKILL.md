@@ -13,17 +13,17 @@ These rules cover presses meant for play. A menu may act on a press of its own k
 ## Rules
 
 1. **Repeats stop for danger.** In turn-based games, stop a held or repeating action (move, wait, rest) as soon as a hostile comes into view, attacks, or the player loses HP. The player must let go and press again. This covers repeats the system sends and repeats your own hold timer makes. When danger appears, drop queued keys; if the platform can't tell a repeat from a press, as in most terminals, also ignore keys until none has arrived for 0.15 s.
-2. **Screens that end play wait for a new press.** A death, win or level-end screen ignores every press for its first second, then leaves only on a new press of its own key or a click on its own button. Show which on the screen. Play input (fire, move, wait, place) never leaves it, except in one-key games.
+2. **Screens that end play wait for a new press.** A death, win or level-end screen ignores every press for its first second (half a second when a typical run lasts under a minute), then leaves only on a new press of its own key or a click on its own button. Show which on the screen. Play input (fire, move, wait, place) never leaves it, except in one-key games.
 3. **Hotkeys stay with the game.** Give each key to the on-screen buttons or the game, never to both at once. After a mouse click, every hotkey still does what the controls say until the player starts moving through the buttons by keyboard, for example with Tab, so every button stays reachable from the keyboard.
 
 Change nothing else. Add no other confirmations, delays or lockouts, and never slow real-time movement. Losing window focus is a job for `pause-when-away`.
 
 ## Check it on your game
 
-After the game works, and again after each fix, run these with real input (the `playtest` skill shows how):
+After the game works, and again after each fix, run these with real input, through the operating system or the browser, not events made inside the game (the `playtest` skill shows how):
 
 - **Repeats:** in a turn-based game, stand near a hostile's path and hold each key that repeats (move, wait, rest) until it appears. At most one turn passes after it appears or attacks.
-- **End screens** (skip with an instant respawn): press the main action ten times a second from 1 s before a death to 2 s after, then hold it through another. The screen outlasts its hold, and only its own key leaves it. Repeat for a win.
+- **End screens** (skip with an instant respawn): press the main action ten times a second from 1 s before a death to 2 s after, then hold it down through a second death. The screen outlasts its hold, and only its own key leaves it. Repeat for a win.
 - **Buttons:** click each on-screen button except quit or reset, then press every listed hotkey. Each does what the controls say.
 
 ## When not to use it
@@ -31,7 +31,7 @@ After the game works, and again after each fix, run these with real input (the `
 - Real-time movement, even on a grid: a held direction keeps moving when an enemy appears; rule 1 is turn-based only.
 - Text fields and menu lists, where repeat is expected.
 - A restart key the request wants instant: it skips the hold; give it no other job.
-- Runs under a minute: shorten the hold to 0.5 s; with an instant respawn, rule 2 has nothing to hold.
+- An instant respawn with no end screen: rule 2 has nothing to hold.
 - Multiplayer respawns: rule 2 is for single-player end screens.
 
 ## Defaults and sources

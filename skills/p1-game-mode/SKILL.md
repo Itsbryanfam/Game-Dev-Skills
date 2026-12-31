@@ -11,6 +11,8 @@ The other skills sit next to this one, in the same skills folder. To load one, r
 
 ## 1. Load only the skills that fit
 
+Decide from these lines which skills fit, then read only those.
+
 - A new game, or levels for one being made: `house-rule`
 - Anything moves, spawns, counts down or hurts without input, or keys can be held: `pause-when-away`
 - Keys can be held or repeat, play ends on a screen, or on-screen buttons sit beside hotkeys: `fresh-press`

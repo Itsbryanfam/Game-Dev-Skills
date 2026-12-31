@@ -3,7 +3,7 @@
 - **Serve it.** Start a local static server in the game's folder (for example `python3 -m http.server 8000`) and open the page from it, so modules and fetches work as they will for players.
 - **Drive a real browser.** Playwright or Puppeteer with Chromium. Send input through the page (`page.keyboard.down`, `up` and `press`, `page.mouse`), never by calling the game's functions.
 - **Holds and key repeat.** A held key doesn't repeat by itself. To hold one, call `keyboard.down` once, then again about every 33 ms after a 500 ms wait; Playwright marks the later events as repeats. Release with `keyboard.up`.
-- **Focus.** A blur event you dispatch yourself only imitates focus loss. For the real thing, run a headed browser under a virtual display and move focus to another window (see `native-window.md`), release the key there, and come back. If you can only imitate it, say so at hand-over.
+- **Focus.** A page that Playwright launches keeps believing it has focus, so switching windows fires no blur, and a blur event you dispatch yourself only imitates focus loss. For this check, start Chrome separately under the virtual display with `--remote-debugging-port`, send keys with `xdotool` (see `native-window.md`) and read the state over the DevTools port. Move focus to another window mid-hold, release the key there, and come back. If you can only imitate it, say so at hand-over.
 - **Window size.** Set the viewport before the page loads, then change it during play with `page.setViewportSize`.
 - **State as text.** Turn the state hook on with its switch, such as a URL parameter, then read one console line per event with `page.on('console', ...)`, or a state object the game exposes.
 - **Frames.** `page.screenshot` around each check.
