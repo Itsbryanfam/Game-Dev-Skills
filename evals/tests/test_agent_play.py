@@ -139,6 +139,27 @@ def test_scores_count_only_for_the_setup_that_passed(tmp_path, monkeypatch):
     assert P.calibration_status(P.setup_config())["counted"] is False
 
 
+def test_the_setup_id_covers_the_whole_player_prompt(monkeypatch):
+    from harness import sealed
+
+    before = P.setup_config()["id"]
+    monkeypatch.setattr(sealed, "RULE", sealed.RULE + " Also stay off the network.")
+    assert P.setup_config()["id"] != before
+
+
+def test_a_calibration_set_records_its_result(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setenv("HARNESS_BRANCH_SUFFIX", "-b3d2")
+    monkeypatch.setattr(panel_cmd, "_progress", lambda out: {"status": "done"})
+    monkeypatch.setattr(panel_cmd, "score", lambda out, truth, criteria, record=False: seen.update(record=record, truth=read_json(truth)))
+    (tmp_path / "set").mkdir()
+    write_json(tmp_path / "set" / "manifest.json", {"pairs": [{"id": "p1", "build_a": "a", "build_b": "b", "preferred": "a"}]})
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "state.json").write_text("{}")
+    panel_cmd.score_set(tmp_path / "set", tmp_path / "run")
+    assert seen["record"] is True and seen["truth"] == {"p1": {"preferred": "a", "kind": "decisive"}}
+
+
 def test_the_v3_panel_rows_still_score():
     rows = [{"instance": "i1", "order": "xy", "prefer": "A"}, {"instance": "i1", "order": "yx", "prefer": "B"},
             {"instance": "i2", "order": "xy", "prefer": "same"}]
@@ -253,20 +274,23 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
         rec = {"token": s["token"], "segment": 1, "commands": cmds, "final_sig": "00", "restore": None,
                "load": {"takeover_ms": 10000.0, "chrome": "159.0"}, "game_ms_start": 0, "game_ms_end": 4500,
                "answers": {"score": score_of[j["session"]], "notes": "n", "handoff": "h", "progress": "level 1", "stop": None, "void": False}}
+        if i == 1:  # ended without ever opening the game
+            rec = {"token": s["token"], "segment": 1, "commands": [], "not_opened": True,
+                   "answers": {"score": 5, "notes": "n", "stop": "done", "void": False}}
         _hand_in(origin, j["base_branch"], handin, rec, tmp_path)
         bad = i == 0
         agents.append(_transcript(fetch, agent, j["model"], ["cd /workspace && python3 play.py open"] +
                                   (["cat session.json"] if bad else ["python3 play.py hold Right 500"])))
     write_json(fetch / "index.json", {"agents": agents})
-    assert len(panel_cmd.collect(run, repo, workers=1)) == 6
+    assert len(panel_cmd.collect(run, repo, workers=1)) == 5
     assert "cursor/hand-" not in _git("ls-remote", "--heads", str(origin))  # every hand-in branch deleted on collection
     res = panel_cmd.check(run, [fetch])
-    assert sorted(res.values()) == ["excluded"] + ["stands"] * 5
+    assert sorted(res.values()) == ["excluded"] + ["stands"] * 4
     nxt = panel_cmd.jobs(run, repo)
     assert len(nxt) == 6
-    redo = [j for j in nxt if j["session"] == jobs[0]["session"]]
-    assert redo and "part 1" in redo[0]["name"]
-    part2 = [j for j in nxt if j["session"] != jobs[0]["session"]][0]
+    redo = [j for j in nxt if j["session"] in (jobs[0]["session"], jobs[1]["session"])]
+    assert len(redo) == 2 and all("part 1" in j["name"] for j in redo)
+    part2 = [j for j in nxt if j["session"] not in (jobs[0]["session"], jobs[1]["session"])][0]
     cfg = json.loads(_git("show", f"{part2['base_branch']}:session.json", cwd=origin))
     assert cfg["segment"] == 2 and len(cfg["history"]) == 45 and cfg["takeover_ms"] == 10000.0
     assert cfg["notes"][0]["progress"] == "level 1" and "level 1" in part2["prompt"]

@@ -464,6 +464,9 @@ def collect(run, repo=REPO, workers=3):
                     a.update(status="failed", why="the hand-in is for another playthrough or part")
                     continue
                 ans = rec.get("answers") or {}
+                if rec.get("not_opened") or not (rec.get("commands") or ans.get("void") or rec.get("stalled")):
+                    a.update(status="failed", why="handed in without playing: the game was never opened or no command was played")
+                    continue
                 a.update(status="collected", answers=ans, commands_log=rec.get("commands", []), final_sig=rec.get("final_sig"),
                          restore=rec.get("restore"), load=rec.get("load"), open_s=rec.get("open_s"), play_s=rec.get("play_s"),
                          stalled=bool(rec.get("stalled")),
@@ -818,7 +821,7 @@ def score_set(set_dir, out, players=None, models=None, via="auto"):
         return prog
     truth = out / "truth.json"
     write_json(truth, {p["id"]: {"preferred": p["preferred"], "kind": p.get("kind", "decisive")} for p in man["pairs"]})
-    return score(out, truth, EVALS_ROOT / "calibration" / "heldout-v1.yaml")
+    return score(out, truth, EVALS_ROOT / "calibration" / "heldout-v1.yaml", record=True)
 
 
 def _set_ref(ref, set_dir):

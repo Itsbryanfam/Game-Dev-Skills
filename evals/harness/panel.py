@@ -30,13 +30,23 @@ DRIVER_FILES = ("players.py", "stepper.py", "playkit.py", "adapters/browser_prob
 CAL_DIR = EVALS_ROOT / "calibration"
 
 
+PROMPT_SAMPLE = {"token": "t00000000", "segment": 2, "segments_max": 3, "commands": 45, "handin": "cursor/hand-t00000000-2a",
+                 "notes": [{"segment": 1, "progress": "-", "notes": "-", "handoff": "-"}]}
+
+
 def setup_config():
     """Identity of the agent-play set-up. A calibration result belongs to one id:
     any change to the models, reasoning, budgets, bar, driver or the players'
-    instructions makes a new set-up that needs its own held-out test."""
+    instructions makes a new set-up that needs its own held-out test. The
+    instructions are hashed as a rendered prompt, so text the prompt takes from
+    other modules (the sealing rule) counts too."""
+    from .playkit import segment_prompt
+
     root = EVALS_ROOT / "harness"
     driver = {name: sha256_bytes((root / name).read_bytes())[:16] for name in DRIVER_FILES}
-    cfg = {"players": dict(PLAYER_MODELS), "reasoning": REASONING, "bar": PICK_BAR, "segments": dict(SEGMENTS), "driver": driver}
+    prompt = sha256_bytes(segment_prompt(PROMPT_SAMPLE).encode())[:16]
+    cfg = {"players": dict(PLAYER_MODELS), "reasoning": REASONING, "bar": PICK_BAR, "segments": dict(SEGMENTS), "driver": driver,
+           "prompt": prompt}
     cfg["id"] = sha256_bytes(json.dumps(cfg, sort_keys=True).encode())[:12]
     return cfg
 
