@@ -200,6 +200,12 @@
       "reason": "Ship rule text after merging the agent-play branch into the house-rule check branch: the merged file carries both agent play's amendments (v6 text) and batch 1's (per-answer and both_kinds, decoys, arm labels at verdict time)",
       "file": "ship_rule",
       "sha256": "246bcff821288e56c9a7fdfa1ad8c716ec8cd5cf11c8997116144c06f51961d6"
+    },
+    {
+      "at": "2026-12-31T21:54:42Z",
+      "reason": "ship rule target_check.grouping: two reference groupers decide each pair, undecided pairs are counted, reported and left out, at least 8 of every 10 sets decided; no third reference breaks a tie (house-rule's grouping step, decided by the reviewer and the coordinator on Dec 31)",
+      "file": "ship_rule",
+      "sha256": "e9f45e01422ec3978c0b8711a62abb47b9a072a60e12e47d983eec70588adf19"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -275,6 +281,10 @@
     {
       "at": "2026-12-31T20:57:44Z",
       "reason": "changed after the first dispatch: Ship rule text after merging the agent-play branch into the house-rule check branch: the merged file carries both agent play's amendments (v6 text) and batch 1's (per-answer and both_kinds, decoys, arm labels at verdict time)"
+    },
+    {
+      "at": "2026-12-31T21:54:42Z",
+      "reason": "changed after the first dispatch: ship rule target_check.grouping: two reference groupers decide each pair, undecided pairs are counted, reported and left out, at least 8 of every 10 sets decided; no third reference breaks a tie (house-rule's grouping step, decided by the reviewer and the coordinator on Dec 31)"
     }
   ]
 }

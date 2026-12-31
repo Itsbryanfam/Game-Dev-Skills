@@ -54,6 +54,11 @@ sameness:  # how often two of the skill's builds of one request, by the same bui
     question: checks/own-rule/GROUPING.md
     sentences: "the check labeller's one-sentence rule for every build of the request it saw a rule of its own in, developed by its levels or not, from every arm, under fresh ids in shuffled order"
     grouper: {model: gemini-4-neon, reasoning: high, sealed: true}
+    validation:  # VALIDATION.md, "The grouping step" (sameness.grouping_validation)
+      deciders: [ref-a, ref-b]   # grok-4.7 and muse-wonder-1.0 decide each pair; ref-c, composer-2.5, is reported and breaks no tie
+      undecided_max: 0.15        # of the pairs either decider groups together; above it the question needs more work
+      decided_sets_min: 8        # of the 10 plan sets, each share counted with its undecided pairs both ways
+      side_misses_max: 1         # decided sets where the check's grouper is off the references' side of pair_share_max
 matching:  # with-skill pairs may not match each other more often than no-skill pairs
   dimensions: checks/own-rule/dimensions.yaml    # the gap study's frozen design dimensions, sha256 checked
   design_sheet: checks/own-rule/DESIGN-SHEET.md  # answered by the check labeller in the same session, from the same pages

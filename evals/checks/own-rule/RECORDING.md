@@ -36,6 +36,8 @@ Third-party games are recorded the same way, from their published web builds pin
 >
 > Nobody can answer questions during this task. If anything is unclear, decide for yourself, go on, and say what you chose in your final message.
 
+The recording player may solve a puzzle with code it writes from the board as it reads it off the screen, as some did in the first recordings. It scores nothing that counts, and solving helps a recording reach the levels that develop a rule. Players who score in agent play's rating test won't be allowed to, because people rate a puzzle on solving it themselves; that change belongs to agent play, whose rules and set-up this mode uses unchanged.
+
 ## The recording mode
 
 `python -m harness.recordplay plan`, `jobs` and `record` (`harness/recordplay.py`), with agent play's own `started`, `collect`, `check`, `fail`, `status` and `cleanup` in between. Nothing in agent play changes, so the rating test's frozen files stay as they are:

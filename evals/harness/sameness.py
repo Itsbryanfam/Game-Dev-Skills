@@ -30,7 +30,11 @@ from .util import EVALS_ROOT, read_yaml, sha256_file, write_json
 
 CHECK_DIR = EVALS_ROOT / "checks" / "own-rule"
 PAIR_SHARE_MAX = 0.10
-SAME_SIDE_MIN = 9   # of the grouper's 10 validation sets
+# The grouper's validation (checks/own-rule/VALIDATION.md, check.yaml sameness.grouping.validation)
+DECIDERS = ("ref-a", "ref-b")
+UNDECIDED_MAX = 0.15
+DECIDED_SETS_MIN = 8
+SIDE_MISSES_MAX = 1
 YES_NO = {"yes": 1, "y": 1, "true": 1, "1": 1, "no": 0, "n": 0, "false": 0, "0": 0}
 UNKNOWN = ("", "?", "unknown", "not shown", "can't tell", "cannot tell")
 
@@ -174,69 +178,92 @@ def pair_shares(per_request, max_share=PAIR_SHARE_MAX):
     return {"requests": per_request, "mean": mean, "max_share": max_share, "pass": mean is not None and mean <= max_share}
 
 
-def majority_pairs(refs, ids):
-    """The pairs of ids that at least two of the reference groupings put together."""
-    sets = [together(g) for g in refs.values()]
-    return {p for p in (frozenset(q) for q in itertools.combinations(sorted(ids), 2)) if sum(p in s for s in sets) >= 2}
+def decided_pairs(first, second, ids):
+    """Two reference groupings decide each pair of ids: the same when both put
+    it in one group, different when both keep it apart, and undecided when
+    they disagree. Returns (same, different, undecided)."""
+    a, b = together(first), together(second)
+    pairs = {frozenset(p) for p in itertools.combinations(sorted(ids), 2)}
+    same = {p for p in pairs if p in a and p in b}
+    undecided = {p for p in pairs if (p in a) != (p in b)}
+    return same, pairs - same - undecided, undecided
 
 
-def pair_agreement(check, refs, ids):
-    """check: one grouping; refs: {name: grouping} of the reference groupers.
-    A pair of ids is "same" when at least two references group them together.
-    Agreement with that majority is counted separately on same and different
-    pairs, so a grouping that keeps everything apart, or lumps everything
-    together, can't score well on one by the size of the other."""
-    pairs = [frozenset(p) for p in itertools.combinations(sorted(ids), 2)]
-    same = majority_pairs(refs, ids)
-
-    def agree(t):
-        return {"same": {"agree": sum(p in t for p in same), "n": len(same)},
-                "different": {"agree": sum(p not in t for p in pairs if p not in same), "n": len(pairs) - len(same)}}
-
-    return {"check": agree(together(check)), "labellers": {n: agree(together(g)) for n, g in refs.items()}}
-
-
-def grouping_validation(check, refs, sets, model_of, side_sets=None, max_share=PAIR_SHARE_MAX,
-                        same_side_min=SAME_SIDE_MIN, agreement_min=0.85, labellers_min=0.80):
+def grouping_validation(check, refs, sets, model_of, deciders=DECIDERS, side_sets=None, max_share=PAIR_SHARE_MAX,
+                        agreement_min=0.85, undecided_max=UNDECIDED_MAX, decided_sets_min=DECIDED_SETS_MIN,
+                        side_misses_max=SIDE_MISSES_MAX):
     """The grouper's validation on sets of sentences with known overlap.
     check: {set: groups}; refs: {reference: {set: groups}}; sets: {set: ids}.
-    Agreement with the references' majority on every set's pairs, pooled and
-    counted apart on same and different pairs (pair_agreement); and per set,
-    the share of same-model pairs that share a rule by the check, each
-    reference and the majority. On side_sets (default: every set) the check
-    must land on the same side of max_share as the majority on at least
-    same_side_min of them. Returns the figures and the problems found."""
-    names = list(refs)
-    pooled = {n: {"same": [0, 0], "different": [0, 0]} for n in ["check", *names]}
-    per_set = {}
+    The two deciders decide each pair (decided_pairs); the check's agreement
+    is counted on the decided pairs alone, apart on same and different ones,
+    so a grouping that lumps or splits everything can't score on one kind by
+    the size of the other. An undecided pair stays out of the agreement and
+    the shares, and is listed with every other grouper's answer on it.
+
+    Each set's share of same-model pairs that share a rule is worked out with
+    its undecided pairs counted both ways (as different, then as the same):
+    a set whose two shares fall on both sides of max_share is undecided. On
+    side_sets (default: every set), at least decided_sets_min must be
+    decided, and the check must be on the references' side on every decided
+    set but at most side_misses_max. For an undecided set it is reported
+    whether the check's share lies between the two. Returns the figures and
+    the problems found."""
+    others = [n for n in refs if n not in deciders]
+    tally = {n: {"same": [0, 0], "different": [0, 0]} for n in ["check", *others]}
+    either_same = undecided_n = 0
+    per_set, listed = {}, []
     for s, ids in sets.items():
-        r = {n: refs[n][s] for n in names}
-        pa = pair_agreement(check[s], r, ids)
-        for n, v in [("check", pa["check"]), *pa["labellers"].items()]:
-            for kind in ("same", "different"):
-                pooled[n][kind][0] += v[kind]["agree"]
-                pooled[n][kind][1] += v[kind]["n"]
-        pairs = same_model_pairs(ids, model_of)
-        shares = {"check": _share(together(check[s]), pairs), **{n: _share(together(r[n]), pairs) for n in names},
-                  "majority": _share(majority_pairs(r, ids), pairs)}
-        side = None if None in (shares["check"], shares["majority"]) else \
-            (shares["check"] <= max_share) == (shares["majority"] <= max_share)
-        per_set[s] = {"pairs": len(pairs), "share": shares, "same_side": side}
+        same, different, undecided = decided_pairs(refs[deciders[0]][s], refs[deciders[1]][s], ids)
+        either_same += len(same) + len(undecided)
+        undecided_n += len(undecided)
+        grouped = {"check": together(check[s]), **{n: together(refs[n][s]) for n in others}}
+        for n, t in grouped.items():
+            tally[n]["same"][0] += len(same & t)
+            tally[n]["same"][1] += len(same)
+            tally[n]["different"][0] += len(different - t)
+            tally[n]["different"][1] += len(different)
+        first = together(refs[deciders[0]][s])
+        for p in sorted(undecided, key=sorted):
+            listed.append({"set": s, "pair": sorted(p), "grouped_by": deciders[0] if p in first else deciders[1],
+                           **{n: p in t for n, t in grouped.items()}})
+        pairs = set(same_model_pairs(ids, model_of))
+        n, n_same, n_und = len(pairs), len(same & pairs), len(undecided & pairs)
+        entry = {"pairs": n, "same": n_same, "undecided": n_und, "different": n - n_same - n_und,
+                 "share": n_same / (n - n_und) if n - n_und else None,
+                 "bounds": [n_same / n, (n_same + n_und) / n] if n else None,
+                 "check_share": _share(grouped["check"], pairs)}
+        low, high = entry["bounds"] or (None, None)
+        entry["decided"] = low is not None and (low <= max_share) == (high <= max_share)
+        if entry["decided"]:
+            entry["side"] = "at or below" if low <= max_share else "above"
+            entry["check_on_side"] = (entry["check_share"] <= max_share) == (low <= max_share)
+        elif low is not None:
+            entry["check_between"] = low <= entry["check_share"] <= high
+        per_set[s] = entry
     agreement = {n: {k: {"agree": a, "n": m, "rate": a / m if m else None} for k, (a, m) in v.items()}
-                 for n, v in pooled.items()}
+                 for n, v in tally.items()}
     side_sets = list(sets) if side_sets is None else list(side_sets)
-    same_side = sum(bool(per_set[s]["same_side"]) for s in side_sets)
-    problems = [f"the check agrees with the references' majority on {agreement['check'][k]['agree']} of "
-                f"{agreement['check'][k]['n']} {k} pairs, below {agreement_min:.0%}"
-                for k in ("same", "different")
-                if agreement["check"][k]["rate"] is None or agreement["check"][k]["rate"] < agreement_min]
-    if sum(all((agreement[n][k]["rate"] or 0) >= labellers_min for k in ("same", "different")) for n in names) < 2:
-        problems.append(f"fewer than two references reach {labellers_min:.0%} on both same and different pairs")
-    if same_side < same_side_min:
-        problems.append(f"the check lands on the same side of {max_share:.2f} as the references' majority on {same_side} "
-                        f"of {len(side_sets)} sets, fewer than {same_side_min}")
-    return {"agreement": agreement, "sets": per_set, "same_side": same_side, "side_sets": len(side_sets),
-            "same_side_min": same_side_min, "max_share": max_share, "problems": problems}
+    decided = [s for s in side_sets if per_set[s]["decided"]]
+    misses = [s for s in decided if not per_set[s]["check_on_side"]]
+    undecided_share = undecided_n / either_same if either_same else None
+    problems = []
+    if undecided_share is not None and undecided_share > undecided_max:
+        problems.append(f"the deciding references disagree on {undecided_n} of the {either_same} pairs either groups "
+                        f"together ({undecided_share:.0%}), above {undecided_max:.0%}: the question needs more work")
+    for k in ("same", "different"):
+        a = agreement["check"][k]
+        if a["rate"] is None or a["rate"] < agreement_min:
+            problems.append(f"the check agrees with the references on {a['agree']} of {a['n']} {k} pairs, "
+                            f"below {agreement_min:.0%}")
+    if len(decided) < decided_sets_min:
+        problems.append(f"{len(decided)} of {len(side_sets)} sets are decided, fewer than {decided_sets_min}")
+    if len(misses) > side_misses_max:
+        problems.append(f"the check is off the references' side of {max_share:.2f} on {len(misses)} decided sets "
+                        f"({', '.join(misses)}), more than {side_misses_max}")
+    return {"deciders": list(deciders), "agreement": agreement,
+            "undecided": {"pairs": undecided_n, "either_same": either_same, "share": undecided_share, "list": listed},
+            "sets": per_set, "decided_sets": len(decided), "side_sets": len(side_sets), "check_misses": misses,
+            "max_share": max_share, "problems": problems}
 
 
 # ---------- matching ----------

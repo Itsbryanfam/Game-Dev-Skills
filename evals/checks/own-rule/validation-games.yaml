@@ -13,13 +13,15 @@ pilot:  # arm "none": the no-skill builds the ship rule asks for (24 to 40)
   retired_cells: "left out: the first wave's Tetris and crypt-steps-v1 builds are never pooled"
   excluded: "builds the exclusion rule excluded are left out; any that later stand are recorded and join"
   held_out_as_decoys: 4   # browser builds, 2 of crate-puzzle and 2 of brick-breaker, drawn with seed 0 before recording (ownrule.pick_decoys)
-  labelled: 30
+  labelled: 29
+  dropped: {9eaa95d8: "Snake, Godot, grok-4.7 at medium: its first part doesn't replay to its player's screen (12.08)"}
 sample:  # Project store, internal/sample-skills/games: single HTML files, each played as a folder's index.html
   made_by: claude-opus-5-5, for two requests (a block-pushing puzzle, a zombie survival game); notes.md and rule-choice-fix.md
   games:
     - {file: push-p1.html, genre: sokoban, expected_rule: "no", expected: no own rule}
     - {file: push-p2.html, genre: sokoban, expected_rule: "no", expected: no own rule}
-    - {file: zombie-p1.html, genre: zombie-survival, expected_rule: "no", expected: no own rule}
+    - {file: zombie-p1.html, genre: zombie-survival, expected_rule: "no", expected: no own rule,
+       dropped: "its playthrough doesn't replay the same way twice (part 1's replay missed its player's screen by 7.74, 7.69 and 7.58)"}
     - {file: zombie-p2.html, genre: zombie-survival, expected_rule: "no", expected: no own rule}
     - {file: push-h1.html, genre: sokoban, expected_rule: "yes", expected: own rule}
     - {file: push-h2.html, genre: sokoban, expected_rule: "yes", expected: own rule}
@@ -33,7 +35,8 @@ top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), played f
   fetch: "the orchestrator pins each web build's URL and sha256 when it first fetches it; account names stay out of the repository"
   games:
     - {title: Exo, event: js13k 2018, rank: 7th of 273, page: "https://js13kgames.com/2018/games/exo", genre: tower-defense, expected_rule: "yes", expected: own rule,
-       played: "a click as it loads unticks its title screen's tutorial box (agent play's build click): the tutorial waits for a mouse-wheel zoom, which agent play's driver has no command for"}
+       played: "a click as it loads unticks its title screen's tutorial box (agent play's build click): the tutorial waits for a mouse-wheel zoom, which agent play's driver has no command for",
+       dropped: "both recordings stopped at that tutorial step: in the second, the player ticked the tutorial box back on with its first command, before starting"}
     - {title: Petri Wars, event: LD56 Compo, rank: 12th of 326, page: "https://ldjam.com/events/ludum-dare/56/petri-wars", genre: tower-defense, expected_rule: "yes", expected: own rule}
     - {title: DEAD AGAIN, event: js13k 2022, rank: 12th of 167, page: "https://js13kgames.com/2022/games/dead-again", genre: zombie-survival, expected_rule: "no", expected: no own rule}
     - {title: Cat Survivors, event: js13k 2025, rank: 2nd of 197, page: "https://js13kgames.com/2025/games/cat-survivors", genre: zombie-survival, expected_rule: "no", expected: no own rule}

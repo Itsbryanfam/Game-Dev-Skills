@@ -605,7 +605,7 @@ def test_the_mean_over_the_requests_decides_at_a_tenth():
 
 
 def validation_sets(n_sets=10, flipped=0):
-    """Sets of 4 sentences by one model. All three references put a and b
+    """Sets of 4 sentences by one model. Every reference puts a and b
     together (a share of 1/6, above 0.10); the check keeps every sentence
     apart (0, below) on the first `flipped` sets."""
     sets = {f"set{k}": [f"{k}a", f"{k}b", f"{k}c", f"{k}d"] for k in range(n_sets)}
@@ -613,49 +613,77 @@ def validation_sets(n_sets=10, flipped=0):
     ref = {s: [ids[:2], [ids[2]], [ids[3]]] for s, ids in sets.items()}
     check = {s: ([[i] for i in ids] if k < flipped else [ids[:2], [ids[2]], [ids[3]]])
              for k, (s, ids) in enumerate(sets.items())}
-    return check, {"ref-a": ref, "ref-b": ref, "ref-c": ref}, sets, model_of
+    return check, {"ref-a": ref, "ref-b": dict(ref), "ref-c": dict(ref)}, sets, model_of
 
 
-def test_the_grouper_lands_on_the_majoritys_side_of_a_tenth_on_9_of_10_sets():
+def test_grok_and_muse_decide_each_pair_and_composer_never_breaks_a_tie():
+    ids = ["a", "b", "c", "d"]
+    same, different, undecided = sameness.decided_pairs([["a", "b"], ["c", "d"]], [["a", "b", "c"], ["d"]], ids)
+    pair = lambda x, y: frozenset((x, y))
+    assert same == {pair("a", "b")} and different == {pair("a", "d"), pair("b", "d")}
+    assert undecided == {pair("c", "d"), pair("a", "c"), pair("b", "c")}
+    sets, model_of = {"s": ids}, {i: "m" for i in ids}
+    refs = {"ref-a": {"s": [["a", "b"], ["c", "d"]]}, "ref-b": {"s": [["a", "b", "c"], ["d"]]}}
+    check = {"s": [["a", "b"], ["c"], ["d"]]}
+    for third in ([[i] for i in ids], [ids]):
+        out = sameness.grouping_validation(check, {**refs, "ref-c": {"s": third}}, sets, model_of, decided_sets_min=0)
+        assert out["agreement"]["check"] == {"same": {"agree": 1, "n": 1, "rate": 1.0},
+                                             "different": {"agree": 2, "n": 2, "rate": 1.0}}
+        assert out["undecided"]["pairs"] == 3 and out["undecided"]["either_same"] == 4, "composer changes nothing decided"
+    cd = next(u for u in out["undecided"]["list"] if u["pair"] == ["c", "d"])
+    assert cd == {"set": "s", "pair": ["c", "d"], "grouped_by": "ref-a", "check": False, "ref-c": True}
+    assert ("the deciding references disagree on 3 of the 4 pairs either groups together (75%), above 15%: the question "
+            "needs more work") in out["problems"]
+
+
+def test_a_set_is_decided_only_when_its_share_falls_on_one_side_of_a_tenth_both_ways():
+    ids = ["a", "b", "c", "d", "e"]
+    sets, model_of = {"s": ids}, {i: "m" for i in ids}
+    one = {"s": [["a", "b"], ["c"], ["d"], ["e"]]}
+    out = sameness.grouping_validation(one, {"ref-a": one, "ref-b": one}, sets, model_of, decided_sets_min=0)
+    assert out["sets"]["s"]["bounds"] == [0.1, 0.1] and out["sets"]["s"]["decided"]
+    assert out["sets"]["s"]["side"] == "at or below" and out["sets"]["s"]["check_on_side"]
+    two = {"s": [["a", "b"], ["c", "d"], ["e"]]}
+    out = sameness.grouping_validation(one, {"ref-a": one, "ref-b": two}, sets, model_of, decided_sets_min=0)
+    s = out["sets"]["s"]
+    assert s["bounds"] == [0.1, 0.2] and not s["decided"] and s["share"] == 1 / 9
+    assert s["check_between"] and "side" not in s, "an undecided set reports whether the check falls between its bounds"
+
+
+def test_8_of_10_sets_must_be_decided_and_the_check_may_miss_the_references_side_on_one():
     out = sameness.grouping_validation(*validation_sets(flipped=1))
-    assert out["same_side"] == 9 and out["side_sets"] == 10 and out["problems"] == []
-    assert out["sets"]["set0"]["share"] == {"check": 0, "ref-a": 1 / 6, "ref-b": 1 / 6, "ref-c": 1 / 6, "majority": 1 / 6}
-    assert out["agreement"]["check"]["same"] == {"agree": 9, "n": 10, "rate": 0.9}
+    assert out["decided_sets"] == 10 and out["check_misses"] == ["set0"] and out["problems"] == []
+    assert out["sets"]["set0"]["bounds"] == [1 / 6, 1 / 6] and out["sets"]["set0"]["check_share"] == 0
     two = sameness.grouping_validation(*validation_sets(flipped=2))
-    assert two["same_side"] == 8
-    assert ("the check lands on the same side of 0.10 as the references' majority on 8 of 10 sets, fewer than 9"
+    assert ("the check is off the references' side of 0.10 on 2 decided sets (set0, set1), more than 1"
             in two["problems"])
-
-
-def test_the_majority_is_two_references_of_three():
-    check, refs, sets, model_of = validation_sets(n_sets=1)
-    refs["ref-c"] = {"set0": [[i] for i in sets["set0"]]}
-    out = sameness.grouping_validation(check, refs, sets, model_of, same_side_min=1)
-    assert out["sets"]["set0"]["share"]["majority"] == 1 / 6 and out["sets"]["set0"]["share"]["ref-c"] == 0
-    assert out["agreement"]["ref-c"]["same"]["rate"] == 0 and out["problems"] == []
-    refs["ref-b"] = refs["ref-c"]
-    out = sameness.grouping_validation(check, refs, sets, model_of, same_side_min=1)
-    assert out["sets"]["set0"]["share"]["majority"] == 0 and out["same_side"] == 0
-    assert out["agreement"]["check"]["same"] == {"agree": 0, "n": 0, "rate": None}
-    assert "the check agrees with the references' majority on 0 of 0 same pairs, below 85%" in out["problems"], \
-        "with no same pairs at all, agreement on them can't be shown"
-
-
-def test_side_sets_limit_the_9_of_10_rule_to_the_plan_sets():
-    check, refs, sets, model_of = validation_sets(n_sets=12, flipped=2)
-    plan_sets = [f"set{k}" for k in range(2, 12)]
-    out = sameness.grouping_validation(check, refs, sets, model_of, side_sets=plan_sets)
-    assert out["same_side"] == 10 and out["side_sets"] == 10
-    assert not any("same side" in p for p in out["problems"])
+    check, refs, sets, model_of = validation_sets()
+    for k in range(3):
+        refs["ref-b"][f"set{k}"] = [[i] for i in sets[f"set{k}"]]
+    out = sameness.grouping_validation(check, refs, sets, model_of)
+    assert out["decided_sets"] == 7 and "7 of 10 sets are decided, fewer than 8" in out["problems"]
+    assert all(out["sets"][f"set{k}"]["check_between"] for k in range(3))
+    plan_sets = [f"set{k}" for k in range(3, 10)]
+    out = sameness.grouping_validation(check, refs, sets, model_of, side_sets=plan_sets, decided_sets_min=7)
+    assert out["side_sets"] == 7 and not any("decided" in p for p in out["problems"])
 
 
 def test_lumping_or_splitting_everything_scores_on_only_one_kind_of_pair():
     ids = ["a", "b", "c", "d"]
-    refs = {n: [["a", "b"], ["c"], ["d"]] for n in ("x", "y", "z")}
-    lumped = sameness.pair_agreement([ids], refs, ids)["check"]
-    split = sameness.pair_agreement([[i] for i in ids], refs, ids)["check"]
-    assert lumped == {"same": {"agree": 1, "n": 1}, "different": {"agree": 0, "n": 5}}
-    assert split == {"same": {"agree": 0, "n": 1}, "different": {"agree": 5, "n": 5}}
+    sets, model_of = {"s": ids}, {i: "m" for i in ids}
+    refs = {n: {"s": [["a", "b"], ["c"], ["d"]]} for n in ("ref-a", "ref-b")}
+    lumped = sameness.grouping_validation({"s": [ids]}, refs, sets, model_of, decided_sets_min=0)["agreement"]["check"]
+    split = sameness.grouping_validation({"s": [[i] for i in ids]}, refs, sets, model_of,
+                                         decided_sets_min=0)["agreement"]["check"]
+    assert (lumped["same"]["agree"], lumped["different"]["agree"]) == (1, 0)
+    assert (split["same"]["agree"], split["different"]["agree"]) == (0, 5)
+
+
+def test_the_validation_settings_match_check_yaml():
+    v = sameness.config()["sameness"]["grouping"]["validation"]
+    assert tuple(v["deciders"]) == sameness.DECIDERS
+    assert (v["undecided_max"], v["decided_sets_min"], v["side_misses_max"]) == (
+        sameness.UNDECIDED_MAX, sameness.DECIDED_SETS_MIN, sameness.SIDE_MISSES_MAX) == (0.15, 8, 1)
 
 
 # -- matching on the frozen design dimensions --------------------------------------------------

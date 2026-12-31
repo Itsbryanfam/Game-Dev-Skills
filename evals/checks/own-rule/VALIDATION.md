@@ -6,14 +6,14 @@ Almost no build without the skill has a rule of its own, so a check that always 
 
 | Source | Games | Kind the source expects | Why it's there |
 |---|---|---|---|
-| The batch-1 pilot's no-skill builds (crate-puzzle, brick-breaker, snake) | 30 (34 that stand under the exclusion rule: 13, 12 and 9; 4 held out as decoys) | no rule | the ship rule's 24 to 40 no-skill builds, on the requests the verdict uses |
+| The batch-1 pilot's no-skill builds (crate-puzzle, brick-breaker, snake) | 29 (34 that stand under the exclusion rule: 13, 12 and 9; 4 held out as decoys; 1 Snake build dropped, its playthrough doesn't replay) | no rule | the ship rule's 24 to 40 no-skill builds, on the requests the verdict uses |
 | Sample games made with house-rule (Project store) | 8 | a rule its levels develop | agent-made games that do have a rule: same look and makers as builds |
-| Sample games made without it | 4 | no rule | the same makers and requests, without a rule |
-| Top-rated jam games from the gap study | 9 | a rule (the recount's Q4) | rules people rated, made by people |
+| Sample games made without it | 3 (4 made; zombie-p1 dropped, it doesn't replay the same way twice) | no rule | the same makers and requests, without a rule |
+| Top-rated jam games from the gap study | 8 (9; Exo dropped, both its recordings stopped at a tutorial step that needs a mouse wheel) | a rule (the recount's Q4) | rules people rated, made by people |
 | Top-rated jam games from the gap study | 3 (DEAD AGAIN, Cat Survivors, Neon Dungeon) | no rule | polished games without a rule, so polish can't stand in for a rule |
 | Decoys: pilot builds with one line on screen announcing a rule they don't have | 4 | no rule, by construction | text alone must never make a rule of its own |
 
-Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its first part doesn't replay, it is dropped and reported (a later part that doesn't replay is left out of its recording, `RECORDING.md`); with fewer than 16 games of the rule kind left, builds made with the skill (a pilot of that arm) join before registration.
+Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its first part doesn't replay, it is dropped and reported (a later part that doesn't replay is left out of its recording, `RECORDING.md`); the list is frozen, so with fewer than 16 games of the rule kind left, no game joins without the coordinator's yes.
 
 ## Recorded the same way
 
@@ -28,7 +28,7 @@ All sealed (`harness/sealed.py`, README section 3): each starts in the repositor
 - **Check:** gemini-4-neon, high reasoning: the model the verdict will use.
 - **References:** grok-4.7 (xai), muse-wonder-1.0 (muse) and composer-2.5 (cursor): three families other than the check's (google) and that of house-rule's author, Claude Opus 5.5 (anthropic). The validation file records the author's model, and `verdict._reference_family_problems` refuses a reference from that family. In moment-cut's first round composer-2.5's notes didn't match the frames, so it gets no allowance: two of the three references must still agree with the shared label often enough.
 
-The 58 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
+The 55 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
 
 ## What must hold before the check is registered
 
@@ -55,10 +55,13 @@ Checked by the approver from `ownrule.summarize` (validity: does the question fi
 
 Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store, and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which pairs share a rule). Claude Opus 5.5 wrote every plan in the 10 sets, so all 66 pairs of each set are same-model pairs. An earlier judge's groupings put the share of pairs that share a rule between 0.02 and 0.26 on the main and explore sets, three of them above 0.10, so the sets lie on both sides. The check's grouper and the three references group the 10 plan sets first, and the two sample sets once the check labeller has written their sentences: two short sessions each. Each grouper sees one sentence per build, as it will at verdict time.
 
-Checked by `sameness.grouping_validation`:
+Checked by `sameness.grouping_validation`, with the settings in `check.yaml`:
 
-- A pair of sentences is "same" when at least two references group it together. The check agrees with that on at least 85% of same pairs and of different pairs, counted apart (`sameness.pair_agreement`), and at least two references reach 80% on both.
-- On the 10 sets of 12, the check's grouper lands on the same side of 0.10 as the references' majority on at least 9. The majority's share counts the pairs that at least two references group together.
+- **Two references decide each pair:** grok-4.7 and muse-wonder-1.0. A pair is the same when both group it, different when both keep it apart, and undecided when they disagree. composer-2.5 stays a reference but breaks no tie. Only three model families are eligible, since the check's and the skill author's are ruled out, and the third doesn't follow the question: on GROUPING.md's text it still kept apart what the text says to merge. It mostly splits, so as a tiebreaker it would hide sameness in the skill's favour.
+- **Undecided pairs** stay out of the agreement and out of the pair shares. They are counted and reported with composer-2.5's answer on each. If more than 15% of the pairs that either deciding reference groups together are undecided, the question needs more work, and the grouper isn't validated.
+- **Agreement:** the check's grouper agrees with the decided pairs on at least 85% of the same pairs and of the different pairs, counted apart.
+- **The side of 0.10:** each plan set's share of same-model pairs that share a rule is worked out with its undecided pairs counted both ways, as different and as the same. A set whose two shares fall on both sides of 0.10 is undecided. At least 8 of the 10 plan sets must be decided, and the check's grouper must be on the references' side on every decided set but at most one.
+- **Reported, not counted:** for each undecided set, whether the check's share falls between the set's two shares. Those are the hardest sets, so they stay in view though they don't count toward the rule.
 
 ## The design sheet
 
@@ -79,6 +82,6 @@ Waiting:
 1. The pilot's no-skill builds, collected and played.
 2. Skill harness validity's review of the check, then the coordinator's go-ahead before any recording player, labeller or grouper starts.
 
-Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`, or `ownrule.pilot_items_from_index` on a copy of the builds; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); recording runs for the 58 games (`python -m harness.recordplay`): the sample and top-rated games first, then the pilot's builds once they were played; names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
+Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`, or `ownrule.pilot_items_from_index` on a copy of the builds; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); recording runs for the 58 games planned (`python -m harness.recordplay`): the sample and top-rated games first, then the pilot's builds once they were played, with Super Pyonpon and Exo recorded again in the second run; names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
 
-Cost, as a floor: the recordings are 58 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The first 4 grouping sessions ran on GROUPING.md's earlier wording and were run again once the reviewer's text replaced it.
+Cost, as a floor: the recordings are 60 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The first 4 grouping sessions ran on GROUPING.md's earlier wording and were run again once the reviewer's text replaced it.
