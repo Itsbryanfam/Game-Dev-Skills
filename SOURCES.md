@@ -8,7 +8,7 @@ Evidence labels: **Controlled** (a randomized or within-subject experiment with 
 
 ## C7. Tutorials and onboarding
 
-Cited by: house-rule.
+Cited by: house-rule, which is held back from the first batch.
 
 - **Sources:**
   - Erik Andersen, Eleanor O'Rourke, Yun-En Liu, Richard Snider, Jeff Lowdermilk, David Truong, Seth Cooper, Zoran Popović. 2012. "The Impact of Tutorials on Games of Varying Complexity." CHI 2012. https://grail.cs.washington.edu/projects/game-abtesting/chi2012/chi2012.pdf
@@ -21,7 +21,7 @@ Cited by: house-rule.
 
 ## C8. One mechanic per level, in four beats
 
-Cited by: house-rule.
+Cited by: house-rule, which is held back from the first batch.
 
 - **Sources:**
   - Koichi Hayashida (director, Super Mario 3D Land), interviewed by Christian Nutt. 2012. "The Structure of Fun: Learning from Super Mario 3D Land's Director." Gamasutra. https://www.gamedeveloper.com/design/the-structure-of-fun-learning-from-i-super-mario-3d-land-i-s-director
@@ -35,7 +35,7 @@ Cited by: house-rule.
 
 ## C9. Difficulty
 
-Cited by: house-rule.
+Cited by: house-rule, which is held back from the first batch.
 
 - **Sources:**
   - Derek Lomas, Kishan Patel, Jodi L. Forlizzi, Kenneth R. Koedinger. 2013. "Optimizing Challenge in an Educational Game Using Large-Scale Design Experiments." CHI 2013. https://pact.cs.cmu.edu/pubs/Lomas,%20Forlizzi%20&%20Koedinger%202013.pdf

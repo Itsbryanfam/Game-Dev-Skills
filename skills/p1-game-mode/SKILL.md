@@ -13,7 +13,6 @@ The other skills sit next to this one, in the same skills folder. To load one, r
 
 Decide from these lines which skills fit, then read only those.
 
-- A new game, or levels for one being made: `house-rule`
 - Anything moves, spawns, counts down or hurts without input, or keys can be held: `pause-when-away`
 - Nothing fits: load no rule skill, but still do steps 3 to 5.
 
