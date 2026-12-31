@@ -29,7 +29,7 @@ After each, ask what it cost the player: a life, a turn, a screen they never saw
 
 Run every loaded skill's checks here too, and look at frames around each check, not just the code.
 
-Make runs repeat: the game's fixed step if it has one (don't rewrite its loop for this), seeded randomness, and a record of each press, release and focus change with its time or frame, replayed after a fix. Before trusting a check, break the game once on purpose, see the check catch it, and undo the break.
+Make runs repeat: the game's fixed step if it has one (don't rewrite its loop for this), seeded randomness, and a record of each press, release and focus change with its time or frame, replayed after a fix. Keep your checks in the project, so the next change can rerun them. Before trusting a check, break the game once on purpose, see the check catch it, and undo the break.
 
 ## 3. A fresh checker after each fix
 
