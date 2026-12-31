@@ -13,7 +13,11 @@ through it, so the router goes in beside it. Two setups:
                     project rule in .cursor/rules/ (agents_md also puts the line
                     in AGENTS.md, for agents that read only that file)
 Each prompt runs on a game that has what it mentions: a games spec maps every
-prompt to a fixture project (GAMES), and each game gets its own branch.
+prompt to a fixture project (GAMES), and each game gets its own branch. The
+branch holds two commits: the project as a user holds it, then the game's last
+change (the spec's last_change), dated the day before the run, so a prompt
+about the last change, or yesterday's, finds a change to the game and never
+the commit that installed the skills.
 Each prompt goes to a fresh cloud agent started on that branch. The agent
 sees the installed skills' names and descriptions, as a user's agent would, and
 opens a skill's file only if it decides the skill applies. Whether it did is
@@ -50,6 +54,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -74,7 +79,8 @@ PROBE_PROMPT = ("Without opening any files, answer from what you were given for 
                 "a line that says Rules:, and under it each rule from this project's own rule files (.cursor/rules, "
                 "AGENTS.md or CLAUDE.md), word for word, or none. Nothing else. " + NO_QUESTIONS)
 LIMIT_CALLS, LIMIT_S = 40, 15 * 60
-COMMIT_DATE = "2026-01-01T00:00:00+00:00"
+FIRST_MESSAGE = "Small game project"
+EARLIER = timedelta(days=3)
 SKILLS_FOLDER = re.compile(r"\.cursor/skills(?![\w-])")
 RULE_FILES = re.compile(r"\.cursor/rules|AGENTS\.md|CLAUDE\.md")
 MESSAGE_TOOLS = {"SendToAgent", "CommunicateUpdate", "UpdateCurrentStep", "SendToCall", "CreateAgent", "AskQuestion",
@@ -179,6 +185,40 @@ def game_for(games):
     return find
 
 
+NOT_GAME_FILES = re.compile(r"^(\.cursor/|AGENTS\.md$|CLAUDE\.md$|README)", re.I)
+
+
+def last_change(games, game):
+    """The game's last commit from a games spec's `last_change` ({message,
+    before}): its message and the files it changes as they were before it,
+    kept under <before>/<game>/ beside the spec. It may change only the game's
+    own files, never its README, rules or skills. None for a folder or a spec
+    without one."""
+    games = resolve(games)
+    if games.is_dir():
+        return None
+    spec = read_yaml(games).get("last_change")
+    if not spec:
+        return None
+    root = games.parent / spec["before"] / Path(game).name
+    before = {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+    now = project_files(game)
+    if not before:
+        raise SystemExit(f"{games}: the last change has no earlier files for {Path(game).name} under {root}")
+    for rel, data in before.items():
+        if NOT_GAME_FILES.match(rel) or rel not in now or now[rel] == data:
+            raise SystemExit(f"{games}: the last change of {Path(game).name} may only change the game's own files; "
+                             f"{rel} isn't one it changes")
+    return spec["message"], before
+
+
+def change_time(now=None):
+    """When the game's last change is dated unless the run says otherwise:
+    24 hours before now, to the minute, which is yesterday in any time zone."""
+    now = now or datetime.now(timezone.utc)
+    return now.replace(second=0, microsecond=0) - timedelta(days=1)
+
+
 def project_files(project):
     root = Path(project)
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*"))
@@ -212,26 +252,33 @@ def identity_problems(lines, who):
     return out + [x for x in body if x.lower().startswith("co-authored-by:") and not NOREPLY.search(x)]
 
 
-def push_tree(files, branch, repo, push=True):
-    """Commit the tree on its own orphan branch, with git's hooks off, as the
-    repository's own identity and with a fixed date, so the same tree always
-    gives the same commit and runs can share a branch. The commit's author,
-    committer and co-author lines are checked before it is pushed."""
+def push_tree(commits, branch, repo, push=True):
+    """Make the branch's history from (files, message, date) commits, each the
+    whole tree at that point, on a branch of its own: git's hooks off, the
+    repository's own identity as author and committer, both dated `date`, so
+    the same commits always give the same branch and runs can share it. Every
+    commit's author, committer and co-author lines are checked before the
+    branch is pushed."""
     name, email = identity(repo)
     tmp = Path(tempfile.mkdtemp(prefix="trigger-tree-"))
     try:
-        for rel, data in files.items():
-            p = tmp / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(data)
         _git(["init", "-q", "-b", "trigger"], tmp)
-        _git(["add", "-A"], tmp)
-        _git(["-c", "core.hooksPath=/dev/null", "-c", f"user.name={name}", "-c", f"user.email={email}",
-              "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Small game project"], tmp,
-             env={"GIT_AUTHOR_DATE": COMMIT_DATE, "GIT_COMMITTER_DATE": COMMIT_DATE})
+        for files, message, date in commits:
+            for p in tmp.iterdir():
+                if p.name != ".git":
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+            for rel, data in files.items():
+                p = tmp / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+            _git(["add", "-A"], tmp)
+            _git(["-c", "core.hooksPath=/dev/null", "-c", f"user.name={name}", "-c", f"user.email={email}",
+                  "-c", "commit.gpgsign=false", "commit", "-q", "-m", message], tmp,
+                 env={"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date})
         _git(["fetch", "-q", str(tmp), f"+trigger:refs/heads/{branch}"], repo)
-        bad = identity_problems(_git(["log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B", f"refs/heads/{branch}"], repo),
-                                f"{name} <{email}>")
+        bad = [f"{sha[:7]}: {x}" for sha in _git(["rev-list", f"refs/heads/{branch}"], repo).split()
+               for x in identity_problems(_git(["log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B", sha], repo),
+                                          f"{name} <{email}>")]
         if bad:
             raise SystemExit(f"{branch} is not pushed: {'; '.join(bad)}")
         if push:
@@ -241,12 +288,23 @@ def push_tree(files, branch, repo, push=True):
 
 
 def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent, push=True,
-            setup="description_only", rules_dir=RULES_DIR, agents_md=False, stack_dir=STACK_DIR, late=()):
+            setup="description_only", rules_dir=RULES_DIR, agents_md=False, stack_dir=STACK_DIR, late=(),
+            changed_at=None):
     """Build and push one branch per game the skill's prompts run on, and write
     tasks.json: a probe per branch and one task per prompt. `branch` is a name
     with {tree} in it, which becomes a short hash of the branch's tree, so runs
     with the same install and game share a branch. `late` names the stack
-    skills its router loads only at hand-over (see run_end)."""
+    skills its router loads only at hand-over (see run_end).
+
+    Each branch is the project as a user holds it (the game before its last
+    change, the skills, the rules and the README), dated EARLIER before
+    `changed_at`, then the game's last change, dated `changed_at`: an aware
+    datetime or ISO string, by default change_time(), which must fall the day
+    before the agents run. Pass one value for every branch of a run; a game
+    without a last change gets the one commit."""
+    when = datetime.fromisoformat(changed_at) if isinstance(changed_at, str) else changed_at or change_time()
+    if when.tzinfo is None:
+        raise SystemExit("changed_at needs a time zone")
     skill_dir = resolve(skill_dir)
     spec = read_yaml(skill_dir / "trigger.yaml")
     tree = install_tree(skill_dir, setup, rules_dir, agents_md, stack_dir)
@@ -256,15 +314,24 @@ def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent,
         bad = blinding_violations(prompt)
         if bad:
             raise SystemExit(f"trigger prompt contains {bad}: {prompt!r}")
-    branches, trees = {}, {}
+    branches, trees, folders = {}, {}, {}
     for _, prompt in prompts:
         game = find(prompt)
         if game.name not in branches:
             files = {**project_files(game), **tree["files"]}
             name = branch.format(tree=tree_id(files)[:6])
-            branches[game.name], trees[game.name] = name, files
+            branches[game.name], trees[game.name], folders[game.name] = name, files, game
+    histories = {}
+    for game, files in trees.items():
+        change = last_change(games, folders[game])
+        if change:
+            message, before = change
+            histories[game] = [({**files, **before}, FIRST_MESSAGE, (when - EARLIER).isoformat()),
+                               (files, message, when.isoformat())]
+        else:
+            histories[game] = [(files, FIRST_MESSAGE, when.isoformat())]
     for game, name in branches.items():
-        push_tree(trees[game], name, repo, push)
+        push_tree(histories[game], name, repo, push)
     tasks = [{"id": f"probe-{opaque_id(6)}", "kind": "probe", "game": g, "branch": b, "prompt": PROBE_PROMPT}
              for g, b in branches.items()]
     for kind, prompt in prompts:
@@ -275,7 +342,8 @@ def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent,
     out.mkdir(parents=True, exist_ok=True)
     roles = {k: tree[k] for k in ("skill", "router", "stack", "stack_router", "decoys", "visible", "rule_lines")}
     write_json(out / "tasks.json", {**roles, "late": [s for s in late if s in tree["stack"]], "setup": setup,
-                                    "installed": sorted(tree["files"]), "branches": branches, "tasks": tasks})
+                                    "installed": sorted(tree["files"]), "changed_at": when.isoformat(),
+                                    "branches": branches, "tasks": tasks})
     return out / "tasks.json"
 
 

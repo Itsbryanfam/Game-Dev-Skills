@@ -52,8 +52,13 @@ def stack(tmp_path):
     games = tmp_path / "games"
     _project(games / "dodge", "Dodge")
     _project(games / "grid", "Grid")
-    (games / "games.yaml").write_text(yaml.safe_dump({"prompts": {
-        "Make the ship faster.": {"game": "grid", "assumes": "a ship"}, "Explain the code.": "dodge", "Write a haiku.": "dodge"}}))
+    (games / "games.yaml").write_text(yaml.safe_dump({
+        "last_change": {"message": "Steer with the arrow keys only", "before": "before"},
+        "prompts": {"Make the ship faster.": {"game": "grid", "assumes": "a ship"}, "Explain the code.": "dodge",
+                    "Write a haiku.": "dodge"}}))
+    for name, title in (("dodge", "Dodge"), ("grid", "Grid")):
+        (games / "before" / name / "game").mkdir(parents=True)
+        (games / "before" / name / "game" / "index.html").write_text(f"<title>{title}</title>\n<p>Arrows or A/D</p>\n")
     return {"leaf": leaf, "router": router, "check": check, "decoy": decoy, "rules": rules, "skills": skills,
             "game": games / "dodge", "games": games / "games.yaml"}
 
@@ -133,7 +138,11 @@ def repo(tmp_path):
     return r
 
 
+CHANGED_AT = "2026-12-30T17:46:00-08:00"
+
+
 def _prepare(stack, repo, out, skill="leaf", setup="always_on_line", games=None, **kw):
+    kw.setdefault("changed_at", CHANGED_AT)
     return json.loads(tc.prepare(stack[skill], games or stack["games"], "t/game-{tree}", out, repo=repo, push=False,
                                  setup=setup, rules_dir=stack["rules"], stack_dir=stack["skills"], **kw).read_text())
 
@@ -158,9 +167,49 @@ def test_every_run_prompt_carries_the_started_agent_rule_on_paths_and_git(stack,
 def test_trigger_branches_are_committed_as_the_repos_identity_with_no_co_authors(stack, repo, tmp_path):
     t = _prepare(stack, repo, tmp_path / "out")
     for branch in t["branches"].values():
-        lines = _git("log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B", branch, cwd=repo)
-        assert lines.split("\n")[:3] == ["Test Agent <agent@example.com>"] * 2 + ["Small game project"]
-        assert "co-authored-by" not in lines.lower()
+        for sha in _git("rev-list", branch, cwd=repo).split():
+            lines = _git("log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B", sha, cwd=repo)
+            assert lines.split("\n")[:2] == ["Test Agent <agent@example.com>"] * 2
+            assert "co-authored-by" not in lines.lower()
+
+
+def test_a_branch_is_the_project_then_a_game_change_dated_the_day_before_the_run(stack, repo, tmp_path):
+    t = _prepare(stack, repo, tmp_path / "out")
+    assert t["changed_at"] == CHANGED_AT
+    for branch in t["branches"].values():
+        assert _git("log", "--format=%s|%aI|%cI", branch, cwd=repo).splitlines() == [
+            f"Steer with the arrow keys only|{CHANGED_AT}|{CHANGED_AT}",
+            "Small game project|2026-12-27T17:46:00-08:00|2026-12-27T17:46:00-08:00"]
+        assert _git("diff", "--name-only", f"{branch}~1", branch, cwd=repo).split() == ["game/index.html"]
+        assert "<p>Arrows or A/D</p>" in _git("show", f"{branch}~1:game/index.html", cwd=repo)
+        project = set(_git("ls-tree", "-r", "--name-only", f"{branch}~1", cwd=repo).split())
+        assert project == set(_git("ls-tree", "-r", "--name-only", branch, cwd=repo).split())
+        assert {".cursor/rules/stack.mdc", ".cursor/skills/router/SKILL.md", "README.md"} <= project
+
+
+@pytest.mark.parametrize("rel", ["README.md", ".cursor/rules/stack.mdc", "game/new.js", "game/index.html"])
+def test_the_last_change_may_change_only_the_games_own_files(stack, repo, tmp_path, rel):
+    before = stack["games"].parent / "before" / "dodge"
+    if rel == "game/index.html":
+        (before / rel).write_text((stack["game"] / rel).read_text())
+    else:
+        (before / rel).parent.mkdir(parents=True, exist_ok=True)
+        (before / rel).write_text("earlier\n")
+    with pytest.raises(SystemExit, match="only change the game's own files"):
+        _prepare(stack, repo, tmp_path / "out")
+    assert not _git("branch", "--list", cwd=repo).strip()
+
+
+def test_the_last_change_is_dated_a_day_back_unless_the_run_says_when():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 31, 20, 50, 31, tzinfo=timezone.utc)
+    assert tc.change_time(now) == datetime(2026, 12, 30, 20, 50, tzinfo=timezone.utc)
+
+
+def test_a_change_time_without_a_zone_is_refused(stack, repo, tmp_path):
+    with pytest.raises(SystemExit, match="time zone"):
+        _prepare(stack, repo, tmp_path / "out", changed_at="2026-12-30T17:46:00")
 
 
 @pytest.mark.parametrize("trailer,ok", [
@@ -221,6 +270,20 @@ def test_every_game_the_spec_names_is_there_titled_only_with_its_name():
                 assert not blinding_violations(p.read_text()), p
     shots = re.findall(r"!\[\]\((.*?)\)", (root / "rock-dodge" / "README.md").read_text())
     assert shots == ["docs/title-screen.png", "docs/screenshot.png"] and all((root / "rock-dodge" / s).is_file() for s in shots)
+
+
+def test_each_games_last_change_only_makes_its_steering_arrows_only():
+    import difflib
+
+    spec, root = yaml.safe_load(tc.GAMES.read_text()), tc.GAMES.parent
+    for game in spec["games"]:
+        message, before = tc.last_change(tc.GAMES, root / game)
+        assert message == "Steer with the arrow keys only" and set(before) == {"game/game.js"}
+        diff = list(difflib.ndiff(before["game/game.js"].decode().splitlines(),
+                                  (root / game / "game" / "game.js").read_text().splitlines()))
+        gone, came = [x[2:] for x in diff if x.startswith("- ")], [x[2:] for x in diff if x.startswith("+ ")]
+        assert gone and len(gone) == len(came) <= 3
+        assert all("KeyA" in x or "KeyD" in x for x in gone) and not any("KeyA" in x or "KeyD" in x for x in came)
 
 
 def test_a_folder_runs_every_prompt_on_that_game(stack, repo, tmp_path):
