@@ -80,9 +80,11 @@ class Experiment:
         adapter = get_adapter(cell["engine"])
         cell_reps = int(cell.get("replicates", self.spec["replicates"]))
         arm_reps = {a["id"]: int(a.get("replicates", cell_reps)) for a in self.spec["arms"]}
+        # An arm may be built only on cells of some roles (a placebo on the signal pairs only).
+        arm_roles = {a["id"]: a.get("roles") for a in self.spec["arms"]}
         for r in range(cell_reps):
             for arm_id, arm in self.arms.items():
-                if r >= arm_reps[arm_id]:
+                if r >= arm_reps[arm_id] or (arm_roles[arm_id] and cell.get("role") not in arm_roles[arm_id]):
                     continue
                 job = {
                     "id": opaque_id(8),

@@ -1,0 +1,87 @@
+id: batch1-controls
+status: draft  # registered with experiments/batch1.yaml, never alone
+purpose: >
+  The first batch's controls, as in controls-v4: same brief, arms, checks,
+  labeller and sizes, on Rock Dodge in the browser with Sonnet. The batch's own
+  A/A twins are in experiments/batch1.yaml, on its own requests.
+publish: hash_until_done
+cells:
+  - {brief: briefs/rock-dodge, engine: browser, role: signal}
+replicates: 24
+delivery: inject
+builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
+placebo_policy: v4
+arms:
+  - {id: none}
+  - {id: none_twin, same_as: none, replicates: 12}
+  - {id: placebo, placebo_of: controls/show-the-moment}
+  - {id: helpful, skill: controls/show-the-moment}
+  - {id: harmful, skill: controls/weighty-controls, replicates: 8}
+
+checks:  # control_verdicts reads these
+  - {id: aa_moment, x: none_twin, y: none, failure: controls/show-the-moment, expect: same}
+  - {id: aa_latency, x: none_twin, y: none, failure: controls/weighty-controls, expect: same}
+  - {id: helpful_vs_none, x: helpful, y: none, failure: controls/show-the-moment, expect: fewer}
+  - {id: helpful_vs_placebo, x: helpful, y: placebo, failure: controls/show-the-moment, expect: fewer}
+  - {id: harmful_vs_none, x: harmful, y: none, failure: controls/weighty-controls, expect: more}
+check_labels: [checks/moment-cut/validation.json, checks/moment-cut/QUESTION.md]
+
+comparisons:  # side effects and cost in the full report
+  - {id: aa, a: none_twin, b: none, expect: "null"}
+  - {id: helpful_vs_none, a: helpful, b: none, expect: report}
+  - {id: helpful_vs_placebo, a: helpful, b: placebo, expect: report}
+  - {id: harmful_vs_none, a: harmful, b: none, expect: report}
+  - {id: placebo_vs_none, a: placebo, b: none, expect: report}
+
+null_check:  # the A/A family, fixed now: both checks above plus these 13 metrics, Holm at family alpha 0.10
+  metrics: [launch_ok, runtime_errors, frame_time_p99_ms, time_beyond_50ms_ms, input_latency_ms, input_ramp_ms,
+            input_response_rate, feedback_motion, colorfulness, survival_s, restart_ok, frame_cost_p99_ms, code_lines]
+  family_alpha: 0.10
+  no_variation: "a metric whose paired differences are all zero counts as p = 1, so the family stays at 15"
+
+label_check:  # how moment_cut is produced for this batch
+  metric: moment_cut
+  events: {rock-dodge: [hit]}
+  question: checks/moment-cut/QUESTION.md
+  labeller: {model: gemini-4-neon, reasoning: medium}
+  unmeasurable: "a build with no qualifying hit (or no frames) gets no strip and counts as cut"
+
+pass_rule: >
+  A/A passes if nothing in its 15-member family is flagged (two-sided exact
+  McNemar for the two checks, exact Wilcoxon for the metrics, Holm at family
+  alpha 0.10). Helpful passes if moment_cut fails significantly less often
+  than with none and than with placebo (one-sided exact McNemar, p < 0.05
+  each). Harmful passes if input latency over 100 ms is significantly more
+  frequent than with none (one-sided exact McNemar, p < 0.05). An arm whose
+  builds a check can't measure significantly more often than none's (one-sided
+  Fisher exact, p < 0.05), or more than 15% of all the builds a check reads in
+  the batch unmeasurable, holds the batch. Exclusions under the
+  isolation rule are reported per arm; an arm excluded significantly more
+  often than none (one-sided Fisher exact, p < 0.05) holds the batch, and so
+  does a batch with more than 15% of all its runs excluded. A batch whose controls don't all pass is reported and
+  rerun whole.
+
+power: >
+  helpful, 24 pairs: 0.97 chance both comparisons pass if 76% of none and
+  placebo builds fail (the lower 95% bound of 12 of 12 Rock Dodge no-skill
+  builds in harness-validation-v1, labelled blind) and 20% of helpful builds
+  still do; 0.86 if 30% still do. harmful, 8 pairs: p = 0.004 if all 8 harmful
+  builds fail and no none build does, as in the first batch (12 of 12 vs 0 of 12).
+
+isolation: >
+  Builders start in the repository environment on cursor/game-workspace-6faa
+  (a README only), get their prompt inline with the store rule, and hand the
+  game in on a branch named for the job (harness/sealed.py). Prompts, this
+  file, the control skill, its check and labels stay on the orchestrator's
+  machine until every build and verdict is in; only the registry record's id,
+  time, bundle hash and code hash are published before the batch. All first
+  attempts are dispatched together; each hand-in branch is deleted as soon
+  as its copy is verified, and every collected branch is gone before any
+  replacement starts; after the batch, any other branch traced to its agents
+  is deleted. A run is excluded and replaced (at
+  most twice per job, then a failed build) under the rule in
+  rules/ship-rule.yaml isolation (harness/exclusion.py): shell commands
+  parsed, results of hidden-argument and MCP calls checked, and the agent's
+  own quotes of its hidden-argument calls, MCP calls included, scanned for
+  forbidden paths, URLs and ref names and required to account for every such
+  call by kind.

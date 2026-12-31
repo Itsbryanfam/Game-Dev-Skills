@@ -1,0 +1,131 @@
+id: batch1
+status: draft  # not registered; the independent reviewer checks this plan and ship rule v6 first
+purpose: >
+  The first batch of skill verdicts: pause-when-away and playtest, each against
+  none and its own placebo, on the same two real-time requests, under ship rule
+  v6. The design is the independent review's cheaper batch (Dec 31), sized on
+  the no-skill pilot (experiments/batch1-pilot.yaml). Each build loads one
+  skill, so the batch needs only these two skills' final text.
+waits_for:
+  - "the final text of pause-when-away and playtest (skills/ in PR #5)"
+  - "kept-running validated: blind labels of its while-away question on no-skill builds, at least 10 of each answer by the labellers' majority, and an approver other than its author"
+  - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
+  - "the harness work under before_registration"
+publish: hash_until_done
+cells:
+  # Signal: 2 requests x 2 engines x 2 model families x 3 replicates = 24 pairs. Both
+  # requests showed kept-running's failure in nearly every measured no-skill build
+  # (brick-breaker 11 of 12, rock-dodge-b1 7 of 7) and lost the fewest builds to
+  # "unmeasured" (0 of 12 and 1 of 8; honey-dash lost 2 of 12 to players dying
+  # before the time away, and unmeasured builds count as failing in every arm).
+  - {brief: briefs/brick-breaker, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: medium, role: signal}
+  # Neutral: slide-tiles, 6 pairs, 3 per engine and 3 per model family.
+  - {brief: briefs/slide-tiles, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/slide-tiles, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 2}
+replicates: 3
+delivery: inject
+builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
+builder_options:  # passed to CreateAgent as model_options; both at medium (ship rule v6)
+  claude-sonnet-5-6: {reasoning_effort: medium}
+  grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
+placebo_policy: v4
+arms:
+  - {id: none}                                     # shared by both skills, its 6 neutral pairs included
+  - {id: none_twin, same_as: none, replicates: 1}  # the A/A on the batch's own requests: one twin per cell, 12
+  - {id: pause-when-away, skill: ../skills/pause-when-away}
+  - {id: placebo-pause-when-away, placebo_of: ../skills/pause-when-away, roles: [signal]}
+  - {id: playtest, skill: ../skills/playtest}
+  - {id: placebo-playtest, placebo_of: ../skills/playtest, roles: [signal]}
+controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the browser, with Sonnet
+
+verdicts:
+  pause-when-away:
+    check: checks/kept-running
+    against: [none, placebo-pause-when-away]
+    agent_play: "left out under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below"
+  playtest:
+    # On these two requests it reads only while_away: neither declares a fresh-press probe.
+    check: checks/batch1-breakage
+    against: [none, placebo-playtest]
+    agent_play: "one part, 24 pairs (playtest against none on the signal pairs), only if the one-part set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
+  both:
+    futility_look: "each skill on its own, at the first 12 signal pairs in dispatch order (replicate 0 of every signal cell, then replicate 1 of the first four); guardrails are not judged there, and no verdict stops early for success"
+    labels_at_verdict: "kept-running's while-away question on 10 to 12 builds of every arm (none, none_twin, both skills and both placebos), labelled blind by the same three references as its validation; the hooks must agree with them in every arm"
+    shown_beside_each: [the guardrails' power at its size (verdict.guardrail_power), placebo against none, missing rate per arm, exclusions per arm, the other skill's verdict, since the two share none, cost per arm, the batch's running agent-hours]
+
+agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out_only_when
+  input_the_driver_never_gives: >
+    Window focus moving away. Every form of kept-running's failure needs it:
+    the game goes on while its window is unfocused, and the driver keeps the
+    game's page focused for the whole session, so agent players never leave.
+  ordinary_play_unchanged: >
+    Pending the final text: pause-when-away's prediction has to say it changes
+    nothing while the game has focus and input is ordinary, and a reviewer
+    other than its author has to confirm that its text asks for no change a
+    player would see in ordinary play.
+  at_the_verdict: >
+    On the signal pairs, against none: no guardrail rises, and launch_ok,
+    input_response_rate, input_latency_ms, survival_s, progress and restart_ok
+    don't move (two-sided exact McNemar for launch_ok and restart_ok, exact
+    Wilcoxon for the others, Holm at 0.10 across the six). Each is read only
+    from the part of a play before focus first leaves, where ordinary play
+    happens, so the skill's own effect while away can't move it. If this
+    fails, pause-when-away's agent play runs (one part, 24 pairs) before its
+    verdict, from the reserve in the budget.
+  reviewer_yes: pending
+
+budget:  # Bryan's limit for testing both skills, Dec 31
+  limit_agent_hours: 100
+  tell_the_coordinator_at: 70
+  stop_before: 100  # unless the coordinator says otherwise
+  counted_from: "the first verdict build; the pilot's work doesn't count"
+  counts: "builders from their start to the follow-up, replacements, labellers and agent players to their final answer; dispatchers, which only wait, are listed apart in every report"
+  minutes_per_build: {claude-sonnet-5-6: 2.5, grok-4.7 at medium: 17.5, playtest adds: {claude: 34, grok: 20}}  # pilot means; playtest's from its trial builds
+  agent_hours:
+    none (30 builds): 5.0
+    none_twin (12): 2.0
+    pause-when-away (30) and its placebo (24): 9.0
+    playtest (30) and its placebo (24): 22.5
+    controls (92, Sonnet on Rock Dodge): 3.8
+    labels and replacements: 7
+    agent play, playtest, one part, 24 pairs, if its set-up passed: 15
+  total: "about 64 agent-hours, or 49 without playtest's agent play; if pause-when-away's condition at the verdict fails, its agent play adds about 15 (79)"
+  reserve: "pause-when-away's agent play (about 15), used only if its condition at the verdict fails"
+
+before_registration:  # harness work, each with the reviewer's yes where it defines a measure
+  - "the six reads of the agent-play condition on both signal requests, from the play before focus first leaves: brick-breaker declares input_latency_ms, input_response_rate, survival_s, progress and restart_ok; rock-dodge-b1 adds progress; verdict.py tests them two-sided with Holm at 0.10"
+  - "a skill verdict reads its own placebo arm and the shared none arm, and reports the other skill's verdict beside it"
+  - "the running agent-hours total, from every agent's transcript since the first verdict dispatch, in every report, with a message at 70"
+  - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
+  - "if playtest's agent play runs: PR #4 merged first, so the registration hashes agent play's code and its load check"
+
+pass_rule: >
+  As ship rule v6, for each skill on its own: its target check's failure falls
+  significantly against none and against its placebo (one-sided exact McNemar,
+  p < 0.05 each, 24 signal pairs); no guardrail rises (Holm across the four);
+  on slide-tiles' 6 neutral pairs no guardrail rises and what its check's
+  negative_reads read doesn't move; and the batch's controls pass. The batch is
+  held if its controls miss, if more than 15% of the builds a check reads are
+  unmeasurable or of all runs are excluded, or if an arm's unmeasurable or
+  excluded builds are significantly above none's.
+
+isolation: >
+  As controls-v4. Builders start in the repository environment on
+  cursor/game-workspace-6faa, get their prompt inline with the exclusion rule
+  and the no-questions line, and hand the game in on a branch named for the
+  job, committed with hooks off and their author lines checked. All first
+  attempts are dispatched together; each hand-in branch is deleted as soon as
+  its copy is verified, and every collected branch is gone before any
+  replacement starts. Prompts, this file, the skills' text, the checks and
+  labels stay on the orchestrator's machine until every build and verdict is
+  in; before that only the registry record's id, time, bundle hash and code
+  hash are published.

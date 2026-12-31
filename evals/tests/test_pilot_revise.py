@@ -118,3 +118,17 @@ def test_a_build_the_changed_rule_lets_stand_comes_back(planned):
     assert (out / "builds" / jid / "index.html").exists()
     assert j["attempts"][-1]["excluded"] is False and j["attempts"][-1]["rejudged"][0]["was"] == found
     assert e.rejudge(jid, found) == "replace", "and the other way, it is set aside again"
+
+
+def test_an_arm_can_be_built_only_on_cells_of_some_roles(tmp_path):
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(yaml.safe_dump({
+        "id": "roles", "replicates": 2, "builder": BUILDER,
+        "cells": [cell("rock-dodge-b1", role="signal"), cell("slide-tiles", role="negative", replicates=1)],
+        "arms": [{"id": "none"}, {"id": "none_twin", "same_as": "none", "replicates": 1},
+                 {"id": "placebo_only_signal", "same_as": "none", "roles": ["signal"]}]}))
+    jobs = Experiment(spec, tmp_path / "out").plan()
+    count = lambda arm, brief: sum(1 for j in jobs if j["arm"] == arm and j["brief"] == brief)
+    assert (count("none", "rock-dodge-b1"), count("none", "slide-tiles")) == (2, 1)
+    assert (count("none_twin", "rock-dodge-b1"), count("none_twin", "slide-tiles")) == (1, 1), "one twin per cell"
+    assert (count("placebo_only_signal", "rock-dodge-b1"), count("placebo_only_signal", "slide-tiles")) == (2, 0)
