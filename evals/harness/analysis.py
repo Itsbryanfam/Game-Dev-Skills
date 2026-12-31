@@ -126,6 +126,31 @@ def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
     return res
 
 
+def failed(metrics, check):
+    """1 if the build shows the target failure, 0 if not, None if the check
+    could not be made (for example no hit happened, so feedback is unobserved)."""
+    v = metrics.get(check["metric"])
+    if v is None:
+        return 1.0 if check.get("missing_counts_as_failure") else None
+    op, thr = check["fails_when"]
+    return 1.0 if (v > thr if op == ">" else v < thr if op == "<" else v >= thr if op == ">=" else v <= thr) else 0.0
+
+
+def failure_effect(exp, comp, rows, check, conf=0.90):
+    """Failure rate of the first arm minus the second, paired on the same brief,
+    engine and seed, with a bootstrap interval and an exact McNemar test."""
+    inst = instances_for(exp, comp)
+    xs = [failed(rows[i["x"]]["metrics"], check) for i in inst]
+    ys = [failed(rows[i["y"]]["metrics"], check) for i in inst]
+    pairs = [(a, b) for a, b in zip(xs, ys) if a is not None and b is not None]
+    both = sum(1 for a, b in pairs if a == 1 and b == 1)
+    only_x = sum(1 for a, b in pairs if a == 1 and b == 0)
+    only_y = sum(1 for a, b in pairs if a == 0 and b == 1)
+    eff = stats.newcombe_paired(both, only_x, only_y, len(pairs) - both - only_x - only_y, conf=conf)
+    eff["unobserved"] = sum(1 for a, b in zip(xs, ys) if a is None or b is None)
+    return eff
+
+
 def judged_direction(wr, direction):
     if not wr or wr.get("n", 0) == 0:
         return "no data"

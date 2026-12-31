@@ -113,6 +113,41 @@ def win_rate(scores, strata=None, conf=0.90, seed=0):
     }
 
 
+def wilcoxon_signed_rank(diffs):
+    """Two-sided exact Wilcoxon signed-rank p (zeros dropped, average ranks for
+    ties). Small-sample safe where the percentile bootstrap is too narrow."""
+    d = [x for x in diffs if x is not None and abs(x) > 1e-12]
+    n = len(d)
+    if n == 0:
+        return None
+    order = sorted(range(n), key=lambda i: abs(d[i]))
+    ranks = [0.0] * n
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and abs(abs(d[order[j + 1]]) - abs(d[order[i]])) < 1e-12:
+            j += 1
+        r = (i + j) / 2 + 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = r
+        i = j + 1
+    w_plus = sum(r for r, x in zip(ranks, d) if x > 0)
+    # Exact null distribution of W+ over sign flips, on doubled ranks (integers).
+    r2 = [int(round(2 * r)) for r in ranks]
+    total = sum(r2)
+    dist = {0: 1}
+    for r in r2:
+        nxt = dict(dist)
+        for s, c in dist.items():
+            nxt[s + r] = nxt.get(s + r, 0) + c
+        dist = nxt
+    obs = int(round(2 * w_plus))
+    mean = total / 2
+    extreme = abs(obs - mean)
+    p = sum(c for s, c in dist.items() if abs(s - mean) >= extreme - 1e-9) / 2**n
+    return min(1.0, p)
+
+
 def holm(pvals: dict, alpha=0.10):
     items = sorted((p, k) for k, p in pvals.items() if p is not None)
     m = len(items)
@@ -123,6 +158,32 @@ def holm(pvals: dict, alpha=0.10):
         running = max(running, adj)
         out[k] = running
     return {k: {"p_holm": v, "reject": v < alpha} for k, v in out.items()}
+
+
+def newcombe_paired(both, x_only, y_only, neither, conf=0.90):
+    """Difference of paired proportions (x minus y) with Newcombe's (1998)
+    method 10 score interval. The percentile bootstrap is too narrow for paired
+    yes/no outcomes with few discordant pairs."""
+    n = both + x_only + y_only + neither
+    if n == 0:
+        return {"n": 0}
+    p1, p2 = (both + x_only) / n, (both + y_only) / n
+    l1, u1 = wilson(both + x_only, n, conf)
+    l2, u2 = wilson(both + y_only, n, conf)
+    margins = [(both + x_only), (y_only + neither), (both + y_only), (x_only + neither)]
+    phi = 0.0
+    if all(m > 0 for m in margins):
+        phi = (both * neither - x_only * y_only) / math.sqrt(margins[0] * margins[1] * margins[2] * margins[3])
+    d = p1 - p2
+    delta = math.sqrt(max(0.0, (p1 - l1) ** 2 - 2 * phi * (p1 - l1) * (u2 - p2) + (u2 - p2) ** 2))
+    eps = math.sqrt(max(0.0, (u1 - p1) ** 2 - 2 * phi * (u1 - p1) * (p2 - l2) + (p2 - l2) ** 2))
+    disc = x_only + y_only
+    p = None
+    if disc:
+        k = min(x_only, y_only)
+        p = min(1.0, 2 * sum(math.comb(disc, i) for i in range(k + 1)) / 2**disc)
+    return {"n": n, "diff": d, "lo": max(-1.0, d - delta), "hi": min(1.0, d + eps), "rate_x": p1, "rate_y": p2,
+            "failing_x_only": x_only, "failing_y_only": y_only, "mcnemar_p": p}
 
 
 # ---------- exact binomial planning for forced-choice human picks ----------
@@ -149,6 +210,34 @@ def picks_needed(p_true, power=0.80, alpha=0.05, n_max=400):
             # Exact power is saw-toothed in n; require it to hold for the next few n too.
             if all(binomial_power(n + j, p_true, alpha) >= power for j in range(1, 4)):
                 return n
+    return None
+
+
+def mcnemar_power(n, p_none, p_skill, alpha=0.05):
+    """Power of the one-sided exact McNemar test with n paired builds, if the
+    failure rate is p_none without the skill and p_skill with it (outcomes
+    within a pair treated as independent)."""
+    helps = (1 - p_skill) * p_none
+    hurts = p_skill * (1 - p_none)
+    pd = helps + hurts
+    if pd == 0:
+        return 0.0
+    q = helps / pd
+    power = 0.0
+    for m in range(0, n + 1):
+        pm = math.comb(n, m) * pd**m * (1 - pd) ** (n - m)
+        if pm < 1e-12 or m == 0:
+            continue
+        k = critical_wins(m, alpha)
+        if k <= m:
+            power += pm * binom_sf(k, m, q)
+    return power
+
+
+def pairs_needed_failure(p_none, p_skill, power=0.80, alpha=0.05, n_max=400):
+    for n in range(4, n_max + 1):
+        if all(mcnemar_power(n + j, p_none, p_skill, alpha) >= power for j in range(3)):
+            return n
     return None
 
 

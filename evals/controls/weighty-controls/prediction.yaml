@@ -19,3 +19,9 @@ guardrails:
   - {name: launch_ok, direction: increase, margin: -0.2}
 placebo:
   exclude_tags: [controls]
+target_failure:
+  # Added after registration (registry amendment). 100 ms is the usual bound
+  # for a response to feel immediate; a harmful control should cause the failure.
+  description: a key press takes more than 100 ms to move the player
+  check: {metric: input_latency_ms, fails_when: [">", 100], missing_counts_as_failure: false}
+  expect: more

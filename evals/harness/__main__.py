@@ -11,9 +11,12 @@
   judge-api EXP --out DIR --backend B --model M   run the judge through an API
   judge-collect EXP --out DIR   map verdicts back to comparisons
   human     EXP --out DIR --comparisons a,b [--serve]   human A/B session
-  analyze   EXP --out DIR [--human SESSION]   effects, checks, results.md
+  analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
-  power                         picks needed per comparison
+  panel     --a BUILD --b BUILD --brief BRIEF --engine E --out DIR [--players ...] [--models ...] [--via api|dispatch]
+                                agent players on both builds, then the panel's pick
+  panel-score --set CALIBRATION_DIR --out DIR   score the panel on games people rated
+  power                         sample sizes for paired yes/no and preference outcomes
 """
 
 import argparse
@@ -40,19 +43,44 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--sessions", type=int)
     ap.add_argument("--sessions-root", help="where blind judge sessions go (the key stays in --out)")
+    ap.add_argument("--a")
+    ap.add_argument("--b")
+    ap.add_argument("--brief")
+    ap.add_argument("--engine")
+    ap.add_argument("--players", help="comma list of model:skill")
+    ap.add_argument("--via", default="auto")
+    ap.add_argument("--set")
     a = ap.parse_args(argv)
     cmd = a.command
 
     if cmd == "power":
-        for p in (0.65, 0.70, 0.75, 0.80, 0.85):
-            n = stats.picks_needed(p)
-            print(f"preference {p:.2f}: {n} picks per comparison (win at least {stats.critical_wins(n)})")
+        print("Main check: paired builds per comparison for 80% power (one-sided exact McNemar, 5%)")
+        for p0 in (0.3, 0.5, 0.7, 0.9):
+            row = []
+            for p1 in (0.0, p0 / 4, p0 / 2):
+                n = stats.pairs_needed_failure(p0, p1)
+                row.append(f"skill {p1:.2f}: {n}")
+            print(f"  failure rate without the skill {p0:.2f} -> " + "; ".join(row))
+        print("Panel preference: pairs per comparison for 80% power (exact binomial, 5%)")
+        for p in (0.70, 0.75, 0.80, 0.85, 0.90):
+            print(f"  true preference {p:.2f}: {stats.picks_needed(p)} pairs")
         return
     if cmd == "register":
         print(registry.register(a.target))
         return
     if cmd == "verify":
         print(json.dumps(registry.verify(a.target), indent=2))
+        return
+    if cmd in ("panel", "panel-score"):
+        from . import panel_cmd
+
+        players = a.players.split(",") if a.players else None
+        models = a.model.split(",") if a.model else None
+        if cmd == "panel":
+            res = panel_cmd.run(a.a, a.b, a.brief, a.engine, a.out, players, models, a.via)
+        else:
+            res = panel_cmd.score_set(a.set, a.out, players, models, a.via)
+        print(json.dumps(res, indent=2, default=str))
         return
     if cmd == "trigger":
         from .trigger import run_trigger
@@ -124,9 +152,16 @@ def main(argv=None):
         if a.serve:
             human.serve(exp, sid, port=a.port)
     elif cmd == "analyze":
+        from . import verdict
+
         res = analysis.analyze(exp, human_session=a.human)
         reg = registry.verify(exp.spec_path)
         md = report.render(exp, res, reg)
+        if any(arm in exp.arms for arm in ("helpful", "harmful", "none_twin")):
+            players = a.players.split(",") if a.players else ["gemini-4-neon:average", "grok-4.7:novice"]
+            models = a.model.split(",") if a.model else ["composer-2.5", "claude-sonnet-5-6"]
+            cv = verdict.control_verdicts(exp, exp.out / "panel", models, players)
+            md = verdict.render_controls(cv) + "\n" + md
         (exp.out / "analysis" / "results.md").write_text(md)
         print(md)
     else:

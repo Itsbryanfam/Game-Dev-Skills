@@ -64,6 +64,34 @@
       "reason": "Ship rule v2: the frame-time guardrail uses the 99th percentile and time beyond 50 ms (source canon audit, C19.1). The proving pass rules are in the experiment spec and do not use the ship rule.",
       "file": "ship_rule",
       "sha256": "0e73109c2c7a639c71960c98a04b82119075c5391407240a6834616ceaf21982"
+    },
+    {
+      "at": "2026-12-31T11:38:59Z",
+      "reason": "Coordinator changed the ship rule after registration: the main result is now a scripted check on the one failure each skill targets, compared by failure rate with no skill and with the placebo. Added target_failure to the prediction: feedback_motion < 1.0 (no visible reaction after a hit or death) for clear-feedback, input_latency_ms > 100 for weighty-controls. Thresholds are definitions (100 ms is the usual bound for an immediate response; 1.0 means no increase in screen change), set after seeing metrics from 3 of the 60 plays. The registered continuous predictions are still reported unchanged.",
+      "file": "skill:controls/clear-feedback:prediction.yaml",
+      "sha256": "57ef5d40c537dda19e6509b9f0133b0627427479d1f62f6b77fda64c7f1c74f7"
+    },
+    {
+      "at": "2026-12-31T11:38:59Z",
+      "reason": "Coordinator changed the ship rule after registration: the main result is now a scripted check on the one failure each skill targets, compared by failure rate with no skill and with the placebo. Added target_failure to the prediction: feedback_motion < 1.0 (no visible reaction after a hit or death) for clear-feedback, input_latency_ms > 100 for weighty-controls. Thresholds are definitions (100 ms is the usual bound for an immediate response; 1.0 means no increase in screen change), set after seeing metrics from 3 of the 60 plays. The registered continuous predictions are still reported unchanged.",
+      "file": "placebo_of:controls/clear-feedback:prediction.yaml",
+      "sha256": "57ef5d40c537dda19e6509b9f0133b0627427479d1f62f6b77fda64c7f1c74f7"
+    },
+    {
+      "at": "2026-12-31T11:38:59Z",
+      "reason": "Coordinator changed the ship rule after registration: the main result is now a scripted check on the one failure each skill targets, compared by failure rate with no skill and with the placebo. Added target_failure to the prediction: feedback_motion < 1.0 (no visible reaction after a hit or death) for clear-feedback, input_latency_ms > 100 for weighty-controls. Thresholds are definitions (100 ms is the usual bound for an immediate response; 1.0 means no increase in screen change), set after seeing metrics from 3 of the 60 plays. The registered continuous predictions are still reported unchanged.",
+      "file": "skill:controls/weighty-controls:prediction.yaml",
+      "sha256": "94bc3534cf5c199151984d121a81f54dee7ba40f7ebfb1744069b81b58222975"
+    },
+    {
+      "at": "2026-12-31T11:38:59Z",
+      "reason": "Coordinator replaced the human page and the screenshot judge with blind agent players on virtual time plus a panel that reads play records, counted only after calibration on human-rated games. The registered sheet-judge comparisons were not run; agent players and the panel ran on a subset (16 builds) as an unregistered addition."
+    },
+    {
+      "at": "2026-12-31T11:43:34Z",
+      "reason": "Ship rule v3 (agents do all the testing): human picks removed; main result is the target-failure check; agent players and a calibrated panel; staged batches carrying the controls. The proving pass rules are in the experiment spec.",
+      "file": "ship_rule",
+      "sha256": "af8942c66b294b096a2ddab50c3e50263248b8d0a4824b8aff4a44594b8a27a4"
     }
   ]
 }

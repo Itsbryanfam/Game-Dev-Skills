@@ -21,3 +21,9 @@ guardrails:
   - {name: launch_ok, direction: increase, margin: -0.2}
 placebo:
   exclude_tags: [feedback, ui, art]
+target_failure:
+  # Added after registration when the ship rule moved to a scripted failure
+  # check (registry amendment); the threshold is a definition, not fitted.
+  description: a hit or death passes without a visible reaction on screen
+  check: {metric: feedback_motion, fails_when: ["<", 1.0]}
+  expect: fewer

@@ -19,6 +19,15 @@ var real_t0 := -1
 var t_proc0 := 0
 var t_phys0 := 0
 var phys_us := 0
+# Interactive mode (agent players): the harness sends {"frames", "inputs", "shot"}
+# over TCP; the probe runs exactly that many frames, then reports and blocks, so
+# game time stands still while the agent thinks.
+var interactive := false
+var tcp: StreamPeerTCP
+var frames_left := 0
+var sched: Array = []
+var pending_shot := ""
+var rx := ""
 
 const KEY_MAP := {
 	"ArrowLeft": KEY_LEFT, "ArrowRight": KEY_RIGHT, "ArrowUp": KEY_UP, "ArrowDown": KEY_DOWN,
@@ -56,6 +65,17 @@ func _ready():
 	start_frame = int(plan.get("start_frame", 20))
 	duration_ms = float(plan["duration_ms"])
 	realtime = bool(plan.get("realtime", true))
+	interactive = bool(plan.get("interactive", false))
+	if interactive:
+		realtime = false
+		pending_shot = str(plan.get("first_shot", ""))
+		tcp = StreamPeerTCP.new()
+		tcp.connect_to_host("127.0.0.1", int(plan["port"]))
+		for i in range(2000):
+			tcp.poll()
+			if tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+				break
+			OS.delay_msec(5)
 	if plan.get("seed") != null:
 		seed(int(plan["seed"]))
 	sampler = Sampler.new()
@@ -95,9 +115,89 @@ func _physics_process(_delta):
 	t_phys0 = Time.get_ticks_usec()
 
 
+func _player_xy() -> Array:
+	var p = get_tree().get_first_node_in_group("player")
+	if p is Node2D or p is Control:
+		return [p.global_position.x, p.global_position.y]
+	if p is Node3D:
+		return [p.global_position.x, -p.global_position.y]
+	return []
+
+
+func _send(d: Dictionary):
+	tcp.put_data((JSON.stringify(d) + "\n").to_utf8_buffer())
+
+
+func _recv() -> Dictionary:
+	var waited := 0
+	while true:
+		tcp.poll()
+		var n := tcp.get_available_bytes()
+		if n > 0:
+			rx += tcp.get_utf8_string(n)
+		var i := rx.find("\n")
+		if i >= 0:
+			var line := rx.substr(0, i)
+			rx = rx.substr(i + 1)
+			return JSON.parse_string(line)
+		if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or waited > 1800000:
+			return {"quit": true}
+		OS.delay_msec(1)
+		waited += 1
+	return {"quit": true}
+
+
+func _observe_and_wait():
+	var shot := ""
+	if pending_shot != "":
+		var img := get_viewport().get_texture().get_image()
+		if img:
+			img.save_jpg(pending_shot, 0.85)
+			shot = pending_shot
+	var obs := {"f": Engine.get_process_frames(), "t": _now_ms(), "shot": shot}
+	var xy := _player_xy()
+	if xy.size() == 2:
+		obs["x"] = xy[0]
+		obs["y"] = xy[1]
+	_send(obs)
+	var cmd := _recv()
+	if cmd.get("quit", false):
+		get_tree().quit()
+		return
+	frames_left = int(cmd.get("frames", 1))
+	pending_shot = str(cmd.get("shot", ""))
+	var f0 := Engine.get_process_frames()
+	for inp in cmd.get("inputs", []):
+		sched.append([f0 + int(inp[0]), str(inp[1]), bool(inp[2])])
+
+
+func _inject(code: String, down: bool):
+	var ev := InputEventKey.new()
+	var kc := _keycode(code)
+	ev.keycode = kc
+	ev.physical_keycode = kc
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	sent.append([code, 1 if down else 0])
+
+
 func _process(_delta):
 	t_proc0 = Time.get_ticks_usec()
 	if Engine.get_process_frames() < start_frame:
+		return
+	if interactive:
+		if frames_left <= 0:
+			_observe_and_wait()
+		var f := Engine.get_process_frames()
+		var keep: Array = []
+		for s in sched:
+			if int(s[0]) <= f:
+				_inject(s[1], s[2])
+			else:
+				keep.append(s)
+		sched = keep
+		frames_left -= 1
+		t_proc0 = Time.get_ticks_usec()
 		return
 	var t := _now_ms()
 	while next_event < events.size() and float(events[next_event]["t"]) <= t:
@@ -129,5 +229,5 @@ func sample():
 		rec["in"] = sent
 		sent = []
 	print("HARNESS ", JSON.stringify(rec))
-	if frame >= start_frame and _now_ms() >= duration_ms:
+	if not interactive and frame >= start_frame and _now_ms() >= duration_ms:
 		get_tree().quit()

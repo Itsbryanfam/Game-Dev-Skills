@@ -205,26 +205,43 @@ class Experiment:
                 self.save_jobs(jobs)
 
     # ---------- play ----------
+    def _finished(self, job_id):
+        p = self.out / "plays" / job_id / "play.json"
+        return p.exists() and "play_wall_s" in read_json(p)
+
+    def _mark_played(self, job_id):
+        jobs = self.jobs()
+        for j in jobs:
+            if j["id"] == job_id:
+                j["status"] = "played"
+        self.save_jobs(jobs)
+
     def play(self, workers=3, only=None):
         jobs = self.jobs()
-        todo = [j for j in jobs if j["status"] in ("built",) and (only is None or j["id"] in only)]
+        todo = []
+        for j in jobs:
+            if j["status"] != "built" or (only is not None and j["id"] not in only):
+                continue
+            if only is None and self._finished(j["id"]):
+                self._mark_played(j["id"])  # finished before an interruption
+                continue
+            todo.append(j)
         args = [(str(self.spec_path), str(self.out), j) for j in todo]
         results = {}
         if workers <= 1:
             for a in args:
                 jid, summary = _play_one(a)
                 results[jid] = summary
+                self._mark_played(jid)
         else:
             import multiprocessing as mp
 
             with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
-                for jid, summary in ex.map(_play_one, args):
+                futures = [ex.submit(_play_one, a) for a in args]
+                for fut in cf.as_completed(futures):
+                    jid, summary = fut.result()
                     results[jid] = summary
-        jobs = self.jobs()
-        for j in jobs:
-            if j["id"] in results:
-                j["status"] = "played"
-        self.save_jobs(jobs)
+                    self._mark_played(jid)
         return results
 
 

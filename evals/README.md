@@ -1,200 +1,175 @@
 # evals: does a game skill earn its place?
 
-This folder holds the harness that decides whether a skill in this stack ships. For any skill it answers five questions:
+This folder holds the harness that decides whether a skill in this stack ships. Agents do all the testing (working decision 2). For any skill it answers five questions:
 
-1. **Does it fire when it should, and stay quiet when it shouldn't?** (trigger test)
-2. **Does it change the agent's work the way the skill predicts?** (artifact checks)
-3. **Is the resulting game better to play in that way, judged blind?** (automated play, model judge, human picks)
-4. **Does that hold across engines, languages and models?** (every result is broken down per engine and model)
-5. **Does it still add something when the rest of the stack is loaded, and does it make anything else worse?** (leave-one-out stack test)
+1. **Does it fire when it should, and stay quiet when it shouldn't?** (trigger test, run on its own)
+2. **Does it fix the failure it names?** (a scripted check on the built game: the main result)
+3. **Do agents that play the game prefer it?** (blind agent players, then a panel that reads what happened)
+4. **Does that hold across engines, languages and models?** (every result broken down per brief, engine and model)
+5. **Does it still add something with the rest of the stack loaded, and does it make anything else worse?** (leave-one-out stack test)
 
-People playing blind make the final call. A model judge filters and diagnoses, but it decides nothing until its agreement with human picks has been measured (working decision 2; reference study R19). The method follows pstack's Eval playbook (preregister, pair against an unmodified control, blind the builder, judge cross-vendor in both orders, check transcripts), adapted to games.
+Every verdict shows five things side by side: the effect on the target failure, the panel's preference with its calibration score, side effects, cost, and what was not tested. What it cannot show: whether people find a game more fun, beyond how well the panel matches existing human ratings.
 
-## How a skill is tested
+The method follows pstack's Eval playbook (preregister, pair against an unmodified control, blind the builder, judge cross-vendor in both orders, verify from transcripts), adapted to games and to the reference study's rules R12 and R15 to R22. The full rule is `rules/ship-rule.yaml`.
 
-### 1. Preregister
+## 1. Preregister
 
-Before any run, the skill states its predicted effect in `prediction.yaml` next to its `SKILL.md`:
+Each skill names the one failure it targets and a check a script or bot can run on the built game, in `prediction.yaml` next to its `SKILL.md`:
 
 ```yaml
-primary:
-  judge: {dimension: clarity, direction: win}           # which judge question it should win
-  metric: {name: feedback_motion, direction: increase}  # which measured number it should move
-secondary: ...
-artifact_checks:                                         # how it should change the code the agent writes
-  - {id: feedback_code, any_regex: ["(?i)particle", "(?i)shake"], direction: increase}
-guardrails:
-  - {name: launch_ok, direction: increase, margin: -0.2}
+target_failure:
+  description: a key press takes more than 100 ms to move the player
+  check: {metric: input_latency_ms, fails_when: [">", 100]}
+  expect: fewer            # the failure shows up less often with the skill
+secondary: ...             # other metrics and panel questions it should move
+guardrails: ...
 placebo:
-  exclude_tags: [feedback, ui, art]                      # generic advice that would overlap the skill
+  exclude_tags: [controls] # generic advice that would overlap the skill
 ```
 
-An experiment spec (`experiments/*.yaml`) fixes the briefs, engines, arms, comparisons and the number of runs. `python -m harness register EXP` hashes the spec, briefs, skills, predictions, placebo pool and ship rule into `registry/`, and the analysis reports any file that changed after registration. An experiment is registered once; changing it means a new id. A deviation after registration is recorded with `registry.amend` (file, new hash, reason, time) and shown in every results header; an undeclared change fails CI.
+Before registering, pilot a few no-skill builds. The failure must be common in them (the rule asks for at least 30%), and the check's threshold must sit where no-skill builds are clearly on one side. A threshold in the middle of their spread turns noise into "failures" (see the proving runs).
 
-### 2. Arms
+An experiment spec (`experiments/*.yaml`) fixes the briefs, engines, models, arms, comparisons and the number of builds. `python -m harness register EXP` hashes the spec, briefs, skills, predictions, placebo pool and ship rule into `registry/`. A deviation afterwards is recorded with `registry.amend` (file, new hash, reason, time) and printed in every results header; an undeclared change fails CI.
+
+## 2. Arms
 
 | Arm | What the builder gets | Why |
 |---|---|---|
-| none | the brief alone | the baseline |
-| skill | the skill, force-loaded into the prompt, plus the brief | measures the content, assuming the skill fired |
-| placebo | generic game-development advice of the same length (within 3% of the rendered skill) and the same shape, plus the brief | measures the content rather than the extra context |
-| stack_all / stack_minus_X | every skill installed where the agent discovers skills, or all but X | does X still add something, and does it hurt any other skill |
+| none | the brief alone | baseline |
+| skill | the skill, force-loaded into the prompt, plus the brief | measures the content, as if the skill fired |
+| placebo | generic game-development advice of the same rendered length (within 3%) and shape, plus the brief | measures the content rather than the extra context |
+| stack_all / stack_minus_X | every skill installed where the agent finds skills, or all but X | does X still add something; does it hurt another skill |
 
-Content and firing are tested separately (working decision 7; R20). Skills picked from their descriptions often do not fire, so the content test force-loads the skill (`delivery: inject`) and the trigger test runs on its own. The stack test installs skills normally (`delivery: installed`), because that is how the stack is used.
+Content and firing are tested separately (working decision 7; R20). Skills picked from their descriptions often do not fire, so the content test force-loads them. The trigger test (`harness trigger`) runs should, near-miss and none prompts with decoy skills, in at least two harnesses and two model tiers.
 
-The placebo is built by `harness/placebo.py` from `placebo/generic-advice.yaml`. It copies the skill's section and bullet shape, uses whole sentences only, leaves out topics tagged as overlapping the skill, and matches the rendered token count. An A/A twin (`same_as`) copies an arm exactly.
+The placebo (`harness/placebo.py`, `placebo/generic-advice.yaml`) copies the skill's section and bullet shape, uses whole sentences only, leaves out topics that overlap the skill, and matches its rendered token count. An A/A twin (`same_as`) copies an arm exactly.
 
-### 3. Build, blind
+## 3. Build, blind
 
-Every arm of a replicate builds the same brief on the same engine with the same model, so arms are compared pairwise. Builder prompts read like an ordinary request. A lint in `harness/experiment.py` refuses to write any builder prompt containing eval, test, judge, experiment, rubric, score, compare, benchmark, candidate or arena, and paths and job ids are neutral. Builders are never told other builds exist and are never asked which skills they used.
-
-Runners are pluggable (`harness/runners/`):
+Arms of a replicate build the same brief on the same engine with the same model. Builder prompts read like an ordinary request; a lint refuses any prompt containing eval, test, judge, experiment, rubric, score, compare, benchmark, candidate or arena. Paths and job ids are neutral, and builders never hear of other builds. Runners are pluggable (`harness/runners/`):
 
 | Runner | What runs | Needs |
 |---|---|---|
-| `external` | writes `PROMPT.md` into a dispatch folder; another agent (for example a Cursor cloud agent) or a person builds into it | nothing |
+| `external` | writes `PROMPT.md` to a dispatch folder; a coordinating agent hands it to cloud agents | nothing |
 | `claude_code` | Claude Code `claude -p`, stream-json, tokens and cost parsed | `ANTHROPIC_API_KEY` |
-| `codex` | OpenAI Codex `codex exec --json`, tokens parsed | `CODEX_API_KEY` or `OPENAI_API_KEY` |
-| `cursor_agent` | Cursor CLI `cursor-agent -p`, stream-json | `CURSOR_API_KEY` |
-| `gemini_cli` | Gemini CLI `gemini -p`, stream-json | `GEMINI_API_KEY` |
-| `scripted` | no model; copies a reference fixture with planted settings | nothing (CI and dose controls only) |
+| `codex` | `codex exec --json` | `CODEX_API_KEY` or `OPENAI_API_KEY` |
+| `cursor_agent` | Cursor CLI `cursor-agent -p` | `CURSOR_API_KEY` |
+| `gemini_cli` | Gemini CLI `gemini -p` | `GEMINI_API_KEY` |
+| `scripted` | no model; a reference fixture with planted settings | nothing (CI only) |
 
-The four CLI runners are installed and reach their login check on the harness machine, but none has completed a build yet because no key was available. Treat their parsing as unverified until a first run with a key.
+The CLI runners install and reach their login check but have not completed a build here (no keys). Transcripts are checked for contamination (any read outside the builder's folder) and for cost.
 
-### 4. Play: automated input and measurement
+## 4. Stage 1: cheap checks, no model calls
 
-Each build is played by a thin engine adapter (`harness/adapters/`) that does three things: launch, inject input, capture. Everything else is engine-neutral.
+Each build is played with scripted input by a thin engine adapter (`harness/adapters/`): launch, inject input, capture.
 
-- **Browser** (`browser.py`): a local static server and headless Chrome through Playwright. Input is real DOM key events. Frames come from the DevTools screencast, timestamped by the browser. An injected probe records frame timing, the time the game spends per frame, key events, player position and telemetry lines, and seeds `Math.random` per replicate.
-- **Godot 4** (`godot.py`): the build is copied and a probe autoload is added through `override.cfg`, so the game's own files are untouched. Resources are imported headlessly, then the game runs under Xvfb in movie-maker mode at a fixed 30 fps, paced to real time. The probe injects key events on exact frames through Godot's input pipeline, seeds the global RNG, samples the node in group `player`, and times the game's own process and physics callbacks.
+- **Browser:** a local static server and headless Chrome via Playwright, real DOM key events, DevTools screencast frames, and an injected probe that records frame timing, the game's frame cost, keys, player position and telemetry, and seeds `Math.random` per replicate.
+- **Godot 4:** a copy of the build gets a probe autoload through `override.cfg`. The game runs under Xvfb in movie-maker mode at a fixed 30 fps, paced to real time; input is injected on exact frames through Godot's input pipeline, the RNG is seeded, the `player` group is sampled, and the game's own callbacks are timed.
 
-Every brief asks the builder for a few telemetry hooks: the player's position (`window.getPlayer()` or the `player` group) and one console line per game event (`TELEMETRY {"e": "hit"}`). The brief calls them "telemetry hooks for our replay and analytics tools".
+Builds expose two telemetry hooks: the player's position and one console line per game event. The brief calls them "telemetry hooks for our replay and analytics tools". Metrics are declared per brief (`harness/metrics.py`):
 
-Every brief has a scripted input plan (`input_plan` in `brief.yaml`): timed taps, isolated presses from rest that measure latency, and seeded random play that is identical for every arm of a replicate. Keys use DOM `code` names. Metrics are declared per brief by function name (`harness/metrics.py`):
+- launch, hooks and errors;
+- latency from presses made at rest, and response rate;
+- feedback motion after events;
+- survival, progress and restart;
+- frame-time tails: 99th percentile, worst frame, and time beyond 50 ms (source canon C19.1).
 
-| Metric | How it is measured |
-|---|---|
-| `launch_ok`, `hooks_ok`, `runtime_errors` | frames captured and not blank; hooks present; distinct errors in the console or engine output |
-| `input_latency_ms` | median time from a key press made at rest to the first frame where the player has moved 2 px in the expected direction |
-| `input_response_rate` | share of presses from rest that moved the player within 1.5 s |
-| `feedback_motion` | how much the screen changes in the 0.6 s after a hit or death, relative to the 0.6 s before |
-| `survival_s`, `progress_screens`, `restart_ok`, `deaths`, `goal_reached` | from telemetry under the scripted play |
-| `frame_time_p99_ms`, `frame_time_max_ms`, `time_beyond_50ms_ms` | real frame times: the 99th percentile for consistency, plus the worst frame and the total time frames spent beyond 50 ms, because the 99th percentile ignores the rarest hitches (source canon C19.1) |
-| `frame_cost_p99_ms`, `fps_mean` | time the game's own code takes per frame; browser frame rate |
-| `colorfulness`, `motion_mean` | image statistics of the recording |
+Stage 1 decides the main result: the skill's target-failure check, as the failure rate with the skill against no skill and against the placebo. It uses the exact McNemar test on paired builds with a Newcombe interval. Guardrails (launch, errors, frame-time tail) are checked at the same time.
 
-Each play also produces `video.mp4` with a bar under every frame showing which keys were held, and `sheet.jpg`: 12 moments from the session, frames around three isolated key presses, and frames around two game events.
+Futility stop: after half the pairs, a skill whose failure is not fewer than with no skill, or that breaches a guardrail, stops there. A skill never stops early for success.
 
-### 5. Model judge: filter and diagnose
+## 5. Stage 2: agents play, then a panel picks
 
-`python -m harness judge-prepare` turns every pair into two blind items, one per order, and puts the two orders in different judge sessions so the judge cannot remember its first answer. Every item, for every skill, gets the same instructions, the same brief text for both games, and the same four questions: overall, responsiveness, clarity, polish. Telling raters about a feature raises their ratings even when it is absent (Denisova and Cairns 2015; source canon C23), so nothing shown to the judge or to players ever hints at what differs. File names are random ids.
+**Agent players.** Blind players from at least two model families play each build with real input, on virtual time:
 
-The judge must come from a different model family than the builder (`judge.check_families`). Pairs judged in both orders score 1 if the same build wins both times, 0 if it loses both, and 0.5 on an order flip or a tie, so a position preference cancels. The report also gives the judge's overall rate of picking Game A, and the correlation between winning and having more code (a length bias check).
+- The game is paused while the agent thinks. In the browser the probe takes over the game's clock (`performance.now`, `Date`, `requestAnimationFrame`, timers); in Godot the probe blocks on a socket between steps under a fixed frame rate (`harness/stepper.py`).
+- Each decision lands after a human-like reaction delay with input noise, by skill level (`harness/players.py`):
 
-Judging runs through an `external` session (an agent reads `INSTRUCTIONS.md` and `items.json` and writes `verdicts.json`) or through an API (`judge-api --backend anthropic|openai|gemini|xai`, which needs that vendor's key and is unverified until run).
+| Level | Reaction delay | Missed presses | Wrong key | Hold variation |
+|---|---|---|---|---|
+| novice | 420 ± 90 ms | 10% | 5% | ±30% |
+| average | 300 ± 60 ms | 5% | 2% | ±20% |
+| expert | 220 ± 40 ms | 2% | 1% | ±10% |
 
-### 6. Human picks: the deciding layer
+- The play record logs where the player died, stalled (pressing keys without moving for 3 s), got confused (its own note), or gave up, plus its rating and words.
 
-`python -m harness human EXP --out DIR --comparisons a,b --serve` builds a session and serves a page at `http://127.0.0.1:8765/`. A person enters their initials, then for each pair plays Game 1 and Game 2 in the page, at least 20 seconds each, and picks the one they enjoyed more. The choice is forced, and there are optional "it was close" and note fields.
+A player plays through `harness.playkit` (start, step, finish), which works on any machine with Chrome and Godot. Players see the brief, the controls and the screen, never the build's files or its arm.
 
-- **No setup.** It runs in any browser. Browser builds are copied as they are. Godot builds are web-exported, which needs Godot's web export templates on the machine that builds the session.
-- **Blind.** Both games get the identical title, description and controls. Which build is Game 1 is random per pair, pair order is random, and build URLs are random tokens.
-- **Every pick recorded.** Each pick is appended to `human/<session>/picks.jsonl` on the server, with play and decision times, and is kept in the browser until the server confirms it. "Download my picks" is a fallback.
+**The panel.** Models from families other than the players' read the play records of both builds (screenshots only as support) and answer two fixed questions: which game players would rather keep playing, and which had fewer problems that were the game's fault. Every pair is judged in both orders, in separate sessions. Instructions and the description of both games are identical for every comparison: telling raters about a feature raises ratings even when it is absent (Denisova and Cairns 2015; source canon C23).
 
-The page is not published anywhere yet.
+**One command for two builds**, so the panel can be scored on games people already rated:
 
-### 7. Analyze and decide
+```bash
+python -m harness panel --a BUILD_A --b BUILD_B --brief BRIEF.yaml --engine browser --out DIR \
+    [--players gemini-4-neon:average,grok-4.7:novice] [--model composer-2.5,claude-sonnet-5-6] [--via api|dispatch]
+python -m harness panel-score --set CALIBRATION_DIR --out DIR
+```
 
-`python -m harness analyze EXP --out DIR [--human SESSION]` writes `analysis/results.json` and `results.md`. For each comparison it reports:
+With vendor keys it runs straight through (`harness/api_agents.py`, unverified until a key is added). Without them it writes task files for a coordinating agent to hand to cloud agents, and continues when run again. The calibration folder holds `manifest.json`: `{"pairs": [{"id", "brief", "engine", "build_a", "build_b", "preferred": "a"|"b"}]}`, with paths relative to the folder.
 
-- judge win rates per question with 90% intervals (bootstrap over pairs, within each brief and engine);
-- paired metric differences with 90% intervals and standardized effects (d_z, Hedges' g_av);
-- artifact-check rates, so you can see whether the skill changed the code the way it predicted;
-- human win rates with an exact one-sided binomial p;
-- cost next to gain: builder minutes and tokens per arm, and the paired difference with its interval;
-- every pre-registered check, marked pass, wrong way, inconclusive or no data.
+**The panel has to earn its vote.** A panel set-up (models, players, instructions) counts in a verdict only once `panel-score` has written a calibration score for it: at least 40 human-rated pairs, agreement at least 0.70, and a 90% lower bound of at least 0.60. Until then the verdict prints the panel's preference as "not counted" with the reason.
 
-Intention to treat: every assigned build counts. A build that failed keeps `launch_ok = 0`, and its blank recording is still judged.
+## 6. Scale
 
-## The ship rule
+Cheap checks run first, and players and the panel run only for skills that pass stage 1. Skills are tested in batches, and every batch carries the three controls, so a drifting builder, player or panel shows up:
 
-`rules/ship-rule.yaml` is fixed before any skill is tested. In short, a skill ships only if all of the following hold:
+- an A/A twin: no difference expected;
+- a helpful control (`controls/clear-feedback`): its failure should be fewer;
+- a harmful control (`controls/weighty-controls`): its failure should be more, and the panel should prefer no skill.
 
-- **People prefer it.** Blind human picks prefer skill games over none, over placebo, and stack_all over stack_minus_skill, each by at least 19 of 28 picks.
-- **It does what it predicted.** Its predicted metric moves the predicted way against none and against placebo, with an interval that excludes zero.
-- **It breaks nothing.** No guardrail is breached: launch rate, errors, 99th-percentile frame time and time beyond 50 ms. The negative-control brief, where the skill should do nothing, shows no harm.
-- **It fires correctly.** It fires on at least 80% of should prompts, at most 15% of near-miss prompts and at most 5% of unrelated prompts, in at least two harnesses and two model tiers.
-- **It holds everywhere.** No engine and model stratum with at least 6 pairs has an interval wholly on the wrong side.
-- **It hurts no other skill.** No other skill's predicted metric gets worse when the skill is added to the stack.
+A batch whose controls miss their expectation holds every verdict in it until it is rerun.
 
-The model judge only filters: a skill goes to human picks if the judge's win rate on its predicted question is above 0.5 against none and against placebo. The judge may decide a question only after at least 40 pairs that have both a human pick and a consistent judge verdict show at least 75% agreement, with a lower bound of 65%. Even then it never decides "overall": people decide whether a game is better to play.
+## 7. Statistics and run counts
 
-Cost has no automatic cap. Every verdict shows what the skill costs in builder tokens and minutes next to what it gains, and that call is Bryan's.
+- **Main check:** paired builds, an exact one-sided McNemar test at 5%, and a Newcombe 90% interval. The percentile bootstrap is too narrow for paired yes/no outcomes with few discordant pairs. Builds needed for 80% power (`python -m harness power`):
 
-### Run counts, fixed in advance
+| Failure rate without the skill | Skill removes it | Skill cuts it by 75% | Skill halves it |
+|---|---|---|---|
+| 30% | 21 pairs | 43 pairs | 106 pairs |
+| 50% | 12 | 24 | 53 |
+| 70% | 8 | 15 | 30 |
+| 90% | 6 | 10 | 17 |
 
-- **Builds.** 3 briefs (one a negative control) × 2 engines × 2 model tiers × 2 replicates = 24 paired builds per arm. That gives at least two trials per cell, as R21 requires.
-- **Human picks.** 28 per comparison. With an exact one-sided binomial test at 5%, that gives 86% power when players prefer the skill 75% of the time. Run `python -m harness power` for other effect sizes:
+- **The rule's default** is 36 paired builds per arm: 3 briefs (one a negative control) × 2 engines × 2 model tiers × 3 replicates. That covers a 50% baseline failure cut by three quarters, or a 70% one halved.
+- **Panel preference:** a win rate over pairs, each judged in both orders by each panel model, with an order flip counted as a tie and a 90% bootstrap interval. 12 pairs per comparison detect a 0.9 preference; 28 detect 0.75.
+- **Continuous metrics:** paired differences with 90% bootstrap intervals, plus d_z and Hedges' g.
+- **A/A and stack harm:** Holm-corrected across outcomes, family-wise alpha 0.10.
 
-| If players prefer the skill this often | Picks per comparison | Wins needed |
-|---|---|---|
-| 65% | 76 | 46 |
-| 70% | 42 | 27 |
-| 75% | 28 | 19 |
-| 80% | 18 | 13 |
+## 8. Cost
 
-A pick takes about 2.5 minutes: up to a minute of play per game (players in AAAWorld rated after a median of 73 s) plus the choice. A full verdict is 3 comparisons × 28 = 84 picks, about 3.5 hours of one person's time. Without the stack comparison it is 56 picks, about 2.3 hours. The first sessions also calibrate the model judge, because every pick lands on a pair the judge has scored.
-
-## Proving the harness
-
-Before anyone relies on it, the harness must pass three controls on real agent builds. Each was registered in `registry/` before it ran.
-
-- **A/A.** Two arms with identical prompts must show no difference in any of 8 outcomes (Holm-corrected, family-wise alpha 0.10).
-- **Helpful.** A plainly helpful instruction (`controls/clear-feedback`) must win its predicted judge question (clarity) and move its predicted metric (`feedback_motion`), against none and against a length-matched placebo.
-- **Harmful.** A plainly harmful instruction (`controls/weighty-controls`: a 400 ms input delay and 1.5 s acceleration) must lose its predicted judge question (responsiveness) and raise `input_latency_ms`.
-
-Results are in [Proving-run results](#proving-run-results). A juice-dose comparison (`experiments/juice-dose.yaml`, after Kao 2020) was registered as a fourth control and then dropped before any judging: the source audit found its effects too small (partial η² at most 0.01 with 3,018 players) for a small replication to say anything about the judge. Its partial plays are exploratory only; the amendment is in `registry/juice-dose-v1.json`. The CI known-answer test (`experiments/selftest.yaml`) also plants a delay and extra feedback in a reference build and checks the analysis finds exactly those.
+Every verdict prints builder minutes and tokens per arm and the skill's paired difference. Cursor cloud agents expose no token counts. For them, input is estimated as prompt tokens × model turns, and output as the visible text plus the code in the build; both are floors, labelled as estimates. The cost of one full verdict is in the PR.
 
 ## Running it
 
 ```bash
 cd evals
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest -q                 # unit tests, plus e2e if Chrome/Godot are present
-.venv/bin/python -m harness power             # human picks needed per comparison
+.venv/bin/python -m pytest -q                 # unit tests, plus end-to-end checks if Chrome/Godot are present
+.venv/bin/python -m harness power
 
-# A real experiment with an API-keyed runner (set the key first)
 .venv/bin/python -m harness register experiments/<exp>.yaml
-.venv/bin/python -m harness build experiments/<exp>.yaml --out runs/<exp>
-.venv/bin/python -m harness play experiments/<exp>.yaml --out runs/<exp> --workers 2
-.venv/bin/python -m harness judge-prepare experiments/<exp>.yaml --out runs/<exp>
-.venv/bin/python -m harness judge-api experiments/<exp>.yaml --out runs/<exp> --backend gemini --model <model>
-.venv/bin/python -m harness judge-collect experiments/<exp>.yaml --out runs/<exp>
-.venv/bin/python -m harness human experiments/<exp>.yaml --out runs/<exp> --comparisons skill_vs_none,skill_vs_placebo --serve
-.venv/bin/python -m harness analyze experiments/<exp>.yaml --out runs/<exp> --human <session>
-
-# Firing, separately
+.venv/bin/python -m harness build experiments/<exp>.yaml --out runs/<exp>            # or dispatch / collect
+.venv/bin/python -m harness play experiments/<exp>.yaml --out runs/<exp> --workers 3
+.venv/bin/python -m harness analyze experiments/<exp>.yaml --out runs/<exp>
+.venv/bin/python -m harness panel --a ... --b ... --brief ... --engine ... --out ...
 .venv/bin/python -m harness trigger skills/<name> --runner claude_code --model <model> --out runs/trigger-<name>
 ```
 
-Requirements: Python 3.11+, Chrome or Chromium, ffmpeg. For Godot builds, Godot 4.x and Xvfb; the human page also needs Godot's web export templates. Play builds with at most 2 or 3 workers: browser timing is real time, and an overloaded machine adds latency to every arm.
+Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 4.x and Xvfb. Play builds with 3 to 5 workers. Browser timing is real time, so an overloaded machine adds latency to every arm.
 
-### Adding an engine
+**Adding an engine:** write an adapter (`hooks_text`, `validate_build`, `play`, optional `export_for_human`) and a stepper (`start`, `step`, `close`). Metrics, players, the panel and the statistics need no change. A native-window adapter (xdotool input, x11grab capture) would cover pygame, LÖVE and raylib next.
 
-Write an adapter with four methods (`harness/adapters/base.py`): `hooks_text` (how to expose the player's position and print telemetry in that engine), `validate_build`, `play` (launch, inject the compiled input plan, write frames and events), and `export_for_human`. The metrics, media, judge, statistics and human page need no change. A native-window adapter (xdotool for input, ffmpeg x11grab for capture) covers pygame, LÖVE, raylib and similar stacks, and is the next one to add.
+**Adding a skill test:** put `SKILL.md`, `prediction.yaml` (with `target_failure`) and `trigger.yaml` in the skill's folder. Pilot a few no-skill builds, then copy `experiments/harness-validation.yaml` and set the arms and briefs. Register, run, and analyze.
 
-### Adding a skill test
+## Optional extras
 
-Put `SKILL.md`, `prediction.yaml` and `trigger.yaml` (should, near_miss and none prompts, plus decoy skills) in the skill's folder. Copy `experiments/harness-validation.yaml`, set the arms to `none`, `skill` and `placebo_of`, and set the briefs and engines. Then register it, run it, and analyze it.
+- `harness human` serves a blind A/B page where a person can play two builds and pick one. Nothing depends on it; it is kept for spot checks.
+- `harness judge-prepare` makes contact sheets for a screenshot judge. It counts for nothing: looking at screenshots alone is not playing.
 
 ## Known limits
 
-- Browser play is real time: latency and frame rate depend on machine load (keep workers low). Godot play is frame-exact; game code that reads the wall clock still works because the probe paces movie-maker mode to real time.
-- Telemetry and position come from hooks the builder writes. A build that skips or breaks a hook loses those metrics (`hooks_ok` reports it), and its recording is still judged.
-- Contact sheets are stills. A model judge sees responsiveness only through the key-press rows; people playing the build feel it directly.
-- The `external` runner cannot read token counts from Cursor cloud agents. For those runs, tokens are estimated from transcripts and labelled as estimates.
-- Trigger tests need a CLI runner with a key and have not run yet.
-
-## Proving-run results
-
-Filled in from `runs/` by `harness analyze`; see the PR for the current table.
+- Telemetry and position come from hooks the builder writes. A build that skips one loses those checks (`hooks_ok` reports it), so each skill's check must say what happens when it cannot be made.
+- Browser stage-1 play is real time. Agent play is on virtual time in both engines, but games that animate with CSS or Web Audio timing are not virtualized.
+- Agent players decide every 0.5 to 2 seconds of game time. They are slower than people at moment-to-moment reactions; the reaction-delay model only adds human limits on top.
+- The panel's calibration needs a set of games people have rated. Until it exists, no panel pick counts.
+- The CLI runners, the API players and panel, and the trigger test need keys and have not run here.

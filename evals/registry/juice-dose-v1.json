@@ -41,6 +41,12 @@
     {
       "at": "2026-12-31T11:27:33Z",
       "reason": "Demoted from control to exploratory before any judging: the source audit found Kao 2020's effects tiny (partial eta squared at most 0.01, 3,018 players) and no-juice worse than medium only on competence, play time and input counts, so a small replication could not test the judge. Plays were stopped after 9 of 36; no judge run."
+    },
+    {
+      "at": "2026-12-31T11:43:34Z",
+      "reason": "Ship rule v3 (agents do all the testing): human picks removed; main result is the target-failure check; agent players and a calibrated panel; staged batches carrying the controls. The proving pass rules are in the experiment spec.",
+      "file": "ship_rule",
+      "sha256": "af8942c66b294b096a2ddab50c3e50263248b8d0a4824b8aff4a44594b8a27a4"
     }
   ]
 }
