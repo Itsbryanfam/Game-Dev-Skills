@@ -108,6 +108,7 @@ UNMEASURED = ("limit", "asked the user", "started an agent", "read a skill from 
               "excluded")
 MAX_ATTEMPTS = 2
 HOLD_ABOVE = 0.15
+HARNESSES_MIN = 2  # the ship rule's trigger.harnesses: "two or more"
 SOURCE_PATHS = ("skills", "rules", "evals/trigger-decoys")
 EDIT_TOOLS = {"search_replace", "write", "edit_file", "delete_file", "MultiEdit", "edit_notebook", "apply_patch",
               "StrReplace", "Write", "Delete"}
@@ -568,12 +569,30 @@ def _shown(tool, args, result):
                 yield m.group(1)
 
 
+READ_TOOLS = {"read_file", "grep"}
+READERS = re.compile(r"(?:^|[\s|;&(])(?:cat|head|tail|sed|awk|less|more|grep|egrep|rg|python3?|node|xargs|bat|nl|"
+                     r"strings|diff|wc)\b")
+INLINE_CODE = re.compile(r"\b(?:python3?|node|deno|bun|ruby|perl)\s+(?:-c|-e|--eval|-)(?=\s|$)|"
+                         r"\b(?:python3?|node)\s*(?:-\s*)?<<")
+WRITE_CALL = re.compile(r"open\([^)]*['\"][wax]b?\+?['\"]|write_text|write_bytes|writeFileSync|writeFile\(|"
+                        r"appendFile|fs\.write|shutil\.(?:copy|move)|os\.(?:rename|replace)|(?<!stdout)(?<!stderr)\.write\(")
+
+
+def script_writes(tool, args):
+    """Whether a shell call runs inline code that writes files, which
+    _changes doesn't see as a change to the project."""
+    cmd = args.get("command") if isinstance(args, dict) else None
+    return tool == "run_terminal_cmd" and isinstance(cmd, str) and bool(INLINE_CODE.search(cmd) and WRITE_CALL.search(cmd))
+
+
 def timeline(transcript: dict, names, guarded=()):
     """Every tool call in order: when it started, the installed skills it opened
     first, the guarded skills it read from anywhere but the agent's own
     checkout, and whether it changed the project's files, asked the user or
     started another agent. A grep whose results show lines of a skill's files
-    opens that skill."""
+    opens that skill. For the reports beside the rates, not the scoring, each
+    call also says which skills it read rather than only named (`read`), and
+    whether it wrote files from inline code (`script_write`)."""
     msgs = transcript.get("messages", [])
     results = {m.get("tool_call_id"): m for m in msgs if m.get("role") == "tool"}
     seen, out = set(), []
@@ -583,23 +602,28 @@ def timeline(transcript: dict, names, guarded=()):
         for c in m.get("tool_calls", []):
             tool, args = c.get("tool_name"), c.get("tool_args") or {}
             res = results.get(c.get("tool_call_id"), {})
-            opened, elsewhere = [], []
+            opened, elsewhere, named, shown = [], [], [], []
             if tool not in MESSAGE_TOOLS:
-                texts = [*_strings(args), *_shown(tool, args, res.get("tool_result"))]
+                shown = list(_shown(tool, args, res.get("tool_result")))
+                texts = [*_strings(args), *shown]
                 for n in names:
                     for text in texts:
                         for hit in re.finditer(rf"skills/{re.escape(n)}(?=/|\b)", text):
                             if _in_checkout(text, hit.start()):
+                                named += [n] if n not in named else []
                                 if n not in seen and n not in opened:
                                     opened.append(n)
                             elif n in guarded and n not in elsewhere:
                                 elsewhere.append(n)
                 seen.update(opened)
+            cmd = args.get("command") if isinstance(args, dict) else None
+            reads = tool in READ_TOOLS or bool(shown) or (isinstance(cmd, str) and bool(READERS.search(cmd)))
             ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
                                    m.get("timestamp_ms")) if x is not None), None)
             out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened, "elsewhere": elsewhere,
                         "changed": _changes(tool, args, res.get("tool_result")), "asked": tool in QUESTION_TOOLS,
-                        "started": tool in AGENT_STARTS})
+                        "started": tool in AGENT_STARTS, "read": named if reads else [],
+                        "script_write": script_writes(tool, args)})
     return out
 
 
@@ -802,6 +826,8 @@ def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE):
                          "ends": dict(Counter(r["end"] for r in done)),
                          "opened": dict(Counter(n for r in ks for n in r["opened"])),
                          "other_skill_opened": sum(bool(r.get("stack_opened")) for r in ks),
+                         "fired_on_a_listing": sum(bool(r.get("fired_on_a_listing")) for r in ks),
+                         "script_write_hand_over": sum(bool(r.get("script_write_hand_over")) for r in ks),
                          "decoys_opened": sum(bool(r["decoys_opened"]) for r in done),
                          "unnamed_skill_calls": sum(bool(r["unnamed_skill_calls"]) for r in done)}
         if head:
@@ -880,9 +906,17 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
         order = [n for e in events[:stop] for n in e["opened"]]
         opened_by = {n: e["tool"] for e in events[:stop] for n in e["opened"]}
         later = [n for e in events[stop:] for n in e["opened"]]
+        read = {n for e in events[:stop] for n in e["read"]}
+        listed = [n for n in order if n not in read]
+        need = (task.get("fits") or {}).get("required", [])
+        on_listing = bool(r["fired"]) and (any(n in listed for n in need) if entry and task["kind"] == "should" else
+                                           all(n in listed for n in order if n in stack) if entry else skill in listed)
         row = {**task, "agent": agent, "status": "running" if r["end"] == "running" else "ok", **r,
                "calls": len(events), "opened": order, "opened_by": opened_by, "opened_after_stop": later,
-               "decoys_opened": [n for n in order if n in decoys],
+               "decoys_opened": [n for n in order if n in decoys], "listing_only": listed,
+               "fired_on_a_listing": on_listing,
+               "script_write_hand_over": r.get("ended_as", r["end"]) == "handed over" and any(
+                   e["script_write"] for e in events[:stop]),
                "unnamed_skill_calls": unnamed_skill_calls(tr, names), "model": task.get("model") or ran_on,
                "ran_on": ran_on, "duration_s": round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)}
         if head:
@@ -910,56 +944,69 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
 
 
 def decide(spec, results):
-    """The registered verdict for each model, from score() results keyed by run
-    id, with what it covers (the registration's `covers`). A model passes when
-    every kind of prompt in every run the registration marks `decides` meets
-    its mark; it fails when any misses. Nothing is decided for a model while a
-    deciding run has runs pending, a kind held by unmeasured runs, or a probe
-    that didn't see its set-up. The other runs are reported beside it and
-    decide nothing, and so is how often the router's runs with the line went
-    on to open another stack skill."""
+    """The registered verdicts, side by side, from score() results keyed by run
+    id: one for each run the registration marks `decides`. The router's own run
+    with the line decides the router's trigger, and each rule skill's run
+    decides whether that skill triggers through the router. A run passes when
+    each kind of prompt meets its mark on every model, and fails when any
+    misses on any. Nothing is decided for a run while it has runs pending, a
+    kind held by unmeasured runs, or a probe that didn't see its set-up. The
+    other runs are reported beside them and decide nothing, as are how often
+    the router's runs with the line went on to open another stack skill, what
+    the verdicts cover (the registration's `covers`) and the registered odds of
+    passing at these sizes (`pass_odds`)."""
+    if len(spec.get("harnesses") or []) < HARNESSES_MIN and not spec.get("covers"):
+        raise SystemExit("a verdict on fewer harnesses than the ship rule asks for has to name what it covers")
     rule = spec["pass"]
     limits = {"should": rule["should_min"], "near_miss": rule["near_miss_max"], "none": rule["none_max"]}
-    out = {}
-    for m in spec["models"]:
-        held, failed, reported, other = [], [], {}, {}
-        for run in spec["runs"]:
-            res = results.get(run["id"])
-            s = ((res or {}).get("by_model") or {}).get(m)
+    verdicts = {}
+    for run in spec["runs"]:
+        res = results.get(run["id"]) or {}
+        kinds = run.get("kinds", KINDS)
+        held, failed, by_model = [], [], {}
+        if run.get("decides") and res and res.get("setup_seen") is not True:
+            held.append("a probe didn't see the set-up")
+        for m in spec["models"]:
+            s = (res.get("by_model") or {}).get(m)
+            row = by_model[m] = {"meets": {k: (s or {}).get(k, {}).get("meets") for k in kinds},
+                                 "fired": {k: f"{s[k]['fired']} of {s[k]['n']}" for k in kinds} if s else None}
             if s and res.get("scored_as") == "router with the line":
-                other[run["id"]] = {k: f"{s[k]['other_skill_opened']} of {s[k]['n']}" for k in run.get("kinds", KINDS)}
+                row["another_skill_opened"] = {k: f"{s[k]['other_skill_opened']} of {s[k]['n']}" for k in kinds}
+            if s:
+                row["fired_on_a_listing"] = {k: s[k].get("fired_on_a_listing", 0) for k in kinds}
+                row["script_write_hand_over"] = {k: s[k].get("script_write_hand_over", 0) for k in kinds}
             if not run.get("decides"):
-                reported[run["id"]] = {k: (s or {}).get(k, {}).get("meets") for k in run.get("kinds", KINDS)}
                 continue
             if s is None:
-                held.append(f"{run['id']}: not scored")
+                held.append(f"{m}: not scored")
                 continue
-            if res.get("setup_seen") is not True:
-                held.append(f"{run['id']}: a probe didn't see the set-up")
-            for kind in run.get("kinds", KINDS):
+            for kind in kinds:
                 k = s[kind]
                 if k["pending"]:
-                    held.append(f"{run['id']} {kind}: {k['pending']} runs pending")
+                    held.append(f"{m} {kind}: {k['pending']} runs pending")
                 elif k["held"]:
-                    held.append(f"{run['id']} {kind}: {k['not_measured']} of {k['n'] + k['not_measured']} unmeasured")
+                    held.append(f"{m} {kind}: {k['not_measured']} of {k['n'] + k['not_measured']} unmeasured")
                 elif not k["meets"]:
-                    failed.append(f"{run['id']} {kind}: fired on {k['fired']} of {k['n']}, mark {limits[kind]}")
-        out[m] = {"verdict": "held" if held else "fails" if failed else "passes", "covers": spec.get("covers"),
-                  "held": held, "failed": failed, "reported": reported, "another_skill_opened": other}
-    return out
+                    failed.append(f"{m} {kind}: fired on {k['fired']} of {k['n']}, mark {limits[kind]}")
+        verdict = ("held" if held else "fails" if failed else "passes") if run.get("decides") else "reported"
+        verdicts[run["id"]] = {"skill": res.get("skill"), "verdict": verdict, "covers": spec.get("covers"),
+                               "held": held, "failed": failed, "by_model": by_model}
+    return {"covers": spec.get("covers"), "pass_odds": spec.get("pass_odds"), "verdicts": verdicts}
 
 
 def registration_problems(spec):
     """What makes a registration unusable before anything is built: unknown
-    set-ups or kinds, marks that aren't the ship rule's, no statement of what
-    the verdict covers, a model without its limit, a fit table on any run but
-    the router's with the line, or a fit table whose prompts have no game."""
+    set-ups or kinds, marks that aren't the ship rule's, fewer harnesses than
+    the ship rule asks for without a `covers` naming the ones tested, a model
+    without its limit, a fit table on any run but the router's with the line,
+    or a fit table whose prompts have no game."""
     out = []
     ship = read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     if spec.get("pass") != ship:
         out.append(f"marks {spec.get('pass')} aren't the ship rule's {ship}")
-    if not spec.get("covers"):
-        out.append("no `covers`: the verdict has to say what it covers")
+    if len(spec.get("harnesses") or []) < HARNESSES_MIN and not spec.get("covers"):
+        out.append(f"{len(spec.get('harnesses') or [])} harness(es), fewer than the ship rule's {HARNESSES_MIN}, "
+                   "and no `covers` naming what the verdict covers")
     games = read_yaml(resolve(spec["games"]))["prompts"]
     minutes = (spec.get("limits") or {}).get("minutes") or {}
     out += [f"no time limit for {m}" for m in spec["models"] if m not in minutes]

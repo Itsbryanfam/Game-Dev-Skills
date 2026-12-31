@@ -763,8 +763,8 @@ def _registration(tmp_path, stack, source, **over):
     pins = {p: hashlib.sha256(b).hexdigest()
             for p, b in tc.install_tree(root / "skills/router", "always_on_line", rules_dir=root / "rules",
                                         stack_dir=root / "skills", base=root / "evals")["files"].items()}
-    spec = {"id": "trigger-x", "covers": "Cursor cloud agents only", "stack": {"commit": commit, "pins": pins},
-            "games": str(stack["games"]),
+    spec = {"id": "trigger-x", "harnesses": ["cursor-cloud"], "covers": "Cursor cloud agents only",
+            "stack": {"commit": commit, "pins": pins}, "games": str(stack["games"]),
             "models": {"a": {}, "b": {}}, "trials": 1, "late": ["check"], "limits": {"calls": 40, "minutes": {"a": 15, "b": 60}},
             "pass": RULE, "runs": [
                 {"id": "router-line", "skill": "skills/router", "setup": "always_on_line", "decides": True,
@@ -814,7 +814,7 @@ def test_a_registered_run_refuses_a_stack_that_differs_from_its_pins(tmp_path, s
     ({"runs": [{"id": "r", "skill": "skills/router", "setup": "always_on_line", "decides": True,
                 "fits": {"Not a listed prompt.": {"required": ["leaf"]}}}]}, "no game for"),
     ({"runs": [{"id": "r", "skill": "skills/router", "setup": "always_on_line"}]}, "no run decides"),
-    ({"covers": ""}, "what it covers"),
+    ({"covers": ""}, "fewer than the ship rule's 2, and no `covers`"),
 ])
 def test_a_registration_with_a_gap_is_refused_before_anything_is_built(tmp_path, stack, source, over, why):
     spec = _registration(tmp_path, stack, source, **over)
@@ -830,36 +830,112 @@ def _kinds(**rates):
         lim = {"should": 0.8, "near_miss": 0.15, "none": 0.05}[kind]
         rate = fired / n if n else None
         out[kind] = {"n": n, "fired": fired, "rate": rate, "pending": 0, "held": False, "not_measured": 0,
-                     "other_skill_opened": 0,
+                     "other_skill_opened": 0, "fired_on_a_listing": 0, "script_write_hand_over": 0,
                      "meets": None if rate is None else (rate >= lim if kind == "should" else rate <= lim), **extra}
     return out
 
 
-def test_decide_passes_a_model_only_when_every_deciding_run_meets_every_mark():
-    spec = {"models": {"a": {}, "b": {}}, "pass": RULE, "covers": "Cursor cloud agents only", "runs": [
-        {"id": "router-line", "decides": True}, {"id": "leaf-line", "decides": True, "kinds": ["should", "near_miss"]},
-        {"id": "router-description"}]}
+DECIDING = {"models": {"a": {}, "b": {}}, "pass": RULE, "harnesses": ["cursor-cloud"], "covers": "Cursor cloud agents only",
+            "pass_odds": {"0.90 / 0.05 / 0": {"one_model": 0.78, "both_models": 0.61}}, "runs": [
+                {"id": "router-line", "decides": True}, {"id": "leaf-line", "decides": True, "kinds": ["should", "near_miss"]},
+                {"id": "check-line", "decides": True}, {"id": "router-description"}]}
+
+
+def test_each_deciding_run_gets_its_own_verdict_on_both_models_side_by_side():
     good = _kinds(should=(11, 12, {}))
     results = {
-        "router-line": {"setup_seen": True, "scored_as": "router with the line",
+        "router-line": {"skill": "router", "setup_seen": True, "scored_as": "router with the line",
                         "by_model": {"a": _kinds(should=(11, 12, {}), near_miss=(1, 12, {"other_skill_opened": 0})),
                                      "b": _kinds(should=(11, 12, {}), near_miss=(2, 12, {"other_skill_opened": 1}))}},
-        "leaf-line": {"setup_seen": True, "by_model": {"a": good, "b": good}},
-        "router-description": {"setup_seen": True, "by_model": {"a": _kinds(should=(3, 12, {})), "b": good}}}
-    v = tc.decide(spec, results)
-    assert v["a"]["verdict"] == "passes" and v["a"]["reported"] == {"router-description": {"should": False, "near_miss": True, "none": True}}
-    assert v["b"]["verdict"] == "fails" and v["b"]["failed"] == ["router-line near_miss: fired on 2 of 12, mark 0.15"]
-    assert v["a"]["covers"] == v["b"]["covers"] == "Cursor cloud agents only"
-    assert v["b"]["another_skill_opened"] == {"router-line": {"should": "0 of 12", "near_miss": "1 of 12", "none": "0 of 6"}}
+        "leaf-line": {"skill": "leaf", "setup_seen": True, "by_model": {"a": good, "b": good}},
+        "check-line": {"skill": "check", "setup_seen": True,
+                       "by_model": {"a": good, "b": _kinds(should=(9, 12, {"fired_on_a_listing": 1}))}},
+        "router-description": {"skill": "router", "setup_seen": True, "by_model": {"a": _kinds(should=(3, 12, {})), "b": good}}}
+    d = tc.decide(DECIDING, results)
+    v = d["verdicts"]
+    assert (d["covers"], d["pass_odds"]) == ("Cursor cloud agents only", DECIDING["pass_odds"])
+    assert {k: x["verdict"] for k, x in v.items()} == {"router-line": "fails", "leaf-line": "passes", "check-line": "fails",
+                                                       "router-description": "reported"}
+    assert v["router-line"]["failed"] == ["b near_miss: fired on 2 of 12, mark 0.15"]
+    assert v["check-line"]["failed"] == ["b should: fired on 9 of 12, mark 0.8"] and v["leaf-line"]["failed"] == []
+    assert all(x["covers"] == "Cursor cloud agents only" for x in v.values())
+    assert v["router-line"]["by_model"]["b"]["another_skill_opened"] == {"should": "0 of 12", "near_miss": "1 of 12", "none": "0 of 6"}
+    assert "another_skill_opened" not in v["leaf-line"]["by_model"]["a"]
+    assert v["check-line"]["by_model"]["b"]["fired_on_a_listing"]["should"] == 1
+    assert v["router-description"]["by_model"]["a"]["meets"] == {"should": False, "near_miss": True, "none": True}
+
+
+def test_a_run_is_held_while_it_has_runs_pending_held_or_unseen():
+    good = _kinds(should=(11, 12, {}))
+    results = {r: {"skill": r, "setup_seen": True, "scored_as": "router with the line" if r == "router-line" else "own folder",
+                   "by_model": {"a": good, "b": good}} for r in ("router-line", "leaf-line", "check-line")}
+    assert {k: x["verdict"] for k, x in tc.decide(DECIDING, results)["verdicts"].items()} == {
+        "router-line": "passes", "leaf-line": "passes", "check-line": "passes", "router-description": "reported"}
     results["leaf-line"]["by_model"]["a"] = _kinds(should=(11, 12, {"held": True, "not_measured": 3}))
-    assert tc.decide(spec, results)["a"]["verdict"] == "held"
-    results["leaf-line"]["by_model"]["a"] = _kinds(should=(11, 12, {"pending": 1}))
-    assert tc.decide(spec, results)["a"]["held"] == ["leaf-line should: 1 runs pending"]
-    results["leaf-line"]["by_model"]["a"] = good
+    results["check-line"]["by_model"]["b"] = _kinds(should=(11, 12, {"pending": 1}))
     results["router-line"]["setup_seen"] = False
-    assert tc.decide(spec, results)["a"]["held"] == ["router-line: a probe didn't see the set-up"]
+    v = tc.decide(DECIDING, results)["verdicts"]
+    assert v["leaf-line"]["held"] == ["a should: 3 of 15 unmeasured"] and v["leaf-line"]["verdict"] == "held"
+    assert v["check-line"]["held"] == ["b should: 1 runs pending"] and v["router-line"]["held"] == ["a probe didn't see the set-up"]
     del results["router-line"]
-    assert tc.decide(spec, results)["b"]["held"] == ["router-line: not scored"]
+    assert tc.decide(DECIDING, results)["verdicts"]["router-line"]["held"] == ["a: not scored", "b: not scored"]
+
+
+def test_a_verdict_on_fewer_harnesses_than_the_rule_asks_for_must_name_what_it_covers(tmp_path, stack, source):
+    with pytest.raises(SystemExit, match="name what it covers"):
+        tc.decide({**DECIDING, "covers": None}, {})
+    assert tc.decide({**DECIDING, "harnesses": ["cursor-cloud", "another"], "covers": None}, {})["covers"] is None
+    spec = yaml.safe_load(_registration(tmp_path, stack, source).read_text())
+    assert tc.registration_problems({**spec, "harnesses": ["cursor-cloud", "another"], "covers": None}) == []
+    assert tc.registration_problems({**spec, "covers": None}) == [
+        "1 harness(es), fewer than the ship rule's 2, and no `covers` naming what the verdict covers"]
+
+
+def test_the_ship_rule_lets_a_trigger_verdict_cover_fewer_harnesses_only_by_naming_them():
+    rule = yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())
+    assert "harnesses_min" not in rule["trigger"] and tc.HARNESSES_MIN == 2
+    assert rule["trigger"]["harnesses"].startswith("two or more; a verdict on fewer names the harnesses it covers")
+    assert rule["version"] == 5.1
+
+
+def test_a_fire_that_rests_on_a_folder_listing_is_reported_not_scored(tmp_path):
+    listing = _shell("ls .cursor/skills/leaf")
+    res, rows = _score(tmp_path, LINE, {
+        "should-1": [_read("router"), listing, EDIT],
+        "should-2": [_read("router"), listing, _shell("cat .cursor/skills/leaf/SKILL.md"), EDIT],
+        "should-3": [_read("router"), _read("leaf"), EDIT],
+        "near_miss-1": [_shell("ls .cursor/skills/router"), EDIT],
+    }, tasks={f"should-{i}": {"fits": FIT} for i in (1, 2, 3)})
+    assert [rows[f"should-{i}"]["fired"] for i in (1, 2, 3)] == [True, True, True]
+    assert (rows["should-1"]["listing_only"], rows["should-1"]["fired_on_a_listing"]) == (["leaf"], True)
+    assert (rows["should-2"]["listing_only"], rows["should-2"]["fired_on_a_listing"]) == ([], False)
+    assert rows["should-3"]["fired_on_a_listing"] is False
+    assert (rows["near_miss-1"]["fired"], rows["near_miss-1"]["fired_on_a_listing"]) == (True, True)
+    assert res["summary"]["should"]["fired_on_a_listing"] == 1 and res["summary"]["near_miss"]["fired_on_a_listing"] == 1
+
+
+@pytest.mark.parametrize("command,writes", [
+    ("python3 -c \"open('game/game.js', 'w').write(src)\"", True),
+    ("node -e \"require('fs').writeFileSync('game/a.js', s)\"", True),
+    ("python3 - <<'EOF'\nfrom pathlib import Path\nPath('game/a.js').write_text(s)\nEOF", True),
+    ("python3 -c \"import sys; sys.stdout.write('ok')\"", False),
+    ("python3 -c \"print(open('game/game.js').read()[:100])\"", False),
+    ("sed -i 's/a/b/' game/game.js", False),
+])
+def test_script_writes_are_inline_code_that_writes_files(command, writes):
+    assert tc.script_writes("run_terminal_cmd", {"command": command}) is writes
+
+
+def test_a_run_judged_at_hand_over_after_a_script_write_is_reported_not_scored(tmp_path):
+    script = _shell("python3 -c \"open('game/game.js', 'w').write(src)\"")
+    res, rows = _score(tmp_path, {**LINE, "skill": "leaf"}, {
+        "should-1": [_read("router"), _read("leaf"), script],
+        "should-2": [_read("router"), _read("leaf"), script, EDIT],
+    })
+    assert (rows["should-1"]["end"], rows["should-1"]["fired"], rows["should-1"]["script_write_hand_over"]) == (
+        "handed over", True, True)
+    assert (rows["should-2"]["end"], rows["should-2"]["script_write_hand_over"]) == ("stopping point", False)
+    assert res["summary"]["should"]["script_write_hand_over"] == 1
 
 
 REGISTERED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
@@ -868,6 +944,8 @@ REGISTERED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
 def test_the_router_registration_fixes_everything_before_the_first_run():
     spec = yaml.safe_load(REGISTERED.read_text())
     assert tc.registration_problems(spec) == [] and spec["covers"] == "Cursor cloud agents only"
+    assert spec["harnesses"] == ["cursor-cloud"] and spec["trials"] == 1
+    assert {o["both_models"] for o in spec["pass_odds"].values()} == {0.98, 0.87, 0.61, 0.18, 0.01}
     assert spec["pass"] == yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())["trigger"]["pass"]
     assert re.fullmatch(r"[0-9a-f]{40}", spec["stack"]["commit"]) and spec["trials"] >= 1 and len(spec["models"]) >= 2
     runs = {r["id"]: r for r in spec["runs"]}

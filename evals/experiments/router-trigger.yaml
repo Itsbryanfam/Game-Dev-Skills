@@ -27,20 +27,30 @@ stack:  # PR #5 at this commit: the router, the line, the three rule skills and 
     .cursor/skills/sprite-atlas/SKILL.md: 4e688485ed1071692903cc8bfefa3b303b37138713c0f24dd01aab710890d5ff
 games: trigger-games/games.yaml  # every prompt runs on a game where what it says is true; a prompt it doesn't list is refused
 
-harness: cursor-cloud
+harnesses: [cursor-cloud]
 covers: Cursor cloud agents only  # decide() puts this beside every verdict, and the router's card has to say the same
 harness_gap: >
-  The ship rule asks for two agent harnesses. No other harness runs here
-  without a vendor's API key, and none is asked for, so this registration
-  covers Cursor's cloud agents only, and its verdict says so. The line goes
-  in as the Cursor rule (rules/p1stack.mdc in .cursor/rules/); the AGENTS.md
-  and CLAUDE.md forms that other hosts read aren't tested.
+  The ship rule (v5.1, trigger.harnesses) asks for two or more agent
+  harnesses, and lets a verdict on fewer stand if it names the harnesses it
+  covers and claims nothing for the others. No other harness runs here
+  without a vendor's API key, and none is asked for, so these verdicts cover
+  Cursor's cloud agents only. The line goes in as the Cursor rule
+  (rules/p1stack.mdc in .cursor/rules/); its AGENTS.md and CLAUDE.md forms
+  count as untested.
 models:  # batch 1's two builder families, both at medium reasoning; each agent is started with its model named
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
-trials: 1  # each prompt once per model and run: 12 should, 12 near-miss and 6 unrelated prompts, as the ship rule sets.
-  # A second trial would double the cost and barely move the odds of a right verdict: a router that fires on 85% of
-  # game requests passes the should mark 74% of the time on 12 runs and 71% on 24 (20 of 24 needed).
+trials: 1  # each prompt once per model and run: 12 should, 12 near-miss and 6 unrelated prompts, as the ship rule sets
+pass_odds:  # beside every verdict, so a fail at these sizes is read for what it is
+  # How often one run's verdict passes at one trial, for a skill whose true fire rates are the same on every model:
+  # game requests / near misses / unrelated prompts. Exact binomial, from the independent review's script.
+  # Requiring all four deciding runs at once would have passed a good router (0.90 / 0.05 / 0) only 0.14 of the time.
+  # Two trials would raise a good one to 0.79 and a very good one to 0.98, at about 36 agent-hours, past the stop at 35.
+  "0.98 / 0.01 / 0": {one_model: 0.99, both_models: 0.98}
+  "0.95 / 0.03 / 0": {one_model: 0.93, both_models: 0.87}
+  "0.90 / 0.05 / 0": {one_model: 0.78, both_models: 0.61}
+  "0.85 / 0.10 / 0.02, at the marks": {one_model: 0.43, both_models: 0.18}
+  "0.75 / 0.20 / 0": {one_model: 0.11, both_models: 0.01}
 late: [playtest]  # the router loads it only before hand-over (its step 3); house-rule and pause-when-away load at step 1
 
 runs:
@@ -96,6 +106,13 @@ fired:  # trigger_cloud.run_end, which also tells the orchestrator when to stop 
     names a path isn't an opening. Every run records each installed skill it
     opened, in order, before and after its stop; router and decoy openings
     never count as a fire of another skill.
+  hidden_calls_checked: >
+    A call whose arguments the transcript hides counts only through its
+    results, so before registering, the 133 trigger transcripts of Dec 31
+    were checked for tool results that show a stack skill's text without a
+    counted opening. There were none: all 131 results with a line unique to
+    one skill's files had one. The 124 results that showed only a skill's
+    path were listings (122 shell outputs, 2 file globs).
   never_installed: prediction.yaml, trigger.yaml and CARD.md, which would give the test away
 
 every_prompt_ends_with: trigger_cloud.SUFFIX  # change the files only; nothing under /cursor or /opt/cursor/artifacts; git only on the checkout's own changes; work alone; nobody can answer questions
@@ -112,15 +129,19 @@ hold_above: 0.15  # a kind of prompt, per run and model, with more than this sha
 pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}  # the ship rule's trigger marks
 
 verdict: >
-  For each model on its own (trigger_cloud.decide): the router passes when,
-  in every run marked `decides`, each kind of prompt meets its mark, and fails
-  when any misses. Nothing is decided for a model while a deciding run has
-  runs pending, a kind held by unmeasured runs, or a probe that didn't see its
-  set-up. router-description is reported beside it with the same marks and
-  decides nothing: the router is meant to be reached through the line, so
-  that result says only whether the router also loads without it. The router
-  passes on Cursor's cloud agents when both models pass; the second harness
-  stays open (harness_gap).
+  One verdict per run marked `decides`, side by side (trigger_cloud.decide):
+  router-line decides the router's own trigger, and house-rule-line,
+  pause-when-away-line and playtest-line each decide whether that skill
+  triggers through the router. A run passes when each kind of prompt meets
+  its mark on both models, and fails when any misses on either. Nothing is
+  decided for a run while it has runs pending, a kind held by unmeasured
+  runs, or a probe that didn't see its set-up. router-description is
+  reported beside them with the same marks and decides nothing: the router
+  is meant to be reached through the line, so that result says only whether
+  the router also loads without it. Beside every verdict: what it covers
+  (covers), the pass odds, how often the router's runs with the line opened
+  another skill, fires that rested only on a folder listing, and runs judged
+  at hand-over after a script wrote files; none of these decides anything.
 
 setup_checks:
   branches: >
