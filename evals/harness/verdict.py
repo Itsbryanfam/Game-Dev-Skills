@@ -342,8 +342,9 @@ def _validation_problems(tf, tc):
     game's hooks measure (one made of probes, or read from the state hook),
     needs registered blind labels on at least 24 no-skill builds. Only the
     position hook is validated against the video instead, and a check with no
-    known method has no validation at all."""
-    from .labelcheck import recompute
+    known method has no validation at all. A hook check's answers are also
+    recomputed from each validation build's stored capture."""
+    from .labelcheck import hook_answer_problems, recompute
 
     chk, val = tf["check"], tf.get("validation") or {}
     method = chk.get("method")
@@ -360,6 +361,8 @@ def _validation_problems(tf, tc):
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
         if method == "label":
             out += _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
+        else:
+            out += hook_answer_problems(EVALS_ROOT / val["labels"], chk)
         return out
     if chk.get("metric") in POSITION_HOOK_METRICS or method == "hook":
         if chk.get("metric") not in POSITION_HOOK_METRICS:

@@ -15,6 +15,7 @@ into the build's metrics. A build without a strip (no qualifying event, no
 frames) gets no label and so counts as showing the failure.
 """
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -23,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 from .strips import make_label_set
-from .util import read_json, write_json
+from .util import EVALS_ROOT, read_json, write_json
 
 
 def make_batch_strips(exp, events_by_brief, key_path, seed):
@@ -90,11 +91,83 @@ def apply_labels(exp, labels, key, metric):
                                              "_strip": sid})
 
 
+HOOK_CAPTURE = ("events.jsonl", "compiled_plan.json")
+
+
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def hook_answer(check, metrics, answers, probe=None):
+    """The hooks' answer on one build, in the question's words: the first of
+    `answers` when the check, or its one probe, shows the failure, the second
+    when it doesn't, None when it can't tell."""
+    from .analysis import failed
+
+    v = failed(metrics, {**(check["probes"][probe] if probe else check), "missing_counts_as_failure": False})
+    return None if v is None else answers[0] if v == 1.0 else answers[1]
+
+
+def _hook_metrics(play_dir, brief, root):
+    from . import metrics
+    from .briefs import load_brief
+
+    return metrics.compute(play_dir, load_brief(brief, root), read_json(Path(play_dir) / "compiled_plan.json"))
+
+
+def hook_strip(play_dir, brief, job, check, answers, probe=None, root=EVALS_ROOT):
+    """A strip's entry in the labels of a check the hooks measure: the build it
+    came from, with the hashes of the capture files its answer is computed
+    from, and the hooks' answer on it. `brief` is the build's request folder,
+    relative to `root`; `probe`, when the strip shows one probe's moment."""
+    play_dir, root = Path(play_dir).resolve(), Path(root).resolve()
+    capture = play_dir.relative_to(root) if play_dir.is_relative_to(root) else play_dir
+    rec = {"build": {"job": job, "brief": str(brief), "capture": str(capture),
+                     "sha256": {f: _sha256(play_dir / f) for f in HOOK_CAPTURE}},
+           "check": hook_answer(check, _hook_metrics(play_dir, brief, root), answers, probe)}
+    if probe:
+        rec["probe"] = probe
+    return rec
+
+
+def hook_answer_problems(path, check, root=EVALS_ROOT):
+    """The registered labels of a check the hooks measure hold the hooks'
+    answer on each build. At verdict time each answer is recomputed from that
+    build's stored capture with the code the verdict runs, so a probe changed
+    after validation can't lean on answers from its old code. A strip with no
+    build, a capture that is missing or changed, or a different answer refuses
+    the check."""
+    d = read_json(path)
+    answers = tuple(d.get("answers") or MOMENT_ANSWERS)
+    out, cache = [], {}
+    for sid, s in sorted(d["strips"].items()):
+        b = s.get("build")
+        if not b:
+            out.append(f"strip {sid} doesn't say which build it came from")
+            continue
+        play = Path(root) / b["capture"]
+        gone = [f for f in HOOK_CAPTURE if not (play / f).exists()]
+        if gone:
+            out.append(f"strip {sid}: the capture of build {b['job']} has no {', '.join(gone)}")
+            continue
+        changed = [f for f in HOOK_CAPTURE if _sha256(play / f) != (b.get("sha256") or {}).get(f)]
+        if changed:
+            out.append(f"strip {sid}: the capture of build {b['job']} changed since validation ({', '.join(changed)})")
+            continue
+        if b["capture"] not in cache:
+            cache[b["capture"]] = _hook_metrics(play, b["brief"], root)
+        now = hook_answer(check, cache[b["capture"]], answers, s.get("probe"))
+        if now != s.get("check"):
+            out.append(f"strip {sid}: the hooks now answer {now!r} on build {b['job']}, not the registered {s.get('check')!r}")
+    return out
+
+
 def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
     """A label check's agreement, recomputed from its registered per-strip
     labels rather than read from the number written beside them. For a check
     measured by the game's hooks, "check" holds the hooks' answer for each
-    build; the file's "answers" names the two answers its question offers."""
+    build (hook_strip); the file's "answers" names the two answers its
+    question offers, the one that means the failure shows first."""
     d = read_json(path)
     allowed = tuple(d.get("answers") or MOMENT_ANSWERS)
     strips = d["strips"]

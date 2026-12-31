@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from harness import registry, verdict
+from harness import labelcheck, registry, verdict
 from harness.skills import Skill
 
 CHECK = {"metric": "failure_seen", "fails_when": [">=", 1], "method": "state"}
@@ -14,10 +14,23 @@ VALIDATED = {"description": "the target failure", "check": CHECK,
              "validation": {"agreement": 0.92, "author": "author-agent", "approved_by": "reviewer-agent", "labels": None}}
 
 
+HOOK_SEES = {}
+
+
 def blind_labels(path):
-    """24 no-skill builds on which the check and three blind labellers agree."""
-    strips = {f"u{i}": {"arm": "none", **dict.fromkeys(("check", "ref-a", "ref-b", "ref-c"), "fails" if i % 2 else "passes")}
-              for i in range(24)}
+    """24 no-skill builds on which the check and three blind labellers agree;
+    each strip names its build's stored capture, where the hooks see the same."""
+    strips = {}
+    for i in range(24):
+        d = path.parent / "plays" / f"u{i}"
+        d.mkdir(parents=True, exist_ok=True)
+        for f in labelcheck.HOOK_CAPTURE:
+            (d / f).write_text(f"{f} of u{i}\n")
+        HOOK_SEES[str(d)] = {"failure_seen": float(i % 2)}
+        build = {"job": f"u{i}", "brief": "briefs/rock-dodge", "capture": str(d),
+                 "sha256": {f: labelcheck._sha256(d / f) for f in labelcheck.HOOK_CAPTURE}}
+        strips[f"u{i}"] = {"arm": "none", "build": build,
+                           **dict.fromkeys(("check", "ref-a", "ref-b", "ref-c"), "fails" if i % 2 else "passes")}
     path.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips,
                                 "labellers": {"check": {}, "ref-a": {"model": "claude-sonnet-5-6"},
                                               "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}}}))
@@ -66,7 +79,19 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
 @pytest.fixture(autouse=True)
 def registered(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(registry, "verdict_allowed", lambda spec: (True, []))
+    monkeypatch.setattr(labelcheck, "_hook_metrics", lambda play, brief, root: dict(HOOK_SEES[str(play)]))
     monkeypatch.setitem(VALIDATED["validation"], "labels", blind_labels(tmp_path_factory.mktemp("labels") / "check.json"))
+
+
+def test_a_hook_check_whose_answers_changed_since_validation_is_refused(tmp_path):
+    play = json.loads(Path(VALIDATED["validation"]["labels"]).read_text())["strips"]["u3"]["build"]["capture"]
+    HOOK_SEES[play] = {"failure_seen": 0.0}
+    try:
+        v = verdict.skill_verdict(make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05}, negative=6), "skill")
+    finally:
+        HOOK_SEES[play] = {"failure_seen": 1.0}
+    assert v["status"] == "refused"
+    assert "strip u3: the hooks now answer 'passes' on build u3, not the registered 'fails'" in json.dumps(v)
 
 
 def test_a_skill_that_removes_its_failure_ships(tmp_path):

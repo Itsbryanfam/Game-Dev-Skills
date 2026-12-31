@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from harness import sealed, verdict
+from harness import labelcheck, sealed, verdict
 from harness.util import EVALS_ROOT, read_yaml
 
 RULE = read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")
@@ -50,13 +50,30 @@ def test_moment_cut_was_validated_against_its_own_family():
         "reference labels come from the check labeller's own model family (google): ref-a (gemini-4-neon)"]
 
 
-def probe_validation(path, unaided=24, wrong=0):
-    """Blind labels for a check the game's hooks measure: "check" is the hooks' answer."""
+HOOKS_SEE = {}
+
+
+@pytest.fixture(autouse=True)
+def stored_captures(monkeypatch):
+    monkeypatch.setattr(labelcheck, "_hook_metrics", lambda play, brief, root: dict(HOOKS_SEE[str(play)]))
+
+
+def probe_validation(path, unaided=24, wrong=0, builds=True):
+    """Blind labels for a check the game's hooks measure: "check" is the hooks'
+    answer on the build each strip came from, whose stored capture gives it again."""
     strips = {}
     for i in range(unaided):
         truth = "fails" if i % 3 else "passes"
         hooks = ("passes" if truth == "fails" else "fails") if i < wrong else truth
         strips[f"u{i}"] = {"arm": "none", "check": hooks, "ref-a": truth, "ref-b": truth, "ref-c": truth}
+        if builds:
+            d = path.parent / f"{path.stem}-plays" / f"u{i}"
+            d.mkdir(parents=True, exist_ok=True)
+            for f in labelcheck.HOOK_CAPTURE:
+                (d / f).write_text(f"{f} of u{i}\n")
+            HOOKS_SEE[str(d)] = {"moved_while_away": 1.0 if hooks == "fails" else 0.0}
+            strips[f"u{i}"]["build"] = {"job": f"u{i}", "brief": "briefs/snake", "capture": str(d),
+                                        "sha256": {f: labelcheck._sha256(d / f) for f in labelcheck.HOOK_CAPTURE}}
     path.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips,
                                 "labellers": {"check": {}, "ref-a": {"model": "claude-sonnet-5-6"},
                                               "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}}}))
@@ -87,6 +104,9 @@ def test_a_check_the_hooks_measure_is_validated_like_a_label_check(tmp_path):
     off = {"check": PROBES, "validation": {"labels": str(probe_validation(tmp_path / "off.json", wrong=6))}}
     assert verdict._validation_problems(off, RULE["target_check"]) == [
         "the check agrees with the blind labels on 0.75 of no-skill builds, below 0.85"]
+    unbuilt = {"check": PROBES, "validation": {"labels": str(probe_validation(tmp_path / "unbuilt.json", builds=False))}}
+    problems = verdict._validation_problems(unbuilt, RULE["target_check"])
+    assert len(problems) == 24 and problems[0] == "strip u0 doesn't say which build it came from"
 
 
 def test_the_video_validates_only_the_position_hook():
