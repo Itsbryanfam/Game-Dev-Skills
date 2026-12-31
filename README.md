@@ -47,7 +47,7 @@ What this can't show: whether people find a game more fun, beyond how well agent
 
 The harness's next version, in review in [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4), brings it in line with these rules.
 
-The harness is in `evals/` on `main`, merged from [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1). What it needs for this first batch is in review in [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2) and [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4).
+The harness is in `evals/` on `main`, merged from [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1) and [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2).
 
 ## What we know so far
 
