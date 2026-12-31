@@ -16,7 +16,6 @@ from .skills import load_skill
 from .util import read_json, read_yaml, resolve, write_json
 
 CODE_EXT = {".js", ".mjs", ".ts", ".gd", ".html", ".css", ".cs", ".py", ".lua", ".tscn"}
-COMMON = ["launch_ok", "hooks_ok", "runtime_errors", "frame_cost_p95_ms", "fps_mean", "colorfulness", "motion_mean"]
 
 
 def code_files(build_dir: Path):
@@ -221,7 +220,9 @@ def analyze(exp, human_session=None):
     per_arm = {}
     for a, d in arms_cost.items():
         per_arm[a] = {k: ({"n": len(v), "mean": float(np.mean(v)), "median": float(np.median(v)), "min": float(np.min(v)), "max": float(np.max(v))} if v else {"n": 0}) for k, v in d.items()}
+    estimates = any(r["run"].get("tokens_are_estimates") for r in rows.values())
     out = {
+        "tokens_are_estimates": estimates,
         "experiment": exp.spec["id"],
         "jobs": len(rows),
         "judgments": len(judgments),

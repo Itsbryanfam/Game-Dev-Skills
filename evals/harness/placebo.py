@@ -17,7 +17,7 @@ POOL_PATH = EVALS_ROOT / "placebo" / "generic-advice.yaml"
 
 GENERIC_DESCRIPTIONS = [
     "General advice for building small games carefully.",
-    "Use when building a game. Covers planning, code, testing and finishing.",
+    "Use when building a game. Covers planning, code and finishing.",
     "Good working habits for game projects of any size.",
 ]
 

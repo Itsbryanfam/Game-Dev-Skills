@@ -51,21 +51,40 @@ def register(spec_path):
     return path
 
 
+def amend(spec_path, reason, file_key=None):
+    """Record a deviation after registration, with its reason. The original
+    hash stays; a changed file is accepted only at the hash recorded here."""
+    spec = read_yaml(spec_path)
+    path = REGISTRY / f"{spec['id']}.json"
+    rec = read_json(path)
+    entry = {"at": now_iso(), "reason": reason}
+    if file_key:
+        entry["file"] = file_key
+        entry["sha256"] = sha256_file(EVALS_ROOT / rec["files"][file_key]["path"])
+    rec.setdefault("amendments", []).append(entry)
+    write_json(path, rec)
+    return entry
+
+
 def verify(spec_path):
     spec = read_yaml(spec_path)
     path = REGISTRY / f"{spec['id']}.json"
     if not path.exists():
         return {"registered": False, "changed": []}
     rec = read_json(path)
-    changed = []
+    declared = {(a["file"], a["sha256"]) for a in rec.get("amendments", []) if a.get("file")}
+    changed, amended = [], []
     for k, v in rec["files"].items():
         p = EVALS_ROOT / v["path"]
-        if not p.exists() or sha256_file(p) != v["sha256"]:
-            changed.append(k)
+        now = sha256_file(p) if p.exists() else None
+        if now != v["sha256"]:
+            (amended if (k, now) in declared else changed).append(k)
     code_now = sha256_tree(EVALS_ROOT / "harness", ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css"))
     return {
         "registered": True,
         "registered_at": rec["registered_at"],
         "changed": changed,
+        "amended": amended,
+        "amendments": rec.get("amendments", []),
         "harness_code_changed": code_now != rec["harness_code_sha256"],
     }

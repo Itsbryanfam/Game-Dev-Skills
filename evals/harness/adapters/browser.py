@@ -113,6 +113,10 @@ Our replay and analytics tools read these hooks. Players never see them, and the
             launch_args = dict(
                 headless=True,
                 args=[
+                    # Software compositing: about a tenth of the CPU of composing
+                    # through SwiftShader, with identical frames; WebGL still
+                    # renders through SwiftShader.
+                    "--disable-gpu-compositing",
                     "--enable-unsafe-swiftshader",
                     "--use-angle=swiftshader",
                     "--autoplay-policy=no-user-gesture-required",

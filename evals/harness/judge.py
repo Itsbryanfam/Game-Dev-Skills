@@ -86,12 +86,15 @@ def check_families(builder_model, judge_model):
 
 # ---------- packets and sessions ----------
 
-def prepare(comparisons, sheet_of, brief_of, out_dir, n_sessions=4, seed=0):
+def prepare(comparisons, sheet_of, brief_of, out_dir, n_sessions=4, seed=0, sessions_root=None):
     """comparisons: list of {"id", "x", "y"} where x and y are play ids.
-    Writes blind sessions; the key mapping stays in out_dir/key.json."""
+    Writes blind sessions under sessions_root (default out_dir/sessions), for
+    example a folder judge agents on other machines can read. The key that
+    unblinds them always stays in out_dir/key.json."""
     out_dir = Path(out_dir)
-    if (out_dir / "sessions").exists():
-        shutil.rmtree(out_dir / "sessions")
+    sroot = Path(sessions_root) if sessions_root else out_dir / "sessions"
+    if sroot.exists():
+        shutil.rmtree(sroot)
     rng = random.Random(seed)
     items = []
     for c in comparisons:
@@ -111,7 +114,7 @@ def prepare(comparisons, sheet_of, brief_of, out_dir, n_sessions=4, seed=0):
         placed.setdefault(it["comparison"], set()).add(sid)
     key = {}
     for si, sitems in enumerate(sessions):
-        sdir = out_dir / "sessions" / f"s{si + 1}"
+        sdir = sroot / f"s{si + 1}"
         (sdir / "images").mkdir(parents=True, exist_ok=True)
         public = []
         for it in sitems:
@@ -133,8 +136,10 @@ def prepare(comparisons, sheet_of, brief_of, out_dir, n_sessions=4, seed=0):
             + f"Write all answers to `{sdir / 'verdicts.json'}` as a JSON list of objects with the item id and the five fields:\n\n"
             + '[{"item": "<id>", "overall": "A|B|same", "responsiveness": "A|B|same", "clarity": "A|B|same", "polish": "A|B|same", "reason": "..."}]\n'
         )
+    out_dir.mkdir(parents=True, exist_ok=True)
     write_json(out_dir / "key.json", key)
-    return [str(out_dir / "sessions" / f"s{i + 1}") for i in range(n_sessions)]
+    write_json(out_dir / "sessions_root.json", {"path": str(sroot)})
+    return [str(sroot / f"s{i + 1}") for i in range(n_sessions)]
 
 
 def normalize(v):
@@ -150,9 +155,10 @@ def collect(out_dir):
     """Map blind verdicts back to comparisons. Returns a list of judgments."""
     out_dir = Path(out_dir)
     key = read_json(out_dir / "key.json")
+    sroot = Path(read_json(out_dir / "sessions_root.json")["path"]) if (out_dir / "sessions_root.json").exists() else out_dir / "sessions"
     judgments = []
     missing = []
-    for sdir in sorted((out_dir / "sessions").glob("s*")):
+    for sdir in sorted(sroot.glob("s*")):
         vpath = sdir / "verdicts.json"
         if not vpath.exists():
             missing.append(sdir.name)
@@ -264,7 +270,8 @@ def call_api(backend, model, item):
 def run_api(out_dir, backend, model):
     out_dir = Path(out_dir)
     (out_dir / "api").mkdir(exist_ok=True)
-    for sdir in sorted((out_dir / "sessions").glob("s*")):
+    sroot = Path(read_json(out_dir / "sessions_root.json")["path"]) if (out_dir / "sessions_root.json").exists() else out_dir / "sessions"
+    for sdir in sorted(sroot.glob("s*")):
         for item in read_json(sdir / "items.json"):
             dest = out_dir / "api" / f"{item['item']}.json"
             if dest.exists():

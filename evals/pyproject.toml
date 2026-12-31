@@ -1,0 +1,14 @@
+[project]
+name = "game-skill-harness"
+version = "0.1.0"
+description = "Engine-neutral harness that decides whether a game-development agent skill earns its place"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pillow>=10.1", "playwright>=1.45", "pyyaml>=6", "tiktoken>=0.7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["e2e: end-to-end checks that launch a browser or Godot"]

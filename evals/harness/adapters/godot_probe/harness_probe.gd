@@ -116,7 +116,7 @@ func sample():
 	var frame := Engine.get_process_frames()
 	var cost_us := Time.get_ticks_usec() - t_proc0 + phys_us
 	phys_us = 0
-	var rec := {"f": frame, "t": _now_ms(), "c": cost_us / 1000.0}
+	var rec := {"f": frame, "t": _now_ms(), "c": cost_us / 1000.0, "w": Time.get_ticks_usec() / 1000.0}
 	var p = get_tree().get_first_node_in_group("player")
 	if p is Node2D or p is Control:
 		rec["x"] = p.global_position.x

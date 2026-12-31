@@ -1,0 +1,95 @@
+"""Builder transcripts from the external runner (Cursor cloud agents).
+
+Two jobs, per the Eval playbook: verify from transcripts rather than
+self-report that each builder stayed in its own folder (contamination), and
+record cost. Cloud-agent transcripts carry tool calls and timings but no token
+counts and no tool results, so tokens here are estimates of what the builder
+wrote (assistant text plus tool arguments), labelled as such.
+"""
+
+import json
+import re
+from pathlib import Path
+
+from .tokens import count_tokens
+
+PATH_RE = re.compile(r"/cursor/stores/[^\s'\"`]+|/workspace[^\s'\"`]*|~/[^\s'\"`]+")
+
+
+def merge_into_runs(exp, agents: dict, fetch_dirs):
+    """agents: job id -> cloud agent id. fetch_dirs: batch-fetch-details run
+    directories (index.json plus <agent>/transcript.json)."""
+    from .analysis import code_files
+    from .util import read_json, write_json
+
+    index = {}
+    for d in fetch_dirs:
+        d = Path(d)
+        for a in read_json(d / "index.json")["agents"]:
+            index[a["bcId"]] = (a, d / a["bcId"] / "transcript.json")
+    out = {}
+    for job, agent in agents.items():
+        if agent not in index:
+            continue
+        meta, tpath = index[agent]
+        s = summarize(tpath, f"game-builds/{job}") if tpath.exists() else {}
+        rpath = exp.out / "runs" / f"{job}.json"
+        run = read_json(rpath) if rpath.exists() else {"status": "missing"}
+        run["duration_s"] = round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)
+        # Transcripts strip file-edit contents, so the code the builder wrote is
+        # counted from the build itself: a floor, since rewrites are not seen.
+        code = 0
+        for p in code_files(exp.out / "builds" / job):
+            code += count_tokens(p.read_text(errors="ignore"))
+        prompt_path = exp.out / "prompts" / f"{job}.md"
+        prompt_tokens = count_tokens(prompt_path.read_text()) if prompt_path.exists() else None
+        run["output_tokens"] = (s.get("est_output_tokens") or 0) + code
+        # The prompt sits in context on every model turn; system prompt and tool
+        # results are not visible, so this is a proxy for the arm's input cost.
+        run["input_tokens"] = prompt_tokens * s["turns"] if prompt_tokens and s.get("turns") else None
+        run["prompt_tokens"] = prompt_tokens
+        run["tokens_are_estimates"] = True
+        run["turns"] = s.get("turns")
+        run["tool_calls"] = s.get("tool_calls")
+        run["outside_paths"] = s.get("outside_paths", [])
+        run["agent"] = agent
+        run["model"] = meta.get("originalModelName")
+        write_json(rpath, run)
+        out[job] = run
+    return out
+
+
+def summarize(transcript_path, own_dir: str):
+    t = json.loads(Path(transcript_path).read_text())
+    msgs = t.get("messages", [])
+    starts, ends, calls = [], [], []
+    out_tokens = 0
+    turns = 0
+    outside = []
+    for m in msgs:
+        if m.get("role") != "assistant":
+            continue
+        turns += 1
+        if m.get("content"):
+            out_tokens += count_tokens(str(m["content"]))
+        for c in m.get("tool_calls", []):
+            args = c.get("tool_args", {})
+            blob = json.dumps(args)
+            out_tokens += count_tokens(blob)
+            calls.append(c.get("tool_name"))
+            if c.get("started_at_ms"):
+                starts.append(c["started_at_ms"])
+            if c.get("completed_at_ms"):
+                ends.append(c["completed_at_ms"])
+            for p in PATH_RE.findall(blob):
+                if own_dir in p or p.startswith("/tmp"):
+                    continue
+                outside.append({"tool": c.get("tool_name"), "path": p[:200]})
+    return {
+        "turns": turns,
+        "tool_calls": len(calls),
+        "est_output_tokens": out_tokens,
+        "active_s": round((max(ends) - min(starts)) / 1000, 1) if starts and ends else None,
+        "outside_paths": outside,
+        "tools": sorted(set(calls)),
+    }

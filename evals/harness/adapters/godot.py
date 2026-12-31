@@ -162,7 +162,8 @@ Our replay and analytics tools read these hooks. Players never see them, and the
                     append_jsonl(ev_path, {"k": "tel", "t": t, "raw": raw})
                 pending_tel = []
                 if rec["f"] >= self.start_frame:
-                    append_jsonl(ev_path, {"k": "frame", "t": t})
+                    # wall: real milliseconds, so paced movie-maker frames show real hitches
+                    append_jsonl(ev_path, {"k": "frame", "t": t, "wall": rec.get("w")})
                     append_jsonl(ev_path, {"k": "cost", "t": t, "ms": round(float(rec.get("c", 0)), 3)})
                 if "x" in rec:
                     append_jsonl(ev_path, {"k": "pos", "t": t, "x": rec["x"], "y": rec["y"]})

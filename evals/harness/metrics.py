@@ -223,13 +223,23 @@ def compute(play_dir, brief, compiled):
     m["runtime_errors"] = float(len(errs))
     pos = _series(events, "pos")
     m["hooks_ok"] = 1.0 if (pos and any(e["e"] == "start" for e in tel)) else 0.0
-    frames = [e["t"] for e in events if e["k"] == "frame" and 0 <= e["t"] <= duration]
-    if play.get("adapter") == "browser" and len(frames) > 10:
-        dts = np.diff(frames)
-        m["fps_mean"] = float(1000.0 / dts.mean())
-        m["frame_interval_p95_ms"] = float(np.percentile(dts, 95))
-    costs = [e["ms"] for e in events if e["k"] == "cost" and 0 <= e["t"] <= duration]
-    m["frame_cost_p95_ms"] = float(np.percentile(costs, 95)) if costs else None
+    # Frame-time tail (source canon C19.1): the 99th percentile for consistency,
+    # plus the worst frame and time spent beyond 50 ms, because the 99th
+    # percentile ignores the rarest hitches. Browser frames are real time; Godot
+    # frames use the wall clock of movie-maker mode paced to real time.
+    fr = [e for e in events if e["k"] == "frame" and 0 <= e["t"] <= duration]
+    stamps = [e["wall"] for e in fr if e.get("wall") is not None] if play.get("adapter") == "godot" else [e["t"] for e in fr]
+    if len(stamps) > 10:
+        dts = np.diff(np.array(stamps, dtype=float))
+        dts = dts[dts > 0]
+        m["frame_time_p99_ms"] = float(np.percentile(dts, 99))
+        m["frame_time_max_ms"] = float(dts.max())
+        m["time_beyond_50ms_ms"] = float(np.clip(dts - 50.0, 0, None).sum())
+        if play.get("adapter") == "browser":
+            m["fps_mean"] = float(1000.0 / dts.mean())
+    costs = np.array([e["ms"] for e in events if e["k"] == "cost" and 0 <= e["t"] <= duration], dtype=float)
+    m["frame_cost_p99_ms"] = float(np.percentile(costs, 99)) if len(costs) else None
+    m["frame_cost_max_ms"] = float(costs.max()) if len(costs) else None
     cf = [media.colorfulness(play_dir / "frames" / f["file"]) for f in sample]
     m["colorfulness"] = float(np.mean(cf)) if cf else None
     m["motion_mean"] = float(np.mean([v for _, v in motion])) if motion else None

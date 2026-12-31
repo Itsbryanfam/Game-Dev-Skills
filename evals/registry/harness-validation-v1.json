@@ -57,5 +57,13 @@
       "sha256": "a4f75c720c3797b2647cf46abffd32e6ba8ed800f20c4d00c709cdabcd5f6b45"
     }
   },
-  "harness_code_sha256": "0822c4254424f5145ffe7f3d2e7e4c538a13a8237500f8b577f2e7d9b7aac2e1"
+  "harness_code_sha256": "0822c4254424f5145ffe7f3d2e7e4c538a13a8237500f8b577f2e7d9b7aac2e1",
+  "amendments": [
+    {
+      "at": "2026-12-31T11:27:33Z",
+      "reason": "Ship rule v2: the frame-time guardrail uses the 99th percentile and time beyond 50 ms (source canon audit, C19.1). The proving pass rules are in the experiment spec and do not use the ship rule.",
+      "file": "ship_rule",
+      "sha256": "0e73109c2c7a639c71960c98a04b82119075c5391407240a6834616ceaf21982"
+    }
+  ]
 }
