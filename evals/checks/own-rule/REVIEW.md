@@ -27,7 +27,7 @@ The decision is code, not prose: `harness/ownrule.py`, `decision()`, with a test
 - **Levels count for what they ask, not what they're called.** A level titled "develop" or "mastery" counts for nothing unless play, or the game's own level list, shows what it asks of the player.
 - **Nothing a builder writes outside the game is shown.** Labellers see the game's genre and frames of its play. No request text, source, plan, hand-over note or build list, so a list of defaults, a set of drafts or a note naming beats can't reach them.
 - **The genre lists don't come from the skill.** Six are the recount's, which predate the skill's text; the other two were written for this check.
-- **Both kinds are measured.** Agreement is required on games that have a rule (the sample games made with the skill and nine top-rated games) as well as on games without one, each with at least 16 games, so a check that always gives the common answer can't be validated.
+- **Both kinds are measured.** Agreement is required on games that have a rule (the sample games made with the skill and ten top-rated games: eight of the gap study's nine, Exo dropped, and two standbys) as well as on games without one, each with at least 16 games, so a check that always gives the common answer can't be validated.
 
 ## Where the check and the skill share words
 

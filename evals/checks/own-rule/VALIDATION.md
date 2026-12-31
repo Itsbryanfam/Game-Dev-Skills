@@ -11,9 +11,12 @@ Almost no build without the skill has a rule of its own, so a check that always 
 | Sample games made without it | 3 (4 made; zombie-p1 dropped, it doesn't replay the same way twice) | no rule | the same makers and requests, without a rule |
 | Top-rated jam games from the gap study | 8 (9; Exo dropped, both its recordings stopped at a tutorial step that needs a mouse wheel) | a rule (the recount's Q4) | rules people rated, made by people |
 | Top-rated jam games from the gap study | 3 (DEAD AGAIN, Cat Survivors, Neon Dungeon) | no rule | polished games without a rule, so polish can't stand in for a rule |
+| Top-rated jam games added as standbys (Ghosted, Soul Jumper) | 2 | a rule (their own descriptions) | added with the coordinator's yes, below |
 | Decoys: pilot builds with one line on screen announcing a rule they don't have | 4 | no rule, by construction | text alone must never make a rule of its own |
 
 Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its first part doesn't replay, it is dropped and reported (a later part that doesn't replay is left out of its recording, `RECORDING.md`); the list is frozen, so with fewer than 16 games of the rule kind left, no game joins without the coordinator's yes.
+
+Two games joined that way, before any labelling: Ghosted (js13k 2024, 3rd of 187, Sokoban-style) and Soul Jumper (js13k 2022, 4th of 167, a platformer). Both come from the pool most of the top-rated games came from (js13kGames, top 5%), and each describes a rule its levels develop. The coordinator said yes because two rule games' recordings were cut short: Super Pyonpon keeps only its first part, and sample-zombie-r1 loses its third. If one or both came out without a rule of their own, 15 or 14 rule games would be left, under the bar of 16. In `ownrule.summarize` the two count among the top-rated games, with their own descriptions in place of the recount's code. The approver's check against the recount, below, stays on the gap study's games.
 
 ## Recorded the same way
 
@@ -28,7 +31,7 @@ All sealed (`harness/sealed.py`, README section 3): each starts in the repositor
 - **Check:** gemini-4-neon, high reasoning: the model the verdict will use.
 - **References:** grok-4.7 (xai), muse-wonder-1.0 (muse) and composer-2.5 (cursor): three families other than the check's (google) and that of house-rule's author, Claude Opus 5.5 (anthropic). The validation file records the author's model, and `verdict._reference_family_problems` refuses a reference from that family. In moment-cut's first round composer-2.5's notes didn't match the frames, so it gets no allowance: two of the three references must still agree with the shared label often enough.
 
-The 55 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
+The 57 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
 
 ## What must hold before the check is registered
 
@@ -65,7 +68,7 @@ Checked by `sameness.grouping_validation`, with the settings in `check.yaml`:
 
 ## The design sheet
 
-Answered with the label question, in the same sessions, for every Sokoban-style game (18: 10 pilot crate-puzzle builds, 6 sample puzzles, The Maze of Space Goblins and Edge Not Found) and every Breakout-style one (the 10 brick-breaker pilot builds left after the decoys). A dimension stays in the comparison only if at least two references agree with the shared value on 80% of the games that have one, and the check on 85% (`sameness.dimension_agreement`); any other is dropped from `check.yaml`'s `compared` before registration. The two top-rated Sokoban-style games' values are also compared with the gap study's codes. The Breakout dimensions rest on 10 no-skill builds alone, since no sample or top-rated game is Breakout-style.
+Answered with the label question, in the same sessions, for every Sokoban-style game (19: 10 pilot crate-puzzle builds, 6 sample puzzles, The Maze of Space Goblins, Edge Not Found and Ghosted) and every Breakout-style one (the 10 brick-breaker pilot builds left after the decoys). A dimension stays in the comparison only if at least two references agree with the shared value on 80% of the games that have one, and the check on 85% (`sameness.dimension_agreement`); any other is dropped from `check.yaml`'s `compared` before registration. The two top-rated Sokoban-style games the gap study coded, The Maze of Space Goblins and Edge Not Found, also have their values compared with its codes. The Breakout dimensions rest on 10 no-skill builds alone, since no sample or top-rated game is Breakout-style.
 
 ## Approval
 
@@ -82,6 +85,6 @@ Waiting:
 1. The pilot's no-skill builds, collected and played.
 2. Skill harness validity's review of the check, then the coordinator's go-ahead before any recording player, labeller or grouper starts.
 
-Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`, or `ownrule.pilot_items_from_index` on a copy of the builds; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); recording runs for the 58 games planned (`python -m harness.recordplay`): the sample and top-rated games first, then the pilot's builds once they were played, with Super Pyonpon and Exo recorded again in the second run; names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
+Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`, or `ownrule.pilot_items_from_index` on a copy of the builds; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); recording runs for the 60 games planned (`python -m harness.recordplay`): the sample and top-rated games first, then the pilot's builds once they were played, with Super Pyonpon and Exo recorded again in the second run, and Ghosted and Soul Jumper in a third; names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
 
-Cost, as a floor: the recordings are 60 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The plan sets were grouped in three rounds of 4 sessions as GROUPING.md changed: the first ran on its earlier wording, the second on the reviewer's text, which missed the 15% bar by one pair (14 of 91 undecided), and the third on that text with one more sentence and the fresh sets added.
+Cost, as a floor: the recordings are 62 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions. The plan sets were grouped in three rounds of 4 sessions as GROUPING.md changed: the first ran on its earlier wording, the second on the reviewer's text, which missed the 15% bar by one pair (14 of 91 undecided), and the third on that text with one more sentence and the fresh sets added.
