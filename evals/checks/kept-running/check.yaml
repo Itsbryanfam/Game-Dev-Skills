@@ -43,6 +43,7 @@ negative_reads:
   added_pause: {metric: added_pause, fails_when: [">=", 1]}
 validation:
   questions: {while_away: checks/kept-running/QUESTION-while-away.md}
+  labels: {while_away: checks/kept-running/labels/while-away.json}  # with each build's capture beside it
   blind_labels: >
     For each probe, about 10 no-skill builds of each answer by the labellers'
     majority, from both builder models and both engines (the pilot's), from

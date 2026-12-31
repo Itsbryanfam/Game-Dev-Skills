@@ -60,6 +60,7 @@ controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the 
 verdicts:
   pause-when-away:
     check: checks/kept-running
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: null}  # approver: the independent reviewer, pending
     against: [none, placebo-pause-when-away]
     agent_play: left_out  # under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below
   playtest:
@@ -67,6 +68,7 @@ verdicts:
     # prediction does (about 90% without it, 40% or fewer with it): its check is
     # the harness owner's check for pause-when-away.
     check: checks/kept-running
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: null}  # approver: the independent reviewer, pending
     against: [none, placebo-playtest]
     agent_play: "one part, 24 pairs (playtest against none on the signal pairs), only if the one-part set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
   both:

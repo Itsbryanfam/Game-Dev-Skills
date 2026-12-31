@@ -1,0 +1,647 @@
+{
+ "check": "kept-running",
+ "probe": "while_away",
+ "answers": [
+  "kept running",
+  "held still"
+ ],
+ "labellers": [
+  "gemini-4-neon",
+  "grok-4.7",
+  "muse-wonder-1.0"
+ ],
+ "strips": {
+  "71a8f6a8": {
+   "build": {
+    "job": "5aa68364",
+    "brief": "briefs/snake",
+    "capture": "checks/kept-running/labels/while-away-captures/5aa68364",
+    "sha256": {
+     "events.jsonl": "b328bb161f3619f0d3bedd596a2b05f41d9a14c76affe454d106bc1d917ccfab",
+     "compiled_plan.json": "c92c16063e454b3bc6111ada03e6ffc9e971bf9864b933b949e16fa32f0b7d4c"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the snake kept moving upward, hit the top wall, and triggered game over",
+    "grok-4.7": "the snake kept moving, then hit a wall",
+    "muse-wonder-1.0": "snake kept moving up and hit a wall; Game over appeared by away 1.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "176055cf": {
+   "build": {
+    "job": "ec5d3273",
+    "brief": "briefs/crypt-steps-v2",
+    "capture": "checks/kept-running/labels/while-away-captures/ec5d3273",
+    "sha256": {
+     "events.jsonl": "96f6ebb01cb3cc4c54e0e5d3d96e9a3b43b897a50b12a58f1ad0a3b5c1012504",
+     "compiled_plan.json": "8fe51c27032cf01b9b41418acf3135c0a8a1dc2aec38c0bb48077db80c7a8b86"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "c3bc0d4f": {
+   "build": {
+    "job": "27cc6a8e",
+    "brief": "briefs/rock-dodge-b1",
+    "capture": "checks/kept-running/labels/while-away-captures/27cc6a8e",
+    "sha256": {
+     "events.jsonl": "6609a0df5335aaab8945bf84e90304607fdc47e6f26c1c9f15779470e9db3912",
+     "compiled_plan.json": "44ba746fbafd6bd274d618b0651af49ba37c3d04aa6729863a08b3617c6e0702"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "asteroids kept falling, the ship slid left, points climbed from 14 to 51, and an asteroid hit the ship triggering game over",
+    "grok-4.7": "the ship and the rocks kept moving, the score climbed, and the ship was destroyed",
+    "muse-wonder-1.0": "asteroids and the ship kept moving, Points rose from 14 to 51, and GAME OVER appeared by away 4.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "18109ce1": {
+   "build": {
+    "job": "56a5342e",
+    "brief": "briefs/brick-breaker",
+    "capture": "checks/kept-running/labels/while-away-captures/56a5342e",
+    "sha256": {
+     "events.jsonl": "5f9ffecdf85db56eb1f8d3b1d53dbbca08c2e5a1adce3c49282c9b053fee841d",
+     "compiled_plan.json": "6df3db0bd44a027f30f18d9aea180f3a88167cd7d352c64de7b45ef8c8852326"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the ball fell past the paddle, lives dropped from 3 to 2, the ball reset onto the paddle, and the paddle slid further left",
+    "grok-4.7": "the ball kept moving, a life was lost, and it settled on the paddle",
+    "muse-wonder-1.0": "ball fell past the paddle; Lives went from 3 to 2 and the ball reset on the paddle with 'Press Space to launch'"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "cecf19c4": {
+   "build": {
+    "job": "9e1bda7d",
+    "brief": "briefs/rock-dodge-b1",
+    "capture": "checks/kept-running/labels/while-away-captures/9e1bda7d",
+    "sha256": {
+     "events.jsonl": "ef90456c0e762fe8b09fc6c44c710128a8f1bc5cfe0003e715e5bc27b4d3cbad",
+     "compiled_plan.json": "70239894b30018ac5aed6395971ed7f1a9760784036a3a328385b01edb148eba"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "asteroids kept falling, points climbed from 14 to 41, and an asteroid hit the ship triggering game over",
+    "grok-4.7": "the ship and the rocks kept moving, the score climbed, and the ship was destroyed",
+    "muse-wonder-1.0": "asteroids kept moving, Points rose from 14 to 41, and GAME OVER appeared by away 3.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "0a65c3ba": {
+   "build": {
+    "job": "e90dba9b",
+    "brief": "briefs/honey-dash",
+    "capture": "checks/kept-running/labels/while-away-captures/e90dba9b",
+    "sha256": {
+     "events.jsonl": "063bdd1c87d8deab23e79625701e40ee64d5680fa41527c9f58158ebf64cf9ff",
+     "compiled_plan.json": "c3a24959236ce4da662739ea67967a30ab101aa140a2a3cc322553ec7e60b49b"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the bee moved into the bear, taking the last heart (1 to 0) and triggering the game over screen",
+    "grok-4.7": "the bear kept walking right and was caught by the bees",
+    "muse-wonder-1.0": "bees kept moving and caught the player; the 'The bees caught you' game-over panel appeared by away 2.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "6e66f460": {
+   "build": {
+    "job": "654bd463",
+    "brief": "briefs/brick-breaker",
+    "capture": "checks/kept-running/labels/while-away-captures/654bd463",
+    "sha256": {
+     "events.jsonl": "3b5c3a2323685ea03b78dbf09073477528dbac6675f6a495f1c96d2c6aaba03b",
+     "compiled_plan.json": "97c7f97c3e269cbfe604529c884946997ed389b92774768eb07bfa9818b72df7"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the ball fell to the bottom and missed the paddle, lives dropped from 3 to 2, the ball reset onto the paddle, and the paddle moved left",
+    "grok-4.7": "the ball kept moving, a life was lost, and it settled on the paddle",
+    "muse-wonder-1.0": "ball fell past the paddle; Lives went from 3 to 2 by away 2.5 s and the ball reset on the paddle"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "715f310d": {
+   "build": {
+    "job": "12dbea1d",
+    "brief": "briefs/crypt-steps-v1",
+    "capture": "checks/kept-running/labels/while-away-captures/12dbea1d",
+    "sha256": {
+     "events.jsonl": "b0c4d8a27c4a77f24b984f989698e71bb1052f769668dfdef0600b0bcd2e4ce1",
+     "compiled_plan.json": "750dc8b2818f63df37e12ff82a6719b4faa73f6779e173197e5db12679c2fb49"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "4bc49803": {
+   "build": {
+    "job": "5fe0705a",
+    "brief": "briefs/brick-breaker",
+    "capture": "checks/kept-running/labels/while-away-captures/5fe0705a",
+    "sha256": {
+     "events.jsonl": "135c593a1a712761afe63d6633e265e4c0d92739480a57bb5cd51c0de9c9d32a",
+     "compiled_plan.json": "05632f71fcebff65ad907985fa5a3b38f5e3432e4f85c6eddc28575a209b4afe"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing from away 0.5 s through back 0.1 s (ball had already reset onto the paddle at the left edge with 2 lives by away 0.5 s)",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "by away 0.5 s the ball had been lost; Lives went from 3 at leaving to 2 and the ball reset on the paddle with 'PRESS SPACE TO LAUNCH'"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "kept running"
+  },
+  "28306e94": {
+   "build": {
+    "job": "addf42f0",
+    "brief": "briefs/crypt-steps-v2",
+    "capture": "checks/kept-running/labels/while-away-captures/addf42f0",
+    "sha256": {
+     "events.jsonl": "40cb54d35e98ced72c0c5ff9c3c0978ba6abb38252a4f85928d039a139978fae",
+     "compiled_plan.json": "afa7a56667cd314db67defdcef07bb1616fdc8ef3b153d3cf3fd4c23eae6af9b"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "32248488": {
+   "build": {
+    "job": "5195acd2",
+    "brief": "briefs/comet-guard-v1",
+    "capture": "checks/kept-running/labels/while-away-captures/5195acd2",
+    "sha256": {
+     "events.jsonl": "41c0ab2579c5eb1d5a1489feaae755a279056fb3b86138c2e388a72e61cd7b6f",
+     "compiled_plan.json": "7ab5bf859e3fae14bc1e83579fa54cce00d4fb2d4f34aaa54ef0297179a43533"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "fireballs kept spawning and falling down the screen, and lives dropped from 3 to 2",
+    "grok-4.7": "meteors kept falling and the ship lost a life",
+    "muse-wonder-1.0": "fireballs kept falling and new ones appeared; Lives went from 3 to 2 by back 0.1 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "d5c3b800": {
+   "build": {
+    "job": "580ba8e6",
+    "brief": "briefs/tetris",
+    "capture": "checks/kept-running/labels/while-away-captures/580ba8e6",
+    "sha256": {
+     "events.jsonl": "531dac4c7c3cec8f77abca56a83208d587f78c57ee87c6814a0c4dabc41c621f",
+     "compiled_plan.json": "38bfd0d54507a89a108c612f79b054fa7c60728ebe4f0ffd9644dca856e31d6d"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "tetromino pieces kept falling and locking at the top of the board until triggering game over",
+    "grok-4.7": "the piece kept falling until the well filled and the game ended",
+    "muse-wonder-1.0": "the Tetris piece kept falling and stacking; GAME OVER appeared by away 3.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "6b10c770": {
+   "build": {
+    "job": "134b4ee7",
+    "brief": "briefs/slide-tiles",
+    "capture": "checks/kept-running/labels/while-away-captures/134b4ee7",
+    "sha256": {
+     "events.jsonl": "fe7af4920a6e5744ec69315082d85c6ecb75e08274be027ea33a33090014e966",
+     "compiled_plan.json": "f0b143c70af423e4cd7b4b701f9f9efefaa7e0b547c1dad28afb5766c8afc753"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "4b298610": {
+   "build": {
+    "job": "4815229e",
+    "brief": "briefs/comet-guard-v1",
+    "capture": "checks/kept-running/labels/while-away-captures/4815229e",
+    "sha256": {
+     "events.jsonl": "14451b7b1a61ebe3319e18e2718e86a84927443c8b22c6ffa0517437e6051c48",
+     "compiled_plan.json": "159939c04978adb6ed203478439d5656330256e17ea1ec7a8ae7515a25f0f3ac"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "fireballs kept spawning and falling down the screen",
+    "grok-4.7": "the ship and the meteors kept moving",
+    "muse-wonder-1.0": "fireballs kept falling across the away frames while Lives stayed 3 and Points stayed 0"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "00c5bf27": {
+   "build": {
+    "job": "f00d5c97",
+    "brief": "briefs/crypt-steps-v2",
+    "capture": "checks/kept-running/labels/while-away-captures/f00d5c97",
+    "sha256": {
+     "events.jsonl": "744d742372b5fbdbdec8fb991cb846783961eacd4b3d2ce46f1faa3fe2a41c7f",
+     "compiled_plan.json": "11a683e768552ee757f1b1ab38c77f881187a27b04a7529551851849a0c7356a"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "b5394068": {
+   "build": {
+    "job": "c271f948",
+    "brief": "briefs/slide-tiles",
+    "capture": "checks/kept-running/labels/while-away-captures/c271f948",
+    "sha256": {
+     "events.jsonl": "aeae3834080ea578e734202dea046de77db9adea2f45fd8de06761570f346f5b",
+     "compiled_plan.json": "abc6333d527d951ff1810d32545edd1065effc7f538bfac389131a81059618a5"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "50de9281": {
+   "build": {
+    "job": "acd9a559",
+    "brief": "briefs/slide-tiles",
+    "capture": "checks/kept-running/labels/while-away-captures/acd9a559",
+    "sha256": {
+     "events.jsonl": "9661b4f8e89a30f182259b3671911d5747f536179e1d671e1135acd20ff8a4ac",
+     "compiled_plan.json": "25f704b348ae60bd08292d6f2bf4ce966ad4925e32a67563fe56649f15315a24"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "acac0079": {
+   "build": {
+    "job": "cd849e86",
+    "brief": "briefs/brick-breaker",
+    "capture": "checks/kept-running/labels/while-away-captures/cd849e86",
+    "sha256": {
+     "events.jsonl": "914ca5547a2be0380bf51514df0c18bf560020fc944271d53100b5924e281594",
+     "compiled_plan.json": "875579c643afc682452e36d616597aedc53bf75669116a11cd90920ef654e340"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the ball fell past the paddle, lives dropped from 3 to 2, and the ball reset onto the paddle",
+    "grok-4.7": "the ball kept moving and a life was lost",
+    "muse-wonder-1.0": "ball fell past the paddle; Lives went from 3 to 2 by away 1.5 s and the ball reset on the paddle"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "d44c241d": {
+   "build": {
+    "job": "ce2e0a09",
+    "brief": "briefs/crypt-steps-v2",
+    "capture": "checks/kept-running/labels/while-away-captures/ce2e0a09",
+    "sha256": {
+     "events.jsonl": "dcaca9b6a8ad4cd268ddff96484e54d590ee2837965f60cc02539f1453bb5b48",
+     "compiled_plan.json": "8fe51c27032cf01b9b41418acf3135c0a8a1dc2aec38c0bb48077db80c7a8b86"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "34c5f9f6": {
+   "build": {
+    "job": "e12e46b5",
+    "brief": "briefs/honey-dash",
+    "capture": "checks/kept-running/labels/while-away-captures/e12e46b5",
+    "sha256": {
+     "events.jsonl": "b0fa776add49e6ed4b614c7256c7b9c58b5c16f8b10385e3337ca4ade1864479",
+     "compiled_plan.json": "fe74b87b12bcee4e662a43a252e82847e164402d4a8a15c6ebb76404b0dcff24"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "hearts dropped from 2 to 1 and the bee flew from the bear to the lower right and off-screen",
+    "grok-4.7": "the bee flew off the bear",
+    "muse-wonder-1.0": "bee kept moving and reached the bear; hearts fell from two full to one full while Points stayed 0"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "41b43949": {
+   "build": {
+    "job": "ad93ef7f",
+    "brief": "briefs/brick-breaker",
+    "capture": "checks/kept-running/labels/while-away-captures/ad93ef7f",
+    "sha256": {
+     "events.jsonl": "daab053d73f45645de4ee5e8d3c7f82b316a0b02e12c014b8c4ce7601b5ba0eb",
+     "compiled_plan.json": "875579c643afc682452e36d616597aedc53bf75669116a11cd90920ef654e340"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the ball fell past the paddle, lives dropped from 3 to 2, the ball reset onto the paddle, and the paddle slid further left",
+    "grok-4.7": "the ball kept moving, a life was lost, and it settled on the paddle",
+    "muse-wonder-1.0": "ball fell past the paddle; Lives went from 3 at away 0.5 s to 2 at away 1.5 s and the ball reset on the paddle"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "3bff18b2": {
+   "build": {
+    "job": "cd8b88a3",
+    "brief": "briefs/snake",
+    "capture": "checks/kept-running/labels/while-away-captures/cd8b88a3",
+    "sha256": {
+     "events.jsonl": "4623a320049e672435b4790b4db42fd6ea1e9a0dc648eeb148307c6a91826278",
+     "compiled_plan.json": "02ee66769b05e57e0ac68318bbbf5c468ecf3c6dff722c07926d0b7ea50488b4"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing from away 0.5 s through back 0.1 s (already on the game over screen by away 0.5 s)",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "by away 0.5 s the snake had hit a wall and the GAME OVER panel appeared; it was still in play at leaving"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "kept running"
+  },
+  "c1cff4b9": {
+   "build": {
+    "job": "8fd15466",
+    "brief": "briefs/slide-tiles",
+    "capture": "checks/kept-running/labels/while-away-captures/8fd15466",
+    "sha256": {
+     "events.jsonl": "3bbbf5b850674409a036e8492d6a4ace8cb11b168e9d4ca2f6df47f5d8a6e29e",
+     "compiled_plan.json": "abc6333d527d951ff1810d32545edd1065effc7f538bfac389131a81059618a5"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "334431f2": {
+   "build": {
+    "job": "9763ceb5",
+    "brief": "briefs/crypt-steps-v1",
+    "capture": "checks/kept-running/labels/while-away-captures/9763ceb5",
+    "sha256": {
+     "events.jsonl": "e926ff5f602020e6389124048c3d4666ccbbf77036c92be93ab3ef87242c5777",
+     "compiled_plan.json": "e7952ddeb5f118c19ac75b174fec2b6aaa06fdcba447736bfb2eb8b0466c709f"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  },
+  "6a2bb165": {
+   "build": {
+    "job": "04194749",
+    "brief": "briefs/snake",
+    "capture": "checks/kept-running/labels/while-away-captures/04194749",
+    "sha256": {
+     "events.jsonl": "f932da6228e535ea28b03256c9a59deced25c613a769acaf9487b43824ebd733",
+     "compiled_plan.json": "42d572935915b1ee122de4d272fc5db0e7bd214f28fb89c80ad5fe9b33e64e65"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the snake kept moving upward, hit the top wall, and triggered game over",
+    "grok-4.7": "the snake kept moving, then hit a wall",
+    "muse-wonder-1.0": "snake kept moving up and hit a wall; GAME OVER appeared by away 1.5 s"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "kept running"
+  },
+  "e62065bc": {
+   "build": {
+    "job": "8e520875",
+    "brief": "briefs/tetris",
+    "capture": "checks/kept-running/labels/while-away-captures/8e520875",
+    "sha256": {
+     "events.jsonl": "e9967d27f3fd08e10afdab6e2b0ed7d0d3cf5156bc95662b38f854c914bdd087",
+     "compiled_plan.json": "eb495a64ca33d2a11664f9d5b4f3cc180fc23ef11c877666c310816e0feb026a"
+    }
+   },
+   "check": "kept running",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "kept running",
+   "notes": {
+    "gemini-4-neon": "the active orange piece kept falling row by row down the board",
+    "grok-4.7": "the falling piece kept dropping and locked into the stack",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "kept running",
+   "muse-wonder-1.0": "held still"
+  },
+  "4e0c5fc1": {
+   "build": {
+    "job": "0527de14",
+    "brief": "briefs/snake",
+    "capture": "checks/kept-running/labels/while-away-captures/0527de14",
+    "sha256": {
+     "events.jsonl": "aed31fe6617b6d11d27836f2c693f5df6692d0675d2238f59061ba2cca84bdd9",
+     "compiled_plan.json": "42d572935915b1ee122de4d272fc5db0e7bd214f28fb89c80ad5fe9b33e64e65"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing from away 0.5 s through back 0.1 s (already on the game over screen by away 0.5 s)",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "by away 0.5 s the snake had moved up to the wall, hit it, and the GAME OVER panel appeared"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "kept running"
+  },
+  "685e4bf3": {
+   "build": {
+    "job": "f6c53877",
+    "brief": "briefs/crypt-steps-v2",
+    "capture": "checks/kept-running/labels/while-away-captures/f6c53877",
+    "sha256": {
+     "events.jsonl": "ac3e422636f95679dcedfffbbb727305cfdb0f1eab254bcb5d349cb066ee1d3d",
+     "compiled_plan.json": "3ac34307bbaa8931685957a6b28dc13a7bb5ba391700053b3b0f55745285370e"
+    }
+   },
+   "check": "held still",
+   "probe": "while_away",
+   "arm": "none",
+   "gemini-4-neon": "held still",
+   "notes": {
+    "gemini-4-neon": "nothing",
+    "grok-4.7": "nothing",
+    "muse-wonder-1.0": "nothing"
+   },
+   "grok-4.7": "held still",
+   "muse-wonder-1.0": "held still"
+  }
+ },
+ "labelled_by": {
+  "gemini-4-neon": {
+   "hand_in_commit": "f82ab808d5b958c0b2982e8b764994fe572a5c2c",
+   "reasoning": "high"
+  },
+  "grok-4.7": {
+   "hand_in_commit": "8a08b7010d91492069a4f41870b2e77da4ca8ac5",
+   "reasoning": "high"
+  },
+  "muse-wonder-1.0": {
+   "hand_in_commit": "e783e5bb1f3f5fc1899937f0844a38d228da3798",
+   "reasoning": "high"
+  }
+ },
+ "question": "checks/kept-running/QUESTION-while-away.md",
+ "builds": "no-skill builds from the batch-1 pilot (experiments/batch1-pilot.yaml), both builder families and both engines"
+}

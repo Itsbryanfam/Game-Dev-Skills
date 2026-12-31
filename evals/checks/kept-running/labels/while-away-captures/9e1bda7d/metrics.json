@@ -1,0 +1,23 @@
+{
+  "launch_ok": 0.0,
+  "_launch_why": "no play record",
+  "runtime_errors": 0.0,
+  "hooks_ok": 1.0,
+  "frame_time_p99_ms": 16.67000000000553,
+  "frame_time_max_ms": 16.67000000000553,
+  "time_beyond_50ms_ms": 0.0,
+  "frame_cost_p99_ms": 1.1752500000000008,
+  "frame_cost_max_ms": 20.09,
+  "colorfulness": null,
+  "motion_mean": null,
+  "input_latency_ms": 3.5650000000005093,
+  "input_ramp_ms": 16.669999999999163,
+  "input_response_rate": 1.0,
+  "restart_ok": 1.0,
+  "held_move_stopped": 0.0,
+  "survival_s": 3.48294,
+  "progress": 62.0,
+  "moved_while_away": 1.0,
+  "stuck_key_after_return": 0.0,
+  "resumed_on_its_own": 0.0
+}
