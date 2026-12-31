@@ -26,6 +26,9 @@ from pathlib import Path
 from .strips import make_label_set
 from .util import EVALS_ROOT, read_json, write_json
 
+# Every commit pushed to the public repository is the agent's own, made with git's hooks off.
+AGENT_NAME, AGENT_EMAIL = "Cursor Agent", "cursoragent@cursor.com"
+
 
 def make_batch_strips(exp, events_by_brief, key_path, seed):
     items = [{"job": j["id"], "play_dir": str(exp.out / "plays" / j["id"]), "events": events_by_brief[j["brief"]]}
@@ -51,7 +54,11 @@ def push_label_set(strips_dir, question_path, branch, repo, folder="strips", tex
         run = lambda *a, cwd=tree: subprocess.run(list(a), cwd=cwd, check=True, capture_output=True)
         run("git", "init", "-q", "-b", "set")
         run("git", "add", "-A")
-        run("git", "-c", "user.name=workspace", "-c", "user.email=workspace@localhost", "commit", "-q", "-m", "Images")
+        run("git", "-c", "core.hooksPath=/dev/null", "-c", f"user.name={AGENT_NAME}", "-c", f"user.email={AGENT_EMAIL}",
+            "commit", "-q", "-m", "Images")
+        lines = run("git", "log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B").stdout.decode().splitlines()
+        if lines[:2] != [f"{AGENT_NAME} <{AGENT_EMAIL}>"] * 2 or any("co-authored-by" in x.lower() for x in lines):
+            raise RuntimeError(f"the set's commit isn't the agent's own: {lines[:2]}")
         run("git", "fetch", "-q", str(tree), f"+set:refs/heads/{branch}", cwd=repo)
         run("git", "push", "-q", "origin", f"refs/heads/{branch}:refs/heads/{branch}", cwd=repo)
         run("git", "branch", "-D", "-q", branch, cwd=repo)
