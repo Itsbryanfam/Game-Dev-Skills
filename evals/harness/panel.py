@@ -184,7 +184,12 @@ def score_calibration(picks, human, cfg):
     return res
 
 
-def calibration_status(cfg):
+def calibration_status(cfg, ran_models=None):
+    """ran_models: the exact model ids the panel agents ran as (from their run
+    records). A score belongs to exact ids: a "-fast" variant is another set-up."""
+    if ran_models is not None and sorted(set(ran_models)) != sorted(set(cfg["models"])):
+        return {"counted": False, "config": cfg["id"],
+                "why": f"the panel ran as {sorted(set(ran_models))} but the set-up is {cfg['models']}"}
     p = CAL_DIR / f"panel-{cfg['id']}.json"
     if not p.exists():
         return {"counted": False, "why": "no calibration score yet for this panel set-up", "config": cfg["id"]}

@@ -25,7 +25,7 @@ GENERIC_DESCRIPTIONS = [
 def _shape(body: str):
     sections = len(re.findall(r"^##\s", body, flags=re.M))
     bullets = len(re.findall(r"^\s*[-*]\s", body, flags=re.M))
-    return max(sections, 1), max(bullets, 1)
+    return sections, max(bullets, 1)
 
 
 def _eligible(pool, exclude_tags, failure_text=None):
@@ -35,11 +35,17 @@ def _eligible(pool, exclude_tags, failure_text=None):
             if not exclude.intersection(it.get("tags", [])) and not (words & _stems(it["text"]))]
 
 
-# Words too common in game advice to say anything about a particular failure.
-GENERIC_WORDS = {"game", "games", "player", "players", "screen", "make", "build", "code", "time", "work", "keep",
-                 "when", "with", "that", "this", "from", "into", "than", "then", "there", "their", "they", "what",
-                 "about", "after", "before", "within", "without", "every", "each", "some", "more", "most", "less",
-                 "only", "once", "still", "just", "very", "also", "have", "does", "show", "shows", "seen", "sees"}
+# Words too common in English or in game advice to say anything about a
+# particular failure. Fixed here so no skill's author can tune them.
+GENERIC_WORDS = set("""
+game games player players screen make build code time work keep level levels play start back over
+when with that this from into than then there their they them what which while where whose about after before
+within without every each some more most less only once still just very also have does done show shows seen sees
+never ever always again away both other others such same even much many well like would could should might must
+will shall your yours ours here these those being been were what's whatever happen happens happened puts put pass
+passes passed takes take give gives come comes goes going gets get lets let move moves moved look looks thing things
+around through across under above below between because since until upon onto ones one two first last next
+""".split())
 
 
 def _stems(text):
@@ -84,7 +90,8 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     title = "# General practice"
     headings = [h for h in pool["headings"] if h.lower() != title[2:].lower()]
     rng.shuffle(headings)
-    per_section = max(1, round(n_bullets / n_sections))
+    headed = n_sections > 0
+    per_section = max(1, round(n_bullets / n_sections)) if headed else 10**6
 
     # Whole bullets only: a sentence cut mid-way reads as junk and would make
     # the placebo a worse control than generic advice.
@@ -92,7 +99,7 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     unused = list(items)
     text = lambda secs: "\n".join(
         [title, "", opening, ""]
-        + [line for h, bs in secs for line in ([f"## {h}", ""] + [f"- {b}" for b in bs] + [""])]
+        + [line for h, bs in secs for line in (([f"## {h}", ""] if headed else []) + [f"- {b}" for b in bs] + [""])]
     ).strip()
     while unused:
         if not sections or len(sections[-1][1]) >= per_section:
@@ -120,6 +127,8 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
         "exclude_tags": list(exclude_tags or []),
         "excluded_failure_words": sorted(failure_words(failure_text)) if failure_text else [],
         "opening": opening,
+        "sections": [n_sections, len(sections) if headed else 0],
+        "bullets": [n_bullets, sum(len(bs) for _, bs in sections)],
     }
     info["ratio"] = round(info["placebo_render_tokens"] / max(1, info["skill_render_tokens"]), 3)
     return placebo, info

@@ -126,6 +126,8 @@ def test_panel_items_are_blind_both_orders_and_calibration_gates(tmp_path):
     assert panel.x_scores(rows, "prefer") == {"inst1": 1.0}
     cfg = panel.panel_config(["composer-2.5", "claude-sonnet-5-6"], ["gemini-4-neon:average"])
     assert panel.calibration_status(cfg)["counted"] is False
+    mismatch = panel.calibration_status(cfg, ran_models=["composer-2.5-fast", "claude-sonnet-5-6"])
+    assert mismatch["counted"] is False and "composer-2.5-fast" in mismatch["why"]
 
 
 def test_panel_family_check():
