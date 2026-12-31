@@ -484,16 +484,23 @@ RECOGNITION_PROMPT = (
 )
 
 
+def pilot_requests():
+    """The requests whose pilot builds the validation labels
+    (validation-games.yaml). A request genres.yaml maps for a batch, such as
+    brick-breaker-short, doesn't join the frozen list."""
+    return list(read_yaml(CHECK_DIR / "validation-games.yaml")["pilot"]["requests"])
+
+
 def pilot_items(exp):
-    """The pilot's no-skill builds of the check's requests (genres.yaml), as
-    items for make_label_sets: only builds handed in from current cells, since
-    a retired cell's builds (the first wave's Tetris and old crypt-steps
-    requests) are never pooled."""
-    req = genres()["requests"]
+    """The pilot's no-skill builds of the validation's requests
+    (pilot_requests), as items for make_label_sets: only builds handed in from
+    current cells, since a retired cell's builds (the first wave's Tetris and
+    old crypt-steps requests) are never pooled."""
+    req, pilot = genres()["requests"], set(pilot_requests())
     out = []
     for j in exp.jobs():
         cell = exp.cell(j)
-        if cell.get("retired") or j["brief"] not in req or j["arm"] != "none" or not (exp.out / "builds" / j["id"]).exists():
+        if cell.get("retired") or j["brief"] not in pilot or j["arm"] != "none" or not (exp.out / "builds" / j["id"]).exists():
             continue
         out.append({"id": j["id"], "genre": req[j["brief"]], "request": j["brief"], "engine": j["engine"],
                     "model": cell.get("model"), "source": "pilot", "arm": "none"})
@@ -504,10 +511,10 @@ def pilot_items_from_index(records):
     """pilot_items, from the job records that come with a copy of the pilot's
     builds ({"job", "request", "engine", "model", "reasoning", "arm"}, one per
     build folder named by its job)."""
-    req = genres()["requests"]
+    req, pilot = genres()["requests"], set(pilot_requests())
     return [{"id": r["job"], "genre": req[r["request"]], "request": r["request"], "engine": r["engine"],
              "model": r.get("model"), "reasoning": r.get("reasoning"), "source": "pilot", "arm": "none"}
-            for r in records if r.get("arm") == "none" and r.get("request") in req]
+            for r in records if r.get("arm") == "none" and r.get("request") in pilot]
 
 
 def pick_decoys(items, seed=0):

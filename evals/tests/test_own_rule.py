@@ -141,10 +141,24 @@ def test_what_a_labeller_reads_names_no_skill_arm_or_source():
 def test_the_checks_files_parse_and_name_only_current_requests():
     for f in sorted(CHECK.glob("*.yaml")):
         read_yaml(f)
-    games = read_yaml(CHECK / "validation-games.yaml")
-    assert games["pilot"]["requests"] == list(read_yaml(CHECK / "genres.yaml")["requests"])
-    assert read_yaml(CHECK / "check.yaml")["requests"] == {"signal": ["crate-puzzle", "brick-breaker"], "negative": ["snake"]}
+    games, check = read_yaml(CHECK / "validation-games.yaml"), read_yaml(CHECK / "check.yaml")
+    assert check["requests"] == {"signal": ["crate-puzzle", "brick-breaker-short"], "negative": ["snake"]}
+    assert ownrule.pilot_requests() == games["pilot"]["requests"] == ["crate-puzzle", "brick-breaker", "snake"]
+    assert set(read_yaml(CHECK / "genres.yaml")["requests"]) == (
+        set(games["pilot"]["requests"]) | set(check["requests"]["signal"]) | set(check["requests"]["negative"]))
+    assert set(check["matching"]["requests"]) == set(check["requests"]["signal"])
     assert {d["request"] for d in games["decoys"]} <= set(games["pilot"]["requests"])
+
+
+def test_brick_breaker_short_is_brick_breaker_with_a_short_first_level():
+    from harness.briefs import load_brief
+
+    a, b = (load_brief(EVALS_ROOT / "briefs" / name) for name in ("brick-breaker", "brick-breaker-short"))
+    assert b.id == "brick-breaker-short" and b.engines == a.engines == ["browser", "godot"]
+    assert (b.title, b.controls, b.events, b.state, b.input_plan, b.metrics, b.viewport) == (
+        a.title, a.controls, a.events, a.state, a.input_plan, a.metrics, a.viewport)
+    assert b.text == a.text.replace("five short levels.", "five short levels. Level 1 has at most two rows of bricks.", 1)
+    assert ownrule.genres()["requests"]["brick-breaker-short"] == ownrule.genres()["requests"]["brick-breaker"] == "breakout"
 
 
 def test_the_genre_lists_are_the_recounts_for_its_six_genres():
@@ -277,7 +291,8 @@ class PilotExp(FakeExp):
              {"brief_id": "brick-breaker", "engine": "browser", "model": "grok-4.7"},
              {"brief_id": "tetris", "engine": "browser", "model": "grok-4.7", "retired": True},
              {"brief_id": "honey-dash", "engine": "godot", "model": "grok-4.7"},
-             {"brief_id": "snake", "engine": "godot", "model": "claude-sonnet-5-6"}]
+             {"brief_id": "snake", "engine": "godot", "model": "claude-sonnet-5-6"},
+             {"brief_id": "brick-breaker-short", "engine": "browser", "model": "grok-4.7"}]
 
     def __init__(self, out):
         super().__init__(out, [])
@@ -308,7 +323,8 @@ def test_pilot_items_from_a_copy_of_the_builds_keep_only_no_skill_builds_of_the_
                {"job": "a2", "request": "snake", "engine": "godot", "model": "claude-sonnet-5-6", "reasoning": "medium",
                 "arm": "none"},
                {"job": "a3", "request": "tetris", "engine": "browser", "model": "grok-4.7", "arm": "none"},
-               {"job": "a4", "request": "brick-breaker", "engine": "browser", "model": "grok-4.7", "arm": "house-rule"}]
+               {"job": "a4", "request": "brick-breaker", "engine": "browser", "model": "grok-4.7", "arm": "house-rule"},
+               {"job": "a5", "request": "brick-breaker-short", "engine": "godot", "model": "grok-4.7", "arm": "none"}]
     items = ownrule.pilot_items_from_index(records)
     assert [(it["id"], it["genre"], it["reasoning"]) for it in items] == [("a1", "sokoban", "high"), ("a2", "snake", "medium")]
     assert all(it["source"] == "pilot" and it["arm"] == "none" for it in items)
@@ -724,10 +740,10 @@ def test_the_frozen_checklist_and_its_37_dimensions():
 def test_each_request_leaves_out_what_it_sets_and_the_rule_itself():
     assert sameness.compared("crate-puzzle") == ["undo", "level_select", "move_counter", "push_counter",
                                                  "first_level_one_push", "level_names"]
-    assert sameness.compared("brick-breaker") == ["lives", "multi_hit_bricks", "unbreakable_bricks", "power_ups", "multiball",
-                                                  "points_shown", "first_level_plain_rows", "level_names"]
-    assert sameness.compared("snake") is None
-    for request, genre in (("crate-puzzle", "sokoban"), ("brick-breaker", "breakout")):
+    assert sameness.compared("brick-breaker-short") == ["lives", "multi_hit_bricks", "unbreakable_bricks", "power_ups",
+                                                        "multiball", "points_shown", "first_level_plain_rows", "level_names"]
+    assert sameness.compared("snake") is None and sameness.compared("brick-breaker") is None, "the batch's requests only"
+    for request, genre in (("crate-puzzle", "sokoban"), ("brick-breaker-short", "breakout")):
         m = sameness.config()["matching"]["requests"][request]
         assert m["genre"] == genre and "extra_mechanic" in m["left_out"]
         assert set(m["left_out"]) | set(m["compared"]) == set(sameness.dimension_specs(genre))

@@ -9,8 +9,10 @@
 # outside those six; their lists were written in the same form before any
 # build of those requests was seen.
 #
-# `requests` maps a request (evals/briefs) to its genre.
-requests: {crate-puzzle: sokoban, brick-breaker: breakout, snake: snake}
+# `requests` maps a request (evals/briefs) to its genre: the pilot's, which
+# the validation labels, and brick-breaker-short, which the batch builds in
+# place of brick-breaker.
+requests: {crate-puzzle: sokoban, brick-breaker: breakout, brick-breaker-short: breakout, snake: snake}
 genres:
   sokoban:
     label: Sokoban-style puzzle

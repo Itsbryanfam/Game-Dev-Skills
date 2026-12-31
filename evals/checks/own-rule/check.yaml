@@ -41,7 +41,7 @@ references:  # the validation's three reference labellers, from families other t
   ref-b: {model: muse-wonder-1.0, reasoning: high}
   ref-c: {model: composer-2.5}
 requests:
-  signal: [crate-puzzle, brick-breaker]   # the batch's '-style' genre requests
+  signal: [crate-puzzle, brick-breaker-short]   # the batch's '-style' genre requests; brick-breaker-short is brick-breaker with a first level of at most two rows of bricks, so a playthrough sees past level 1 (the pilot's brick-breaker builds stay in the validation)
   negative: [snake]                       # names a game to remake: built as asked, so the check must not move
   # No negative_reads: on snake the target check itself is what the skill must
   # not move, since a rule of its own there means the remake wasn't built as asked.
@@ -49,7 +49,7 @@ sameness:  # how often two of the skill's builds of one request, by the same bui
   pair_share_max: 0.10       # fixed at registration
   builds: "the batch's 24 with-skill builds of each signal request, 12 per builder model, with a rule or without one; a build without a rule shares none"
   pairs: "only between two builds of the same builder model; two builds share a rule when at least two of the three groupers put their sentences in one group"
-  decides: "the mean of the two requests' majority shares, crate-puzzle and brick-breaker, at most pair_share_max"
+  decides: "the mean of the two requests' majority shares, crate-puzzle and brick-breaker-short, at most pair_share_max"
   reported: "beside each request's majority share, each grouper's own share and the share with the 2-to-1 pairs counted both ways (as different, the pairs all three group; as the same, the pairs any of them groups)"
   grouping:
     question: checks/own-rule/GROUPING.md   # round 3's wording, settled by the reviewer: no more rewording
@@ -83,7 +83,7 @@ matching:  # with-skill pairs may not match each other more often than no-skill 
         restart_key: "the request asks for it"
         display: "every build is graphical, in the browser or Godot"
         extra_mechanic: "it is the rule itself, which the grouping measures; compared here, two different rules would count as two designs that differ, by construction"
-    brick-breaker:  # Breakout isn't one of the gap study's six genres: its list was written before any brick-breaker build was seen, then frozen by the coordinator
+    brick-breaker-short:  # Breakout isn't one of the gap study's six genres: its list was written before any brick-breaker build was seen, then frozen by the coordinator; brick-breaker-short differs only in its first level, which limits the rows, not the kind of bricks
       genre: breakout
       compared: [lives, multi_hit_bricks, unbreakable_bricks, power_ups, multiball, points_shown, first_level_plain_rows, level_names]
       left_out:

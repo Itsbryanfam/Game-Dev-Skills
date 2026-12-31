@@ -50,4 +50,4 @@ What this leaves as it is in agent play's kit, with no effect on the recordings:
 
 It relies on agent play as of commit 30499ac: `panel_cmd.plan`, `jobs`, `session_config`, `load_state`, `save_state` and the run's `state.json`; `playkit.segment_prompt` and `rules_text`, and that the prompt holds the rules once; `players.USAGE` and `players.replay(..., every_ms=500)`. A change to any of them needs a matching change here, and `prompt` refuses if the rules can't be found in agent play's prompt.
 
-The builds: every build of crate-puzzle, brick-breaker and snake in every arm of the batch, and for validation the games in `validation-games.yaml`, third-party web builds as `{"fetch": url, "sha256": ...}`.
+The builds: every build of crate-puzzle, brick-breaker-short and snake in every arm of the batch, and for validation the games in `validation-games.yaml`, third-party web builds as `{"fetch": url, "sha256": ...}`.

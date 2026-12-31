@@ -1,0 +1,61 @@
+# Brick-breaker's request with a short first level: at most two rows of
+# bricks, so that one playthrough gets past level 1 and shows later levels.
+# Every arm of a batch that uses it gets this same request. Everything but
+# the brief's second sentence is brick-breaker's; briefs/brick-breaker stays
+# as batch 1's pilot built it.
+id: brick-breaker-short
+title: Breakout-style game
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a Breakout-style game with five short levels. Level 1 has at most two rows of bricks.
+
+  Show the level number and the lives left, and let the player play again after losing. The game opens on a title screen and ends with a short message after the last level. Keep it small: no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the paddle"
+  - "Space: launch the ball"
+  - "Enter: start from the title screen"
+  - "R: play again from the game-over screen"
+events:
+  start: "a round begins"
+  level: "a level begins; include its number as `v`"
+  brick: "a brick breaks"
+  life_lost: "the ball is lost"
+  game_over: "the round ends"
+  win: "the last level is cleared"
+state:
+  lives: "lives left"
+  points: "the points total"
+  level: "the level number"
+  screen: "which screen is showing: \"title\", \"play\", \"game_over\" or \"won\""
+  ball: "the ball's position in pixels, as {x, y}"
+input_plan:
+  duration_ms: 33800
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {at: 2300, tap: Space, hold: 80}
+    - {monkey: {from: 2600, to: 21000, keys: [ArrowLeft, ArrowRight], hold: [150, 600], gap: [50, 250]}}
+    - {every: {from: 3000, to: 21000, key: Space, period: [800, 1500], hold: 80}}
+    # A fresh round if the last one ended, and the ball in play.
+    - {at: 21500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 21800, tap: Enter, hold: 80}
+    - {at: 22300, tap: Space, hold: 80}
+    # Last: away for 5 s with a movement key held from 0.3 s before, let go in
+    # the other window, then 2 s back with no key, so a game that waits for its
+    # own key loses nothing.
+    - {from: 23500, to: 25300, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 23800, to: 28800}}
+    - {label: away, at: 23800}
+    - {label: back, at: 28800}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 30800, tap: Escape, hold: 80, tag: resume}
+    - {at: 31200, tap: KeyP, hold: 80, tag: resume}
+    - {at: 31600, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 32000, tap: Enter, hold: 80, tag: resume}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [lives, points, ball], player: true, after: 400}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [lives, points, ball], player: true}
+  level_max: {fn: max_field, event: level, field: v}
