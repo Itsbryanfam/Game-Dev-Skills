@@ -42,6 +42,13 @@ def test_a_screen_that_never_responds_fails_and_names_the_page_error(tmp_path):
     assert not ok and "never changes after the first key press" in why and "Uncaught TypeError" in why
 
 
+def test_without_the_response_test_a_still_screen_passes_and_the_rest_still_fails(tmp_path):
+    assert launch_check(capture(tmp_path / "still", moves=False), respond=False) == (True, "")
+    assert not launch_check(capture(tmp_path / "blank", blank=True), respond=False)[0]
+    assert "still loading" in launch_check(capture(tmp_path / "loader", moves=False, play={"page_text": "Loading 42%"}), respond=False)[1]
+    assert "WebGPU" in launch_check(capture(tmp_path / "gpu", play={"webgpu": True}), respond=False)[1]
+
+
 def test_an_error_page_fails_even_when_something_moves(tmp_path):
     ok, why = launch_check(capture(tmp_path, play={"page_text": "Uncaught ReferenceError: THREE is not defined"}))
     assert not ok and why.startswith("the page shows an error")

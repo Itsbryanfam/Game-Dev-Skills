@@ -31,8 +31,9 @@ PICK_BAR = 2
 SEGMENTS = {"max_segments": 3, "commands_per_segment": 45, "command_cap_ms": 3000, "game_ms_max": 480000}
 FULL, ONE_PART = SEGMENTS["max_segments"], 1
 DRIVER_FILES = ("players.py", "stepper.py", "playkit.py", "player_probe.js", "webexport.py")
-PROTOCOL = {"panel_cmd": ("MAX_ATTEMPTS", "LOAD_PROBE_MS", "GAME_ACCESS", "PLAY_PY", "load_check", "session_config", "collect",
-                          "game_access", "check", "_advance", "final_score", "part_score"),
+PROTOCOL = {"panel_cmd": ("MAX_ATTEMPTS", "LOAD_PROBE_MS", "RECHECK_LOAD_MS", "GAME_ACCESS", "PLAY_PY", "load_check", "_launch",
+                          "session_config", "collect", "game_access", "check", "_advance", "final_score", "part_score",
+                          "_never_started", "recheck"),
             "panel": ("build_sum", "pair_pick")}
 CAL_DIR = EVALS_ROOT / "calibration"
 
@@ -144,9 +145,12 @@ def score_heldout(results, truth, criteria):
             counted += 1
             counted_right += int(r["pick"] == truth[p]["preferred"])
     n, right = len(dec), agreement_points(results, truth, dec)
+    unmarked = [p for p in dec if not any((results.get(p) or {}).get("load_marks", {}).values())]
     orig = [(t["original"], (results.get(p) or {}).get("original_lean")) for p, t in truth.items()
             if t.get("original") in ("a", "b") and p in results]
     return {**seq, "passed": seq["decision"] == "pass", "decisive": n, "agreement": right / n if n else None,
+            "marked_pairs": n - len(unmarked), "decisive_unmarked": len(unmarked),
+            "agreement_unmarked": agreement_points(results, truth, unmarked) / len(unmarked) if unmarked else None,
             "agreement_lower90": wilson(right, n, 0.90)[0] if n else None, "counted": counted, "counted_right": counted_right,
             "counted_share": counted / n if n else None, "counted_accuracy": counted_right / counted if counted else None,
             "close": len(close), "close_fired": sum(1 for p in close if (results.get(p) or {}).get("pick") in ("a", "b")),
@@ -249,9 +253,12 @@ def stage2_reasons(kind, pref):
 
 
 def verdict_parts(kind):
-    """Parts per playthrough for a skill's agent play: one for a fix skill once the
-    one-part set-up has passed the held-out test, the full depth otherwise."""
-    if kind == "fix" and calibration_status(setup_config(ONE_PART)).get("counted"):
+    """Parts per playthrough for a skill's agent play. A fix skill's players play
+    one part once the one-part set-up has passed the held-out test, and also
+    while no set-up has passed, since nothing they find can count yet. A fix
+    skill otherwise, and a taste skill always, gets the full depth."""
+    if kind == "fix" and (calibration_status(setup_config(ONE_PART)).get("counted")
+                          or not calibration_status(setup_config(FULL)).get("counted")):
         return ONE_PART
     return FULL
 

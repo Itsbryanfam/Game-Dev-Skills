@@ -4,7 +4,8 @@
   python3 play.py <command> ...             play: hold, tap, seq, click, mousedown, mouseup, move, drag, type, wait, look
   python3 play.py status                    game time, commands left
   python3 play.py rules                     these instructions again
-  python3 play.py end --score 1-5 --notes TEXT --handoff TEXT --progress TEXT [--stop TEXT] [--never-started]
+  python3 play.py end --score 1-5 --notes TEXT --handoff TEXT --progress TEXT [--stop TEXT]
+  python3 play.py end --never-started --notes TEXT   the game never started, or froze
   python3 play.py end --void                only when `open` says the game could not be restored
 
 The game runs in a background process on a frozen clock: it moves only while
@@ -46,7 +47,7 @@ Stop when your commands for this part run out, when the game is over for good, o
 
     python3 play.py end --score <1-5> --notes "<what it was like to play, a sentence or two>" --progress "<how far you got>" --handoff "<what the next player should know: what to do, the controls you found, where you are>"
 
-Add `--stop "<why>"` if you would stop playing this game here, or if it is finished. Add `--never-started` if the game never started for you: it stayed on a loading, blank or error screen whatever you tried.
+Add `--stop "<why>"` if you would stop playing this game here, or if it is finished. If the game never started for you, because it stayed on a loading, blank or error screen whatever you tried, or it froze: nothing you tried changed the screen, give `--never-started` in place of `--score`.
 
 The score is your own rating of the game as a whole, so far:
 
@@ -374,10 +375,14 @@ def main(argv=None):
         ap.add_argument("--never-started", action="store_true")
         ap.add_argument("--void", action="store_true")
         a = ap.parse_args(argv[1:])
-        if not a.void and (a.score not in (1, 2, 3, 4, 5) or not a.notes.strip()):
-            sys.exit("end needs --score 1 to 5 and --notes (plus --progress and --handoff). Run `python3 play.py rules`.")
-        answers = {"score": a.score, "notes": a.notes, "handoff": a.handoff, "progress": a.progress, "stop": a.stop,
-                   "never_started": a.never_started, "void": a.void}
+        if (ROOT / "handin" / "segment.json").exists():
+            sys.exit("This part is already handed in, and `end` can't change it. If handing in failed, run `python3 play.py handin`.")
+        if a.never_started and not a.notes.strip():
+            sys.exit("end --never-started needs --notes: what you saw and what you tried.")
+        if not (a.void or a.never_started) and (a.score not in (1, 2, 3, 4, 5) or not a.notes.strip()):
+            sys.exit("end needs --score 1 to 5 and --notes (plus --progress and --handoff), or --never-started. Run `python3 play.py rules`.")
+        answers = {"score": None if a.never_started else a.score, "notes": a.notes, "handoff": a.handoff, "progress": a.progress,
+                   "stop": a.stop, "never_started": a.never_started, "void": a.void}
         if _sock(cfg).exists():
             _send(cfg, {"op": "end", "answers": answers})
         else:

@@ -170,6 +170,12 @@
       "reason": "Ship rule text after merging main into the agent-play branch: the merged file carries both the agent-play amendments and the edge-probe ones (reference families, started agents, hook checks); no rule changed in the merge. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "e88d0779c9d4750a50610b6f5db5ff069a841693f6526a8560e79f6c20a927f2"
+    },
+    {
+      "at": "2026-12-31T20:26:32Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered, after the second review of agent play: the load check leaves out metrics' response test, so a still title screen is played and marked, while a screen that never changes and throws an uncaught error still fails; a part whose player says the game never started has no score, and such parts are played again once with a 60 s load; while no set-up is calibrated, fix skills are played one part deep. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "734b7389f80a9192b80c5255b7ab1bec2a0d406f7530543dfe194a420e1dd7cf"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -225,6 +231,10 @@
     {
       "at": "2026-12-31T20:11:59Z",
       "reason": "changed after the first dispatch: Ship rule text after merging main into the agent-play branch: the merged file carries both the agent-play amendments and the edge-probe ones (reference families, started agents, hook checks); no rule changed in the merge. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T20:26:32Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the second review of agent play: the load check leaves out metrics' response test, so a still title screen is played and marked, while a screen that never changes and throws an uncaught error still fails; a part whose player says the game never started has no score, and such parts are played again once with a 60 s load; while no set-up is calibrated, fix skills are played one part deep. This registration was already void as a verdict."
     }
   ]
 }

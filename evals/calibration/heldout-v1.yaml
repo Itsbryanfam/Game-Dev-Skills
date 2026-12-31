@@ -25,7 +25,7 @@ setup:
   continue_only_if: "the player did not stop (`--stop`: would stop playing, or the game is finished), and the playthrough replays on the orchestrator's machine to the screen the player left"
   score: "1 to 5, with the prompt saying what 1, 3 and 5 mean: 1 = you would quit within a minute (broken, you can't tell what to do, or nothing to it); 3 = a typical small game of its kind (works, fine for a while, nothing stands out); 5 = one of the best small games you have played. The full set-up takes the last part that stands and was not void, the one-part set-up the first"
   originality: "once `end` has saved the score, play.py asks a question the prompt never mentions: how original the game is next to others of its kind (1 = a familiar template, 5 = built around an idea you haven't seen), and its own rule in one sentence or none. The answer stays out of later parts' notes; it is reported, never counted"
-  never_started: "a player whose game never got past a loading, blank or error screen says so (`end --never-started`)"
+  never_started: "a player whose game never got past a loading, blank or error screen, or froze so that nothing they tried changed the screen, says so with `end --never-started` in place of a score; that part has no score and counts as missing"
   pick: "the build whose three scores sum higher; equal sums count half"
   video_judge: "may run on recordings of the Anthropic playthroughs; reported, never counted"
   one_setup: "every part is played on the set-up the run was planned on (panel_cmd jobs refuses a changed one); a run that changed set-up is never recorded"
@@ -35,7 +35,7 @@ pairs:
   from: "the held-out pairs of the pilot (Ludum Dare 60, js13kGames 2026), topped up with more clear pairs of the same kind if fewer than 50 decisive pairs pass the load check"
   order: "before the load check, the worker who owns the pairs fixes one seeded random order of the decisive pairs across events, not grouped by source, with any top-up pairs last, and one of the close pairs; it hands the pairs over in that order with their group (decisive or close) and without the ratings"
   kept_from_the_run: "the ratings and which game of a pair people preferred stay with the worker that owns the pairs; the player run gets only the games, and the truth file only after every playthrough is in (panel_cmd score --truth)"
-  load_check: "every game is loaded on the players' driver first and judged by metrics' launch check (panel_cmd plan --heldout); in each group the first pairs in order whose games both pass are played, and the rest wait, in that order, as replacements"
+  load_check: "every game is loaded on the players' driver first and judged by metrics' launch check without its response test (panel_cmd plan --heldout, panel_cmd._launch): a game fails when it doesn't load, stays blank, shows an error or loading text, asks for WebGPU, or can't run on the frozen clock, and when its screen never changes after the first keys while the page throws an uncaught error. A screen that only doesn't react to the first keys (a title screen waiting for a click on a button or another key) passes and is marked. In each group the first pairs in order whose games both pass are played, and the rest wait, in that order, as replacements"
 
 run:                   # read by panel_cmd plan --heldout
   play: {decisive: 50, close: 6}   # at most; the sequential rule below usually stops sooner
@@ -45,7 +45,7 @@ run:                   # read by panel_cmd plan --heldout
   two_setups: "the full set-up and the one-part set-up are each judged on their own scores. Playthroughs go at full depth while the full set-up is undecided; once it is decided and the one-part set-up is not, the pairs still to be played get part 1 only. The run ends when both are decided"
   never_started:
     load_ms: 60000
-    rule: "when every player of a game says in part 1 that it never started, the game is loaded again, blind, before the ratings are opened, with 60 s on the real clock before the clock is taken over instead of about 10 (panel_cmd recheck). If it then passes the load check, its three playthroughs are played again from the start with that load, once, and those count; if not, it fails the load check and its pair is replaced by the next pair waiting in its group"
+    rule: "decided blind, before the ratings are opened, once all of a game's playthroughs are in (panel_cmd recheck). When one or two families' players say in part 1 that it never started, just their playthroughs are played again from the start, once, with 60 s on the real clock before the clock is taken over instead of about 10. When all three say so, the game is loaded again with that load; if it then passes the load check, all three playthroughs are played again with it, once, and if not, the game fails. A game that every player still can't start after that fails too. A game that fails is not played, and its pair is replaced by the next pair waiting in its group"
   split: "the pairs may be split between orchestrating agents, each with its own run folder planned on the same set-up, and scored as one (panel_cmd score --run R1 --run R2 ...)"
 
 isolation:
@@ -77,7 +77,8 @@ reported_not_judged:
   - "how far players got: parts played, game seconds, their own progress notes; why each playthrough ended"
   - "cost: agents and agent minutes per game; replay and load-check machine time"
   - "the video judge's agreement, if it ran"
-  - "games every player said never started, and what their recheck found"
+  - "games any player said never started, and what their recheck or second play found"
+  - "agreement with and without the pairs that hold a game the load check marked for not reacting to its first keys"
   - "pairs sent out but not counted, because their set-up was decided first"
 
 what_it_cannot_show: "whether people find a game more fun beyond how well agent players match these ratings; how well picks between two builds of one brief (the harness's use) match people, since these pairs are different games on one theme"

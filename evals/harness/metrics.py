@@ -299,17 +299,17 @@ def _responds(play_dir, meta, events):
     return False
 
 
-def launch_check(play_dir):
+def launch_check(play_dir, respond=True):
     """Did the game launch and run? Reads only the capture folder: play.json,
     frames.jsonl with frames/, and events.jsonl, so a capture with no brief or
     input plan can be checked. Returns (ok, why), where why names every reason
     it failed. Fails a build that didn't validate or load, that asked for WebGPU
     (play.json `webgpu`), whose page text (play.json `page_text`, the last of a
     list) shows an error or a loader that never finished, that left fewer than 10
-    frames or a blank screen, or whose screen never changes after the first key
-    press (or at all, in a capture with no press). Page errors (play.json
-    `page_errors`, events of kind `error`) are named when the screen doesn't
-    respond."""
+    frames or a blank screen, or, with respond, whose screen never changes after
+    the first key press (or at all, in a capture with no press). Page errors
+    (play.json `page_errors`, events of kind `error`) are named when the screen
+    doesn't respond."""
     play_dir = Path(play_dir)
     if not (play_dir / "play.json").exists():
         return False, "no play record"
@@ -335,7 +335,7 @@ def launch_check(play_dir):
     stds = [media.frame_std(play_dir / "frames" / f["file"]) for f in _late_sample(meta)]
     if float(np.median(stds)) <= 3.0:
         why.append("the screen is blank")
-    elif not _responds(play_dir, meta, events):
+    elif respond and not _responds(play_dir, meta, events):
         pressed = any(e.get("k") == "input" and e.get("down") for e in events)
         errors = [str(e) for e in play.get("page_errors") or []] + [e.get("text") or "" for e in events if e.get("k") == "error"]
         why.append("the screen never changes" + (" after the first key press" if pressed else "")

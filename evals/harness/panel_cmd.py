@@ -49,7 +49,7 @@ from pathlib import Path
 
 from . import buildref, playkit, sealed
 from . import panel as P
-from .util import EVALS_ROOT, read_json, read_yaml, sha256_bytes, write_json
+from .util import EVALS_ROOT, read_json, read_jsonl, read_yaml, sha256_bytes, write_json
 
 REPO = EVALS_ROOT.parent
 MAX_ATTEMPTS = 3            # a part's first agent and at most two replacements, as for builders
@@ -192,14 +192,38 @@ def load_check(play, out_dir, seed, viewport, takeover_ms=None):
                 "page_text": info.get("page_text", ""), "webgpu": webgpu,
                 "probe_wall_s": round(time.time() - t0, 1), **{k: v for k, v in info.items() if k not in ("page_text", "api")}}
     write_json(out / "play.json", play_rec)
+    ok, why, marks = _launch(out, info)
+    return {"ok": ok, "why": why, "marks": marks,
+            "load": {k: info.get(k) for k in ("load_ok", "load_error", "network_idle", "load_s", "takeover_ms", "takeover_late",
+                                              "chrome", "exception")},
+            "frames": n, "wall_s": round(time.time() - t0, 1)}
+
+
+def _launch(out, info):
+    """metrics' launch check on a load capture, without its response test: a
+    build fails when it didn't load, stays blank, shows an error or loading
+    text, asks for WebGPU, or can't run on the frozen clock, and when its
+    screen never changes after the first keys while the page throws an
+    uncaught error, which is a crash. A screen that only doesn't react to the
+    first keys passes, marked: many games wait on their title screen for a
+    click on a button or another key, and a player says when a game never
+    started (play.py end --never-started)."""
     from . import metrics
 
-    ok, why = metrics.launch_check(out)
+    ok, why = metrics.launch_check(out, respond=False)
+    marks = []
+    if ok:
+        full_ok, full_why = metrics.launch_check(out)
+        if not full_ok:
+            events = read_jsonl(Path(out) / "events.jsonl") if (Path(out) / "events.jsonl").exists() else []
+            thrown = [e.get("text") or "" for e in events if e.get("k") == "error" and not (e.get("text") or "").startswith("console: ")]
+            if thrown:
+                ok, why = False, f"the screen never changes after the first keys and the page threw an uncaught error: {thrown[0][:160]!r}"
+            else:
+                marks.append(full_why)
     if info.get("exception"):
         ok, why = False, info["exception"]
-    return {"ok": ok, "why": why, "load": {k: info.get(k) for k in ("load_ok", "load_error", "network_idle", "load_s", "takeover_ms",
-                                                                       "takeover_late", "chrome", "exception")},
-            "frames": n, "wall_s": round(time.time() - t0, 1)}
+    return ok, why, marks
 
 
 def _load_one(args):
@@ -287,11 +311,11 @@ def _select(pairs, builds, design):
         p.update(status="played", slot=n + 1, stage=_block(design, p.get("group"), n + 1))
 
 
-def _new_sessions(st, bid, stage, takeover_ms=None):
-    """One playthrough per family for a build that has none going."""
-    if any(s["build"] == bid and s["status"] in ("active", "done") for s in st["sessions"].values()):
-        return
-    for fam in st.get("families", P.FAMILIES):
+def _new_sessions(st, bid, stage, takeover_ms=None, families=None):
+    """A playthrough for each family (or each of `families`) that has none going on this build."""
+    for fam in families or st.get("families", P.FAMILIES):
+        if any(s["build"] == bid and s["family"] == fam and s["status"] in ("active", "done") for s in st["sessions"].values()):
+            continue
         token = _id("t")
         s = {"build": bid, "family": fam, "model": P.PLAYER_MODELS[fam], "token": token, "branch": f"cursor/play-{token}{st['suffix']}",
              "status": "active", "stage": stage, "segments": [{"k": 1, "attempts": []}]}
@@ -541,7 +565,7 @@ def collect(run, repo=REPO, workers=3):
                     a.update(status="failed", why="the hand-in is for another playthrough or part")
                     continue
                 ans = rec.get("answers") or {}
-                if rec.get("not_opened") or not (rec.get("commands") or ans.get("void") or rec.get("stalled")):
+                if rec.get("not_opened") or not (rec.get("commands") or ans.get("void") or ans.get("never_started") or rec.get("stalled")):
                     a.update(status="failed", why="handed in without playing: the game was never opened or no command was played")
                     continue
                 a.update(status="collected", answers=ans, commands_log=rec.get("commands", []), final_sig=rec.get("final_sig"),
@@ -683,8 +707,12 @@ def _advance(s, seg, a, parts):
         seg["result"] = {"void": True}
         _end_session(s, f"the game stopped responding with its clock paused in part {k}")
         return
+    if ans.get("never_started"):
+        seg["result"] = {"score": None, "never_started": True, "commands": len(a.get("commands_log", [])),
+                         "game_ms_end": a.get("game_ms_end")}
+        return _end_session(s, f"the player could not start the game, or it froze, in part {k}")
     seg["result"] = {"score": ans.get("score"), "commands": len(a.get("commands_log", [])), "game_ms_end": a.get("game_ms_end"),
-                     "never_started": bool(ans.get("never_started")), "originality": a.get("originality")}
+                     "originality": a.get("originality")}
     if ans.get("stop"):
         return _end_session(s, f"the player stopped in part {k}: {ans['stop']}")
     if k >= parts:
@@ -751,8 +779,10 @@ def _results(states, scorer, done):
                 raise SystemExit(f"pair {p['id']} is in more than one run")
             r = P.pair_pick({f: finals.get((p["a"], f)) for f in P.FAMILIES}, {f: finals.get((p["b"], f)) for f in P.FAMILIES})
             r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
+            r["load_marks"] = {side: st["builds"][p[side]]["load_check"].get("marks") or [] for side in ("a", "b")}
             r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
             r.update(stage=p.get("stage", 1), order=p.get("order"), slot=p.get("slot") or p.get("order"), group=p.get("group"),
+                     sent=p.get("stage", 1) <= st.get("open_stage", 1),
                      complete=all(dones.get((p[side], f)) for side in ("a", "b") for f in st.get("families", P.FAMILIES)))
             orig = {}
             for side in ("a", "b"):
@@ -766,14 +796,30 @@ def _results(states, scorer, done):
 
 
 def _never_started(st):
-    """Builds whose every player said in part 1 that the game never started, not yet rechecked."""
+    """What players' reports of a game that never started (or froze) in part 1
+    call for, once all of a build's playthroughs are done: {build: step}. A
+    report from every family calls for a blind recheck of the game with a
+    longer load; from one or two, for those playthroughs to be played again
+    with it, once. A game that still no player can start after that fails."""
+    played = {p[side] for p in st["pairs"] if p.get("status", "played") == "played" for side in ("a", "b")}
     by = {}
     for s in st["sessions"].values():
-        if _live(s):
+        if _live(s) and s["build"] in played and st["builds"][s["build"]]["load_check"]["ok"]:
             by.setdefault(s["build"], []).append(s)
-    fams = len(st.get("families", P.FAMILIES))
-    return [bid for bid, ss in by.items() if not st["builds"][bid].get("recheck") and len(ss) >= fams
-            and all((s["segments"][0].get("result") or {}).get("never_started") for s in ss)]
+    fams = st.get("families", P.FAMILIES)
+    out = {}
+    for bid, ss in by.items():
+        if len(ss) < len(fams) or any(s["status"] != "done" for s in ss):
+            continue
+        said = sorted(s["family"] for s in ss if (s["segments"][0].get("result") or {}).get("never_started"))
+        if not said:
+            continue
+        if st["builds"][bid].get("restarted"):
+            if len(said) == len(fams):
+                out[bid] = {"step": "fail", "families": said}
+        else:
+            out[bid] = {"step": "recheck" if len(said) == len(fams) else "redo", "families": said}
+    return out
 
 
 def score(run, truth=None, criteria=None, record=False):
@@ -795,7 +841,7 @@ def score(run, truth=None, criteria=None, record=False):
     if parts == P.FULL and one_cfg:
         out["one_part"] = {"setup": one_cfg["id"], "pairs": _results(states, part_score, _part1_done)}
     out["unplayed"] = {p["id"]: p["status"] for s_ in states for p in s_["pairs"] if p.get("status", "played") != "played"}
-    out["never_started_pending"] = [bid for s_ in states for bid in _never_started(s_)]
+    out["never_started_pending"] = {bid: step for s_ in states for bid, step in _never_started(s_).items()}
     if len(runs) > 1:
         out["runs"] = [str(r) for r in runs]
     if truth:
@@ -860,10 +906,11 @@ def look(scores_path, truth, criteria, decided=()):
             continue
         res = {p: r for p, r in block["pairs"].items() if p in tr and all(r["load"].values())}
         seq = P.sequential(res, tr, looks)
-        if seq["decision"] == "continue" and seq["next_look"] and any(r.get("slot", 0) <= seq["next_look"] and not r.get("complete")
-                                                                     for p, r in res.items() if tr[p]["kind"] == "decisive"):
-            raise SystemExit(f"the {name} set-up's next look takes the first {seq['next_look']} decisive pairs, "
-                             f"and only {seq['complete']} are complete: look again when every play of those pairs is in")
+        waiting = [p for p, r in res.items() if seq["decision"] == "continue" and seq["next_look"] and tr[p]["kind"] == "decisive"
+                   and (r.get("slot") or 0) <= seq["next_look"] and r.get("sent", True) and not r.get("complete")]
+        if waiting:
+            raise SystemExit(f"the {name} set-up's next look takes the first {seq['next_look']} decisive pairs, and {len(waiting)} "
+                             "of those already sent out aren't complete: look again when every play of them is in")
         out[name] = seq["decision"]
     return out
 
@@ -908,26 +955,34 @@ def never_started(run):
 
 
 def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
-    """A game every player said never started, loaded again with a longer load
-    on the real clock, before the ratings are opened. If it passes the load
-    check, its playthroughs are played again from the start with that load,
-    once; if not, it fails the load check and its pair is replaced by the next
-    pair waiting in its group."""
+    """Takes the step _never_started calls for, before the ratings are opened.
+    recheck: the game is loaded again with a longer load on the real clock; if
+    it passes the load check, all its playthroughs are played again with that
+    load, and if not, it fails. redo: the playthroughs whose players couldn't
+    start it are played again with that load. fail: no player could start it
+    after that either. A game that fails is not played: its pair is replaced
+    by the next one waiting in its group, if any."""
     run = Path(run)
     st = load_state(run)
-    if bid not in _never_started(st):
-        raise SystemExit(f"{bid} is not a game that every player said never started, or it was rechecked already")
+    step = _never_started(st).get(bid)
+    if not step:
+        raise SystemExit(f"{bid} has no never-started reports waiting (none, its playthroughs aren't all done, or it was rechecked already)")
     b = st["builds"][bid]
-    res = load_check(b["play"], run / "builds" / bid / "recheck", b["seed"], b["viewport"], takeover_ms=load_ms)
-    b["recheck"] = {**res, "load_ms": load_ms, "at": _now()}
     olds = [s for s in st["sessions"].values() if s["build"] == bid and _live(s)]
     stage = min((s.get("stage", 1) for s in olds), default=1)
-    if res["ok"]:
+    res = {"ok": False, "why": "no player could start it, with the longer load either"}
+    if step["step"] == "recheck":
+        res = load_check(b["play"], run / "builds" / bid / "recheck", b["seed"], b["viewport"], takeover_ms=load_ms)
+        b["recheck"] = {**res, "load_ms": load_ms, "at": _now()}
+    if step["step"] == "redo" or (step["step"] == "recheck" and res["ok"]):
+        again = step["families"]
         for s in olds:
-            s["status"] = "redone"
-        _new_sessions(st, bid, stage, takeover_ms=(res.get("load") or {}).get("takeover_ms") or load_ms)
+            if s["family"] in again:
+                s["status"] = "redone"
+        _new_sessions(st, bid, stage, takeover_ms=load_ms, families=again)
+        b["restarted"] = {"families": again, "load_ms": load_ms, "at": _now()}
     else:
-        b["load_check"] = {**b["load_check"], "ok": False, "why": f"failed again with a {load_ms / 1000:.0f} s load: {res['why']}"}
+        b["load_check"] = {**b["load_check"], "ok": False, "why": f"with a {load_ms / 1000:.0f} s load: {res['why']}"}
         for s in olds:
             s["status"] = "dropped"
         for p in st["pairs"]:
@@ -940,8 +995,8 @@ def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
                     for side in ("a", "b"):
                         _new_sessions(st, nxt[side], nxt["stage"])
     save_state(run, st)
-    _log(run, op="recheck", build=bid, ok=res["ok"])
-    return b["recheck"]
+    _log(run, op="recheck", build=bid, step=step["step"], families=step["families"], ok=res.get("ok"))
+    return {"step": step["step"], "families": step["families"], "ok": res.get("ok"), "why": res.get("why")}
 
 
 def _originality_report(pairs):
@@ -964,8 +1019,11 @@ def preference_for(run):
     cal = P.calibration_status(st["setup"], ran)
     if st.get("setup_changes"):
         cal = {"counted": False, "config": st["setup"]["id"], "why": "the set-up changed while the run was played"}
-    return {**P.preference(pairs, cal, parts=st.get("parts", P.FULL)), "run": str(run), "setup": st["setup"]["id"],
-            "originality": _originality_report(pairs)}
+    out = {**P.preference(pairs, cal, parts=st.get("parts", P.FULL)), "run": str(run), "setup": st["setup"]["id"],
+           "originality": _originality_report(pairs)}
+    if out["parts"] == P.ONE_PART and not cal.get("counted"):
+        out["note"] = "one part per player: no agent-play set-up has passed the held-out test, so nothing the players find counts yet"
+    return out
 
 
 def experiment_run_dir(exp, x_arm, y_arm):
@@ -989,8 +1047,10 @@ def preference_for_experiment(exp, x_arm, y_arm):
     d = experiment_run_dir(exp, x_arm, y_arm)
     if not _state_path(d).exists():
         return None
-    if pending(load_state(d)):
-        return {"counted": False, "calibration": {"counted": False, "why": "the agent-play run is not finished"}, "run": str(d)}
+    st = load_state(d)
+    if pending(st) or _never_started(st):
+        why = "the agent-play run is not finished" if pending(st) else "some games' never-started reports wait for panel_cmd recheck"
+        return {"counted": False, "calibration": {"counted": False, "why": why}, "run": str(d)}
     return preference_for(d)
 
 
@@ -1120,6 +1180,8 @@ def _cli_ref(build):
 
 def _progress(out):
     st = load_state(out)
+    if _never_started(st) and not pending(st):
+        return {"status": "waiting for rechecks", "never_started": _never_started(st), "next": "panel_cmd recheck --build B for each"}
     if pending(st):
         return {"status": "waiting for players", "jobs": jobs(out), "next": "start each job as a cloud agent, then started, collect and check"}
     return {"status": "done", **score(out)}

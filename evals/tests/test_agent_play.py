@@ -166,9 +166,11 @@ def test_fix_skills_can_only_be_blocked_and_taste_skills_must_win(tmp_path, monk
     assert P.stage2_reasons(None, None)
 
 
-def test_fix_verdicts_take_one_part_once_that_setup_passed(tmp_path, monkeypatch):
+def test_fix_verdicts_take_one_part_unless_only_the_full_setup_passed(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "CAL_DIR", tmp_path)
-    assert P.verdict_parts("fix") == P.FULL and P.verdict_parts("taste") == P.FULL
+    assert P.verdict_parts("fix") == P.ONE_PART and P.verdict_parts("taste") == P.FULL  # nothing counts yet: save the depth
+    P.record_calibration(P.setup_config(P.FULL), {"passed": True}, {})
+    assert P.verdict_parts("fix") == P.FULL
     P.record_calibration(P.setup_config(P.ONE_PART), {"passed": True}, {})
     assert P.verdict_parts("fix") == P.ONE_PART and P.verdict_parts("taste") == P.FULL
 
@@ -296,7 +298,8 @@ def test_the_prompt_says_nothing_about_the_game():
     assert playkit.reveal(_cfg()["game"]) == {"url": "https://example.com/secret-game/"}
     assert "part 1 of one playthrough" in text and "of at most" not in text  # part 1 is the same whether more parts follow
     assert "quit within a minute" in text and "a typical small game of its kind" in text and "best small games" in text
-    assert "--never-started" in text and "original" not in text.lower()  # the originality question comes only after the score
+    assert "--never-started" in text and "nothing you tried changed the screen" in text
+    assert "original" not in text.lower()  # the originality question comes only after the score
     later = playkit.segment_prompt(_cfg(segment=2, notes=[{"segment": 1, "progress": "level 2", "notes": "fun", "handoff": "jump with Up"}]))
     assert "part 2 of one playthrough" in later and "jump with Up" in later and "level 2" in later
 
@@ -309,8 +312,17 @@ def test_originality_is_asked_after_the_score_and_handed_in_again(tmp_path, monk
                                                           (True, cfg["handin"]))[1])
     with pytest.raises(SystemExit):
         playkit.main(["originality", "--score", "4", "--rule", "x"])  # only once the score is in
+    with pytest.raises(SystemExit):
+        playkit.main(["end", "--never-started"])  # says what was seen and tried
     playkit.main(["end", "--score", "3", "--notes", "n"])  # the game was never opened: no question
     assert "One more question" not in capsys.readouterr().out
+    first = (tmp_path / "handin" / "segment.json").read_text()
+    with pytest.raises(SystemExit):
+        playkit.main(["end", "--score", "5", "--notes", "again"])  # a part handed in can't be overwritten
+    assert (tmp_path / "handin" / "segment.json").read_text() == first
+    (tmp_path / "handin" / "segment.json").unlink()
+    playkit.main(["end", "--never-started", "--score", "1", "--notes", "a black screen whatever I pressed"])
+    assert json.loads((tmp_path / "handin" / "segment.json").read_text())["answers"]["score"] is None  # never started: no score
     (tmp_path / "handin" / "segment.json").write_text(json.dumps({"token": "t0a1b2c3d", "segment": 1, "commands": [{}],
                                                                   "answers": {"score": 3}}))
     assert playkit._after_handin() == playkit.ORIGINALITY
@@ -365,7 +377,16 @@ def test_a_heldout_plan_takes_pairs_in_order_and_sends_them_out_in_blocks(tmp_pa
         panel_cmd.decide(run, {"one_part": "pass"})
 
 
-def test_a_game_no_player_could_start_is_rechecked_before_its_look(tmp_path, monkeypatch):
+def _played(st, said=(), score=3):
+    """Every live playthrough done; those of the builds in `said` (build -> families) never started."""
+    for s in st["sessions"].values():
+        if s["status"] in ("active", "done"):
+            s["status"] = "done"
+            ns = s["family"] in said.get(s["build"], ())
+            s["segments"] = [{"k": 1, "attempts": [], "result": {"score": None if ns else score, "never_started": ns}}]
+
+
+def test_never_started_parts_are_missing_and_played_again_with_a_longer_load(tmp_path, monkeypatch):
     starts = {"now": True}
     monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None:
                         {"ok": starts["now"] or takeover_ms is None, "why": "a loader that never finished",
@@ -374,36 +395,64 @@ def test_a_game_no_player_could_start_is_rechecked_before_its_look(tmp_path, mon
     st = panel_cmd.plan(_url_pairs(tmp_path, [("d1", "decisive"), ("d2", "decisive"), ("d3", "decisive")]), run, "-x", workers=1,
                         heldout=_design(tmp_path, play={"decisive": 2, "close": 0}))
     pairs = {p["id"]: p for p in st["pairs"]}
-    stuck = pairs["d1"]["a"]
-    for s in st["sessions"].values():
-        s["status"] = "done"
-        s["segments"][0]["result"] = {"score": 1 if s["build"] == stuck else 3, "never_started": s["build"] == stuck}
+    every, some, dead = pairs["d1"]["a"], pairs["d1"]["b"], pairs["d2"]["b"]
+    _played(st, {every: P.FAMILIES, some: ("xai",)})
     panel_cmd.save_state(run, st)
-    assert panel_cmd.never_started(run) == [stuck] and panel_cmd.score(run)["never_started_pending"] == [stuck]
+    sc = panel_cmd.score(run)
+    assert sc["pairs"]["d1"]["missing"] and sc["pairs"]["d1"]["sum_a"] is None  # a never-started part has no score
+    assert panel_cmd.never_started(run) == {every: {"step": "recheck", "families": sorted(P.FAMILIES)},
+                                            some: {"step": "redo", "families": ["xai"]}}
     write_json(tmp_path / "truth.json", {"d1": {"preferred": "a", "kind": "decisive"}, "d2": {"preferred": "a", "kind": "decisive"}})
     crit = EVALS_ROOT / "calibration" / "heldout-v1.yaml"
     with pytest.raises(SystemExit, match="never started"):
         panel_cmd.look(run / "score.json", tmp_path / "truth.json", crit)
     with pytest.raises(SystemExit, match="never started"):
         panel_cmd.score(run, tmp_path / "truth.json", crit)
-    assert panel_cmd.recheck(run, stuck)["ok"]  # it starts with a longer load: its playthroughs are played again with it
+    assert panel_cmd.recheck(run, every)["ok"]  # it starts with a longer load: every playthrough is played again with it
+    assert panel_cmd.recheck(run, some)["step"] == "redo"  # only the family that couldn't start it plays again
     st = panel_cmd.load_state(run)
-    fresh = [s for s in st["sessions"].values() if s["build"] == stuck and s["status"] == "active"]
-    assert len(fresh) == 3 and all(s["takeover_ms"] == panel_cmd.RECHECK_LOAD_MS for s in fresh) and panel_cmd.never_started(run) == []
-    starts["now"] = False
-    dead = pairs["d2"]["b"]
-    for s in st["sessions"].values():
-        if s["build"] == dead:
-            s["segments"][0]["result"] = {"score": 1, "never_started": True}
+    fresh = [(s["build"], s["family"]) for s in st["sessions"].values() if s["status"] == "active"]
+    assert sorted(fresh) == sorted([(every, f) for f in P.FAMILIES] + [(some, "xai")])
+    assert all(s["takeover_ms"] == panel_cmd.RECHECK_LOAD_MS for s in st["sessions"].values() if s["status"] == "active")
+    _played(st, {every: P.FAMILIES})  # with the longer load, still no player can start it: it fails, and its pair is replaced
     panel_cmd.save_state(run, st)
-    assert not panel_cmd.recheck(run, dead)["ok"]  # it still doesn't start: its pair is replaced by the next one waiting
+    assert panel_cmd.never_started(run) == {every: {"step": "fail", "families": sorted(P.FAMILIES)}}
+    assert panel_cmd.recheck(run, every)["step"] == "fail"
     st = panel_cmd.load_state(run)
     pairs = {p["id"]: p for p in st["pairs"]}
-    assert pairs["d2"]["status"] == "replaced" and pairs["d2"]["replaced_by"] == "d3"
-    assert pairs["d3"]["status"] == "played" and pairs["d3"]["slot"] == 2
-    assert len([s for s in st["sessions"].values() if s["build"] in (pairs["d3"]["a"], pairs["d3"]["b"])]) == 6
-    with pytest.raises(SystemExit, match="rechecked"):
-        panel_cmd.recheck(run, stuck)
+    assert pairs["d1"]["status"] == "replaced" and pairs["d1"]["replaced_by"] == "d3" and pairs["d3"]["slot"] == 1
+    starts["now"] = False
+    _played(st, {dead: P.FAMILIES})
+    panel_cmd.save_state(run, st)
+    assert not panel_cmd.recheck(run, dead)["ok"]  # its blind recheck fails: the game fails at once
+    st = panel_cmd.load_state(run)
+    assert {p["id"]: p["status"] for p in st["pairs"]}["d2"] == "replaced" and panel_cmd.never_started(run) == {}
+    with pytest.raises(SystemExit, match="no never-started reports"):
+        panel_cmd.recheck(run, every)
+
+
+def test_a_look_waits_only_for_pairs_already_sent_out(tmp_path):
+    res, truth = _heldout(["right"] * 20 + ["wrong"] * 5 + ["right"] * 5, complete=set(range(26, 31)))
+    for r in res.values():
+        r.update(load={"a": True, "b": True}, sent=r["slot"] <= 25)
+    crit = EVALS_ROOT / "calibration" / "heldout-v1.yaml"
+    write_json(tmp_path / "truth.json", truth)
+    write_json(tmp_path / "score.json", {"parts": 1, "pairs": res, "never_started_pending": {}})
+    assert panel_cmd.look(tmp_path / "score.json", tmp_path / "truth.json", crit) == {"one_part": "continue"}
+    for r in res.values():
+        r["sent"] = True  # the next block went out and isn't in yet
+    write_json(tmp_path / "score.json", {"parts": 1, "pairs": res, "never_started_pending": {}})
+    with pytest.raises(SystemExit, match="aren't complete"):
+        panel_cmd.look(tmp_path / "score.json", tmp_path / "truth.json", crit)
+
+
+def test_heldout_agreement_is_reported_without_the_marked_still_titles():
+    crit = read_json_yaml(EVALS_ROOT / "calibration" / "heldout-v1.yaml")["criteria"]
+    res, truth = _heldout(["right"] * 23 + ["wrong"] * 2)
+    for i, r in enumerate(res.values(), 1):
+        r["load_marks"] = {"a": ["the screen never changes after the first key press"] if i > 20 else [], "b": []}
+    m = P.score_heldout(res, truth, crit)
+    assert m["marked_pairs"] == 5 and m["decisive_unmarked"] == 20 and m["agreement_unmarked"] == 1.0 and m["agreement"] == 0.92
 
 
 def test_a_look_tells_only_continue_pass_or_fail(tmp_path):
@@ -419,6 +468,26 @@ def test_a_look_tells_only_continue_pass_or_fail(tmp_path):
     write_json(tmp_path / "score.json", {"parts": 3, "pairs": full, "one_part": {"pairs": one}, "never_started_pending": []})
     with pytest.raises(SystemExit, match="complete"):
         panel_cmd.look(tmp_path / "score.json", tmp_path / "truth.json", crit)
+
+
+def test_a_still_title_screen_passes_the_load_check_marked(tmp_path):
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_launch_check import capture
+
+    ok, why, marks = panel_cmd._launch(capture(tmp_path / "still", moves=False), {})
+    assert ok and why == "" and marks == ["the screen never changes after the first key press"]
+    assert panel_cmd._launch(capture(tmp_path / "moving"), {}) == (True, "", [])
+    ok, why, marks = panel_cmd._launch(capture(tmp_path / "blank", blank=True), {})
+    assert not ok and "blank" in why and marks == []
+    ok, why, _ = panel_cmd._launch(capture(tmp_path / "loader", moves=False, play={"page_text": "Loading 42%"}), {})
+    assert not ok and "still loading" in why
+    ok, why, _ = panel_cmd._launch(capture(tmp_path / "stuck"), {"exception": "the game stopped responding"})
+    assert not ok and "stopped responding" in why
+    crash = capture(tmp_path / "crash", moves=False, events=[{"k": "error", "t": 0.0, "text": "TypeError: cannot read 'x' of undefined"}])
+    ok, why, marks = panel_cmd._launch(crash, {})
+    assert not ok and "uncaught error" in why and marks == []  # no change after the keys and an uncaught error: a crash
+    logged = capture(tmp_path / "logged", moves=False, events=[{"k": "error", "t": 0.0, "text": "console: a sound failed to load"}])
+    assert panel_cmd._launch(logged, {})[0]  # an error it only logged doesn't make a still title screen a crash
 
 
 def test_reading_the_game_itself_excludes_a_player():
@@ -723,16 +792,29 @@ def test_browser_game_inside_an_iframe_plays_on_virtual_time(tmp_path):
         s.close()
 
 
+TITLE_PAGE = """<!doctype html><html><body style="margin:0;background:#235;overflow:hidden">
+<canvas id="c" width="960" height="540" style="display:block"></canvas><script>
+const cv = document.getElementById("c"), c = cv.getContext("2d");
+c.fillStyle = "#235"; c.fillRect(0, 0, 960, 540); c.fillStyle = "#fff"; c.font = "48px sans-serif"; c.fillText("A Title", 380, 200);
+c.fillStyle = "#c33"; c.fillRect(780, 440, 140, 60); c.fillStyle = "#fff"; c.font = "24px sans-serif"; c.fillText("Start", 818, 478);
+cv.addEventListener("click", e => { if (e.offsetX > 780 && e.offsetY > 440) { c.fillStyle = "#3c3"; c.fillRect(0, 0, 960, 540); } });
+</script></body></html>"""
+
+
 @pytest.mark.e2e
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_load_check_passes_a_game_and_fails_a_blank_page(tmp_path):
     ok = panel_cmd.load_check(str(FIXTURE), tmp_path / "ok", 1, [960, 540])
-    assert ok["ok"], ok
+    assert ok["ok"] and ok["marks"] == [], ok
     assert (tmp_path / "ok" / "frames.jsonl").exists() and read_json(tmp_path / "ok" / "play.json")["virtual"]
     (tmp_path / "blank").mkdir()
     (tmp_path / "blank" / "index.html").write_text("<!doctype html><body style='background:#000'></body>")
     bad = panel_cmd.load_check(str(tmp_path / "blank"), tmp_path / "bad", 1, [960, 540])
     assert not bad["ok"]
+    (tmp_path / "title").mkdir()
+    (tmp_path / "title" / "index.html").write_text(TITLE_PAGE)  # waits for a click on its Start button
+    still = panel_cmd.load_check(str(tmp_path / "title"), tmp_path / "still", 1, [960, 540])
+    assert still["ok"] and "never changes" in still["marks"][0], still
 
 
 @pytest.mark.e2e
