@@ -1,7 +1,8 @@
 """Pre-registration. Freezes everything that defines an experiment before it runs:
-the spec (arms, comparisons, run counts), briefs, skills and their predicted
-effects and validated checks, check labels, the placebo pool, the ship rule
-and the harness code. `verify` recomputes the hashes.
+the spec (arms, comparisons, run counts), briefs, the fixtures scripted builds
+copy, skills and their predicted effects and validated checks, check labels,
+the placebo pool, the ship rule and the harness code. `verify` recomputes the
+hashes.
 
 Ship rule v4: any change after the first dispatch voids the verdict. `amend`
 still records the change and its reason, but once a build has been dispatched
@@ -41,12 +42,21 @@ def bundle_of(entries):
     return hashlib.sha256("".join(f"{k}={e['sha256']}\n" for k, e in sorted(entries.items())).encode()).hexdigest()
 
 
+def _hash(path):
+    """A file's sha256, or a fixture folder's over every file a scripted build
+    copies from it (the runner skips Godot's .godot import cache)."""
+    p = Path(path)
+    return sha256_tree(p, skip_dirs=(".godot",)) if p.is_dir() else sha256_file(p)
+
+
 def frozen_files(spec_path):
     spec = read_yaml(spec_path)
     files = {"spec": resolve(spec_path)}
     for c in spec["cells"]:
         b = resolve(c["brief"])
         files[f"brief:{c['brief']}"] = b / "brief.yaml" if b.is_dir() else b
+        if c.get("fixture"):
+            files[f"fixture:{c['fixture']}"] = resolve(c["fixture"])
     for a in spec["arms"]:
         for k in ("skill", "placebo_of"):
             if a.get(k):
@@ -84,7 +94,7 @@ def generated(spec_path):
 
 
 def _entries_now(spec_path):
-    entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()}
+    entries = {k: {"sha256": _hash(v)} for k, v in frozen_files(spec_path).items()}
     entries.update({k: {"sha256": v["sha256"]} for k, v in generated(spec_path).items()})
     return entries
 
@@ -115,7 +125,7 @@ def register(spec_path):
     if path.exists() or _sealed(spec["id"]).exists():
         raise SystemExit(f"{path} exists: an experiment is registered once. Bump the id to change it.")
     files = frozen_files(spec_path)
-    entries = {k: {"path": str(Path(v).relative_to(EVALS_ROOT)), "sha256": sha256_file(v)} for k, v in files.items()}
+    entries = {k: {"path": str(Path(v).relative_to(EVALS_ROOT)), "sha256": _hash(v)} for k, v in files.items()}
     for k, g in generated(spec_path).items():
         author = _author_of(spec_path, g["of"])
         if not g["review"] or not g["review"].get("reviewed_by") or g["review"].get("reviewed_by") == author:
@@ -184,7 +194,7 @@ def amend(spec_path, reason, file_key=None, dispatched_at=None):
     entry = {"at": now_iso(), "reason": reason}
     if file_key:
         entry["file"] = file_key
-        entry["sha256"] = sha256_file(EVALS_ROOT / rec["files"][file_key]["path"])
+        entry["sha256"] = _hash(EVALS_ROOT / rec["files"][file_key]["path"])
     rec.setdefault("amendments", []).append(entry)
     if rec.get("first_dispatch_at"):
         rec.setdefault("void", []).append({"at": entry["at"], "reason": f"changed after the first dispatch: {reason}"})
@@ -203,7 +213,7 @@ def verify(spec_path):
             entries = _entries_now(spec_path)
             same = bundle_of(entries) == rec["bundle_sha256"]
             if not same:
-                entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()
+                entries = {k: {"sha256": _hash(v)} for k, v in frozen_files(spec_path).items()
                            if k != "placebo_reviews"}
                 same = bundle_of(entries) == rec["bundle_sha256"]
         except (FileNotFoundError, OSError):
@@ -222,7 +232,7 @@ def verify(spec_path):
                 changed.append(k)
             continue
         p = EVALS_ROOT / v["path"]
-        now = sha256_file(p) if p.exists() else None
+        now = _hash(p) if p.exists() else None
         if now is None and rec.get("sealed"):
             sealed_missing.append(k)
         elif now != v["sha256"]:

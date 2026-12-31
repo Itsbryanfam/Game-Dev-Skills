@@ -15,6 +15,7 @@ import json
 import os
 import random
 import shutil
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -143,12 +144,18 @@ def prepare(comparisons, sheet_of, brief_of, out_dir, n_sessions=4, seed=0, sess
 
 
 def normalize(v):
-    v = (v or "").strip().lower()
+    """"A", "B" or "same". Anything else is None and is never scored, so a
+    malformed or missing answer can't count as a tie."""
+    if not isinstance(v, str):
+        return None
+    v = v.strip().lower()
     if v in ("a", "game a"):
         return "A"
     if v in ("b", "game b"):
         return "B"
-    return "same"
+    if v == "same":
+        return "same"
+    return None
 
 
 def collect(out_dir):
@@ -173,23 +180,27 @@ def collect(out_dir):
         k = key.get(v.get("item"))
         if k:
             judgments.append({**k, **{dd: normalize(v.get(dd)) for dd in DIMENSIONS}, "reason": v.get("reason", "")})
+    invalid = [f"{j['item']} {d}" for j in judgments for d in DIMENSIONS if j[d] is None]
+    if invalid:
+        print(f"WARNING: {len(invalid)} answers were not A, B or same and are not scored: {', '.join(invalid)}",
+              file=sys.stderr)
     write_json(out_dir / "judgments.json", judgments)
     return judgments, missing
 
 
 def x_scores(judgments, dimension):
-    """Per comparison: x's score in [0, 1] averaged over both orders (order flips are ties)."""
+    """Per comparison: x's score in [0, 1], the mean of its two orders (an order
+    flip is a tie). A comparison without a valid answer in both orders has no
+    score: one order alone carries the position preference the pairing cancels."""
     by = {}
     for j in judgments:
-        v = j[dimension]
-        if v == "same":
-            s = 0.5
-        elif j["order"] == "xy":
-            s = 1.0 if v == "A" else 0.0
-        else:
-            s = 1.0 if v == "B" else 0.0
-        by.setdefault(j["comparison"], []).append(s)
-    return {c: sum(v) / len(v) for c, v in by.items()}
+        v = j.get(dimension)
+        if v not in ("A", "B", "same"):
+            continue
+        s = 0.5 if v == "same" else float((v == "A") == (j["order"] == "xy"))
+        by.setdefault(j["comparison"], {}).setdefault(j["order"], []).append(s)
+    return {c: (sum(o["xy"]) / len(o["xy"]) + sum(o["yx"]) / len(o["yx"])) / 2
+            for c, o in by.items() if o.get("xy") and o.get("yx")}
 
 
 def position_bias(judgments):

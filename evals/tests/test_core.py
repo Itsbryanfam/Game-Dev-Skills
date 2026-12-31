@@ -171,6 +171,48 @@ def test_judge_scores_cancel_position():
     assert s == {"c": 0.5, "d": 1.0}
 
 
+def test_judge_scores_need_both_orders():
+    """One order alone carries the position preference the pairing cancels."""
+    js = [
+        {"comparison": "c", "order": "xy", "overall": "A"},
+        {"comparison": "d", "order": "xy", "overall": "A"},
+        {"comparison": "d", "order": "yx", "overall": None},
+        {"comparison": "e", "order": "xy", "overall": "same"},
+        {"comparison": "e", "order": "yx", "overall": "B"},
+    ]
+    assert judge.x_scores(js, "overall") == {"e": 0.75}
+
+
+def test_invalid_judge_answers_are_not_ties(tmp_path, capsys):
+    assert [judge.normalize(v) for v in ("A", " game b ", "Same", "", None, "tie", "C", 1)] == \
+        ["A", "B", "same", None, None, None, None, None]
+    (tmp_path / "sessions" / "s1").mkdir(parents=True)
+    (tmp_path / "key.json").write_text(json.dumps({"i1": {"item": "i1", "comparison": "c", "order": "xy", "a": "x", "b": "y"}}))
+    (tmp_path / "sessions" / "s1" / "verdicts.json").write_text(
+        json.dumps([{"item": "i1", "overall": "A", "responsiveness": "tie", "clarity": "same"}]))
+    js, _ = judge.collect(tmp_path)
+    assert (js[0]["overall"], js[0]["responsiveness"], js[0]["clarity"], js[0]["polish"]) == ("A", None, "same", None)
+    assert "2 answers were not A, B or same" in capsys.readouterr().err
+
+
+def test_failed_builds_get_a_blank_recording(tmp_path):
+    """judge-prepare copies both sheets of every planned pair, so one failed
+    build used to stop judging for the whole experiment."""
+    from PIL import Image
+
+    exp = Experiment(EVALS_ROOT / "experiments/selftest.yaml", tmp_path)
+    jobs = exp.plan()
+    for j, status in zip(jobs, ["build_error", "dispatched", "built"]):
+        j["status"] = status
+    for j in jobs[3:]:
+        j["status"] = "played"
+    exp.save_jobs(jobs)
+    assert exp.blank_unbuilt() == [jobs[0]["id"], jobs[1]["id"]]
+    for j in jobs[:2]:
+        assert Image.open(tmp_path / "plays" / j["id"] / "sheet.jpg").size == (1480, 400)
+    assert not (tmp_path / "plays" / jobs[2]["id"]).exists()
+
+
 def test_judge_instructions_identical_and_neutral():
     text = judge.instructions()
     for q in judge.DIMENSIONS.values():

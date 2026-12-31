@@ -138,7 +138,11 @@ def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
         for dim in judge_mod.DIMENSIONS:
             sc = judge_mod.x_scores(comp_judg, dim)
             scores = [sc.get(i["id"]) for i in inst]
-            res["judge"][dim] = stats.win_rate(scores, strata, conf=conf)
+            res["judge"][dim] = {**stats.win_rate(scores, strata, conf=conf), "unscored": sum(s is None for s in scores)}
+        unscored = {d: v["unscored"] for d, v in res["judge"].items() if v["unscored"]}
+        if unscored:
+            print(f"WARNING: {comp['id']}: pairs without a valid judge answer in both orders are left out: "
+                  + ", ".join(f"{d} {n} of {len(inst)}" for d, n in unscored.items()), file=sys.stderr)
         overall = judge_mod.x_scores(comp_judg, "overall")
         d_loc = [rows[i["x"]]["loc"] - rows[i["y"]]["loc"] for i in inst if i["id"] in overall]
         w = [overall[i["id"]] for i in inst if i["id"] in overall]

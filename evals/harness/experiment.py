@@ -313,6 +313,20 @@ Your working folder is the repository checkout. Put the finished game in a folde
                         j["status"] = "built" if status == "ok" else f"build_{status}"
                 self.save_jobs(jobs)
 
+    def blank_unbuilt(self):
+        """Builds that failed or never arrived get the blank recording judges see
+        in their place (intention to treat), so judging covers every planned
+        pair. Returns their job ids."""
+        made = []
+        for j in self.jobs():
+            sheet = self.out / "plays" / j["id"] / "sheet.jpg"
+            if j["status"] in ("built", "played") or sheet.exists():
+                continue
+            sheet.parent.mkdir(parents=True, exist_ok=True)
+            media.blank_sheet(sheet, "No game: the build failed or never arrived.")
+            made.append(j["id"])
+        return made
+
     # ---------- play ----------
     def _finished(self, job_id):
         p = self.out / "plays" / job_id / "play.json"

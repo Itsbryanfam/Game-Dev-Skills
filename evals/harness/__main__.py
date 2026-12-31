@@ -119,9 +119,15 @@ def main(argv=None):
         builder_model = exp.spec["builder"].get("model")
         if builder_model:
             judge.check_families(builder_model, spec_j.get("model"))
+        blanked = exp.blank_unbuilt()
+        if blanked:
+            print(f"{len(blanked)} builds failed or never arrived; judges see a blank recording for each", file=sys.stderr)
         comps = []
         for comp in exp.spec.get("comparisons", []):
             comps += [{"id": i["id"], "x": i["x"], "y": i["y"]} for i in analysis.instances_for(exp, comp)]
+        unplayed = sorted({j for c in comps for j in (c["x"], c["y"]) if not (exp.out / "plays" / j / "sheet.jpg").exists()})
+        if unplayed:
+            sys.exit(f"play these builds before judging: {', '.join(unplayed)}")
         jobs = {j["id"]: j for j in exp.jobs()}
         sessions = judge.prepare(
             comps,

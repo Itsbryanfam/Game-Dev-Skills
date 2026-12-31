@@ -60,7 +60,7 @@ def sha256_file(path) -> str:
     return sha256_bytes(Path(path).read_bytes())
 
 
-def sha256_tree(root, patterns=("**/*",)) -> str:
+def sha256_tree(root, patterns=("**/*",), skip_dirs=()) -> str:
     """Stable hash of every file under root (path + content)."""
     root = Path(root)
     h = hashlib.sha256()
@@ -69,7 +69,7 @@ def sha256_tree(root, patterns=("**/*",)) -> str:
         files.update(p for p in root.glob(pat) if p.is_file())
     for p in sorted(files):
         rel = p.relative_to(root).as_posix()
-        if "__pycache__" in rel:
+        if "__pycache__" in rel or set(p.relative_to(root).parts[:-1]) & set(skip_dirs):
             continue
         h.update(rel.encode())
         h.update(b"\0")
