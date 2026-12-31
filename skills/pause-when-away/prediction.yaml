@@ -1,0 +1,26 @@
+# Draft prediction (evals/README.md, "Preregister"). The harness owner writes
+# and validates the check and the requests, because a check's author can't be
+# the skill's author. Registration freezes this file; a change after the first
+# dispatch voids the verdict.
+kind: fix
+hypothesis: >
+  Games built with pause-when-away let go of held input and pause when their
+  window loses focus, and wait for the player's key when it comes back, without
+  changing how they play while focused.
+target_failure:
+  description: >
+    The game keeps running while its window is unfocused: HP, lives, points,
+    timers or positions change while the player is away, or something moves after
+    focus returns before the player presses a key.
+  check: null  # written and validated on blind labels by the harness owner
+  expect: fewer
+  predicted:
+    without_skill: about 80% of builds on real-time requests
+    with_skill: 10% or fewer
+negative_control:
+  request: a turn-based game where nothing happens without input
+  expect: nothing moves and no pause screen is added
+baseline: 5 of 6 agent-made action games, from both model families
+limits: >
+  Key release can't be measured in the browser and Godot runs: in the baseline,
+  keys stuck only in the two Rust games. Until Rust runs, the verdict covers pausing.

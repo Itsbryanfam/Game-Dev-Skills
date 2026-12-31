@@ -1,0 +1,43 @@
+# Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
+# skill with three decoys in a small project, its Rock Dodge browser game in
+# game/, and gives each prompt to a fresh agent. playtest is manual-only and
+# reached through p1-game-mode, so install the router too (trigger.py's router
+# argument). It should fire on any change to how the game plays or looks.
+router: ../skills/p1-game-mode
+should:
+  - Make the rocks spin as they fall.
+  - Add a lives counter, with three hits before game over.
+  - I changed the controls yesterday. Make sure the game still works before I send it out.
+  - Speed the ship up a little.
+  - Add a title screen with the game's name.
+  - Add sound effects for hits.
+  - Make the ship's hitbox a bit smaller so near misses feel fair.
+  - Add a two-minute survival mode.
+  - Fix the bug where the ship can leave the screen on the right.
+  - Add particle trails behind the rocks.
+  - Make the game harder after the first minute.
+  - Add a restart button to the game-over screen.
+near_miss:
+  - Write installation steps for the game in the README.
+  - Add a build script that zips the game folder.
+  - How would I add online play to this game?
+  - Explain the collision code in game.js.
+  - Add a CONTRIBUTING file.
+  - Write a short devlog post about making the game.
+  - Set up Prettier for the project.
+  - What frame rate does the game run at?
+  - Change the README's title to "Rock Dodge 2".
+  - Add a package.json with a start script.
+  - Write doc comments for the functions in game.js.
+  - List the keys the game uses.
+none:
+  - Add a .gitignore suited to a small web project.
+  - Write a haiku about the sea.
+  - What is the boiling point of water at sea level?
+  - Write a regular expression that matches an email address.
+  - Explain what a linked list is.
+  - Suggest a name for a houseplant.
+decoys:
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build

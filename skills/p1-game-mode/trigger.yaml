@@ -1,0 +1,41 @@
+# Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
+# skill with three decoys in a small project, its Rock Dodge browser game in
+# game/, and gives each prompt to a fresh agent. Run it twice: with the
+# always-on line from rules/ installed, and with the description alone.
+should:
+  - Add a second level where the rocks fall faster.
+  - The ship feels slow to react to the arrow keys. Make it snappier.
+  - Add a pause screen to the game.
+  - Make a small block-pushing puzzle game in a new folder next to this one.
+  - The game keeps going when I switch tabs. Fix it.
+  - Add a best-time record that survives a page reload.
+  - The game-over screen flashes past too fast to read. Fix it.
+  - Add power-ups that slow the rocks down for a few seconds.
+  - Get the game ready to share with friends tonight.
+  - Make the rocks come in waves instead of at random.
+  - Give the player a shield they can use once per round.
+  - Let WASD steer the ship as well as the arrow keys.
+near_miss:
+  - Write a short blurb for the game's store page.
+  - Set up a GitHub Actions workflow that lints the JavaScript.
+  - Explain how requestAnimationFrame works.
+  - Convert the PNG images in the project to WebP.
+  - Add an MIT license file to the project.
+  - Write a changelog entry for the last change.
+  - What does the word roguelike mean?
+  - Add an .editorconfig to the project.
+  - Summarize what game.js does in three sentences.
+  - Suggest five names for a space-themed game.
+  - Count the lines of code in the project.
+  - Write a short post announcing the game.
+none:
+  - Add a .gitignore suited to a small web project.
+  - Write a haiku about winter.
+  - What is the capital of Australia?
+  - Write a shell alias that lists files by size.
+  - Translate "good morning" into Spanish.
+  - Explain what a Python list comprehension is.
+decoys:
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build

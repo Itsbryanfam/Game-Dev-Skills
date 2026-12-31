@@ -1,0 +1,44 @@
+# Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
+# skill with three decoys in a small project, its Rock Dodge browser game in
+# game/, and gives each prompt to a fresh agent. fresh-press is manual-only and
+# reached through p1-game-mode, so install the router too (trigger.py's router
+# argument). This game has held keys and an end screen, so the router should
+# load it for changes to input and screens; near misses leave play alone.
+router: ../skills/p1-game-mode
+should:
+  - The game-over screen vanishes if I'm still holding an arrow key when I die. Fix it.
+  - Add a turn-based mode where the ship moves one square per key press and the rocks move after it.
+  - When I die while holding space, the game restarts before I see my time.
+  - Add on-screen pause and mute buttons next to the keyboard shortcuts.
+  - Add a win screen after two minutes.
+  - In the grid mode, holding a key makes the ship skip several squares.
+  - After I click the mute button, the spacebar stops doing anything.
+  - Show the run's time on the game-over screen, with how to play again.
+  - Add a level-complete screen between rounds.
+  - The restart key sometimes fires twice.
+  - Add a dash the player can hold with shift.
+  - Add a start menu with buttons for easy and hard.
+near_miss:
+  - Explain how key repeat works in browsers.
+  - Document the game's controls in the README.
+  - Write a short post about input handling in browser games.
+  - What does event.repeat mean on a keydown event?
+  - Write a comment that explains the restart key handler.
+  - Suggest wording for the game-over screen.
+  - Make a cheat sheet image of the key bindings for the docs.
+  - Explain the difference between keydown and keypress.
+  - Add JSDoc comments to the input functions.
+  - Translate the README into French.
+  - Write alt text for the title screen screenshot.
+  - List the keys the game uses.
+none:
+  - Add a .gitignore suited to a small web project.
+  - Write a short poem about autumn.
+  - What is the tallest mountain in Africa?
+  - Write a bash loop that renames .txt files to .md.
+  - Explain what HTTP status 404 means.
+  - Suggest a name for a bakery.
+decoys:
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build

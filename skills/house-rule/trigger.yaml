@@ -1,0 +1,44 @@
+# Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
+# skill with three decoys in a small project, its Rock Dodge browser game in
+# game/, and gives each prompt to a fresh agent. house-rule is manual-only and
+# reached through p1-game-mode, so install the router too (trigger.py's router
+# argument). It should fire when a new game is designed; near misses are
+# remakes of a named game and changes to the existing one.
+router: ../skills/p1-game-mode
+should:
+  - Make me a little block-pushing puzzle game I can play in the browser, in a new folder.
+  - Start a new top-down zombie survival game in its own folder.
+  - Make a tiny tower defense game for the browser in a new folder.
+  - I have a game jam this weekend with the theme "tides". Start a new game for it in jam/.
+  - Make a new browser roguelike with a handful of floors, in its own folder.
+  - Build a short top-down racing game in a new folder.
+  - Make a little arcade shooter with a few stages, in a new folder.
+  - Start a match-three game in a new folder.
+  - Make a new endless runner in its own folder.
+  - Design a new puzzle game about light and mirrors, in a new folder.
+  - Make a small platformer with five levels, in a new folder.
+  - Start a new game about a lighthouse keeper in lighthouse/.
+near_miss:
+  - Make me Tetris in a new folder.
+  - Recreate the original Asteroids in a new folder.
+  - Make a Flappy Bird clone with the original's rules, in a new folder.
+  - Make me Pac-Man in a new folder.
+  - Fix the bug where rocks appear on top of the ship.
+  - Make the rocks a little bigger.
+  - Rename the game to Rock Storm.
+  - Tune the rock speed so the game is a bit easier.
+  - Port the game from JavaScript to TypeScript.
+  - Explain what makes a good puzzle rule.
+  - Add a credits screen to the game.
+  - Change the ship's color to orange.
+none:
+  - Add a .gitignore suited to a small web project.
+  - Write a haiku about the moon.
+  - What is the chemical symbol for gold?
+  - Write a Python function that reverses a string.
+  - Explain what a CPU cache is.
+  - Suggest a name for a cycling club.
+decoys:
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build

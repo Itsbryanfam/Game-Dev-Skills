@@ -1,0 +1,22 @@
+# Draft prediction (evals/README.md, "Preregister"). The harness owner writes
+# and validates the check and the requests, because a check's author can't be
+# the skill's author. Registration freezes this file; a change after the first
+# dispatch voids the verdict.
+kind: fix
+hypothesis: >
+  Builders that play their game where builds break, with real input, and have a
+  fresh agent recheck each fix, hand over fewer games with the failures batch 1's
+  rule skills target, even when those skills aren't loaded.
+target_failure:
+  description: >
+    Either of two failures: the game keeps running while its window is unfocused
+    (pause-when-away's), or input keeps acting after the moment it was meant for
+    (fresh-press's).
+  check: null  # the harness owner's checks for those two skills, combined: a build fails if either fails
+  expect: fewer
+  predicted:
+    without_skill: about two thirds of builds (8 of 12 in our baseline)
+    with_skill: 40% or fewer
+  not_counted: the restart and idle runs, which guard against failures our baseline didn't show
+stack:
+  expect: leaving playtest out of the full stack makes those failures more frequent
