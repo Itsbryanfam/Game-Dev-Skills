@@ -3,7 +3,7 @@
 Skills picked from their descriptions can fail to load, so p1stack doesn't rely on its router's description. Add this one line where your agent reads it on every request in your game project:
 
 ```text
-Before you make a game in this project, or change how one plays or looks, read the p1-game-mode skill and follow it.
+Before you make or finish a game in this project, or change how one plays or looks, read the p1-game-mode skill and follow it.
 ```
 
 - **Cursor:** copy `p1stack.mdc` from this folder into your project's `.cursor/rules/`. It carries the same line and is always applied.

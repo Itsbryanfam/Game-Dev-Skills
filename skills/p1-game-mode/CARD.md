@@ -6,7 +6,7 @@
 
 **Why it exists.** Skills picked from their descriptions can fail to load. In one public test of pstack's routing, on a small setup of two skills, matching on descriptions picked the pack's own skill 0 of 30 times, while an explicit router picked it 30 of 30 (https://thinhdanggroup.github.io/pstack-skill-router/). pstack's own router is started by hand. And in our baseline, 9 of the 10 games that needed run instructions had them only in the builder's chat reply.
 
-**Use it for** making, changing, fixing or finishing a game, in any engine or language.
+**Use it for** making or finishing a game, or changing how one plays or looks, in any engine or language.
 
 **Not for** work next to a game that doesn't change how it plays or looks: store-page copy, engine questions, CI setup, asset conversion.
 
