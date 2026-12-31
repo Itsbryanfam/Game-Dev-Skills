@@ -296,6 +296,27 @@ def side_effects_v4(rows, inst, family, alpha=0.10):
     return {m: {"p": pvals[m], "p_holm": adj[m]["p_holm"], "moved": adj[m]["reject"]} for m in family}
 
 
+def _reference_family_problems(labels_path, check_model=None):
+    """The reference labels must come from model families other than the
+    check labeller's own, so the check is not validated against itself."""
+    from .judge import model_family
+
+    labellers = read_json(labels_path).get("labellers") or {}
+    check_model = check_model or (labellers.get("check") or {}).get("model")
+    if not check_model:
+        return ["the check labeller's model is not recorded, so its reference labellers' families can't be checked"]
+    own = model_family(check_model)
+    refs = {name: (l or {}).get("model") for name, l in labellers.items() if name != "check"}
+    unknown = sorted(name for name, m in refs.items() if not m)
+    same = sorted(f"{name} ({m})" for name, m in refs.items() if m and model_family(m) == own)
+    out = []
+    if unknown:
+        out.append(f"the models of reference labellers {', '.join(unknown)} are not recorded")
+    if same:
+        out.append(f"reference labels come from the check labeller's own model family ({own}): {', '.join(same)}")
+    return out
+
+
 def _validation_problems(tf, tc):
     """Recompute the check's agreement from its registered labels; the number
     written in prediction.yaml is not trusted."""
@@ -313,7 +334,7 @@ def _validation_problems(tf, tc):
             out.append("fewer than two labellers agree with the shared label often enough; the question is unclear")
         if r["n_unaided"] < 24:
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
-        return out
+        return out + _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
     if chk.get("metric") in ("input_latency_ms", "input_ramp_ms") or chk.get("method") == "hook":
         hv = val.get("hook_validation")
         if not hv:

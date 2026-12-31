@@ -122,6 +122,12 @@
       "reason": "Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void",
       "file": "ship_rule",
       "sha256": "523ceae0df374ca9af4b709a1fd8480aad1474717c5bf2c18428b8814f1d3094"
+    },
+    {
+      "at": "2026-12-31T15:48:04Z",
+      "reason": "Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "e90a4fe0506eee4c9f7a9f234190f1251a5357464f4c93e896edddb3a4389347"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -145,6 +151,10 @@
     {
       "at": "2026-12-31T13:25:04Z",
       "reason": "changed after the first dispatch: Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void"
+    },
+    {
+      "at": "2026-12-31T15:48:04Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void."
     }
   ]
 }

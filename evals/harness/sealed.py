@@ -78,7 +78,9 @@ def verify_copy(branch, dest, repo, files):
 
 def collect_and_delete(branch, paths, dest, repo):
     """Copy a hand-in, verify the copy, then delete the branch from the
-    repository, so later clones never carry it. Returns (files, deleted)."""
+    repository, so later clones never carry it. Returns (files, deleted).
+    A relative dest is taken from the caller's directory, not the repository's."""
+    dest = Path(dest).resolve()
     files = collect_branch(branch, paths, dest, repo)
     ok = verify_copy(branch, dest, repo, files)
     if ok:

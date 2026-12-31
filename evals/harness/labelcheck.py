@@ -4,8 +4,9 @@ about a blind strip of frames around the event (harness/strips.py).
 Validation (ship rule v4, target_check): the check's labels must agree with a
 reference label on at least 0.85 of 24 to 40 builds made without the skill.
 The reference is the majority of three labellers from model families other
-than the skill author's, fixed before their labels are seen; at least two of
-them must agree with that majority on at least 0.80 of builds.
+than the skill author's and the check labeller's own, fixed before their
+labels are seen; at least two of them must agree with that majority on at
+least 0.80 of builds.
 
 In a batch: every played build gets a strip with a fresh id; the strips and
 the question go on a branch of their own; the check labeller labels them as a

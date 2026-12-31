@@ -27,6 +27,7 @@ confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 target_check:  # 0. before a check can decide anything
   written_or_approved_by: "an agent or person other than the skill's author"
   validated_on: "24 to 40 builds made without the skill, each labelled blind from a strip of frames around the event (harness/strips.py) by two labellers from model families other than the author's, or by people"
+  reference_families: "no reference labeller from the check labeller's own model family, so a check is never validated against itself (applies to checks validated from Dec 31, 2026 on; the controls' moment-cut check was validated before it, with gemini-4-neon among its references)"
   agreement_min: 0.85      # check against the labellers' shared label, over every build both labelled the same way
   agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
   position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
