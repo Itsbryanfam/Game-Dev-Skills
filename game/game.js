@@ -38,7 +38,7 @@
   function update(dt) {
     if (state !== "playing") return;
     t += dt;
-    const dir = (held.has("ArrowRight") || held.has("KeyD") ? 1 : 0) - (held.has("ArrowLeft") || held.has("KeyA") ? 1 : 0);
+    const dir = (held.has("ArrowRight") ? 1 : 0) - (held.has("ArrowLeft") ? 1 : 0);
     const target = dir * SHIP_SPEED;
     ship.v += Math.sign(target - ship.v) * Math.min(Math.abs(target - ship.v), (SHIP_SPEED / ACCEL_TIME) * dt);
     ship.x = Math.max(20, ship.x + ship.v * dt);
