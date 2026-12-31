@@ -346,6 +346,35 @@ def test_browser_page_loads_on_the_real_clock_then_the_clock_is_taken_over(tmp_p
         s.close()
 
 
+HANG_PAGE = """<!doctype html><html><body style="margin:0;background:#234"><canvas width="320" height="180"></canvas><script>
+let spin = false;
+document.addEventListener("keydown", () => { spin = true; });
+function loop() { if (spin) { const x = new Uint32Array(1); for (;;) { x[0]++; } } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script></body></html>"""
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
+def test_browser_a_game_that_hangs_with_its_clock_paused_is_stopped_and_fails_the_load_check(tmp_path, monkeypatch):
+    from harness import stepper
+    from harness.adapters.browser import StaticServer
+
+    monkeypatch.setattr(stepper, "STALL_S", 3.0)
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "index.html").write_text(HANG_PAGE)
+    with StaticServer(tmp_path / "site") as srv:
+        s = stepper.open_stepper({"url": srv.url + "/index.html", "viewport": [320, 180]}, tmp_path / "shots", 1)
+        s.start()
+        t0 = time.time()
+        with pytest.raises(stepper.Stalled):
+            s.step([(0, ("down", "Enter")), (60, ("up", "Enter"))], 500)
+        assert time.time() - t0 < 30
+        s.close()
+        res = panel_cmd.load_check({"url": srv.url + "/index.html"}, tmp_path / "lc", 1, [320, 180])
+    assert not res["ok"] and "stopped responding" in res["why"]
+
+
 @pytest.mark.e2e
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_replay_reaches_the_same_screens(tmp_path):

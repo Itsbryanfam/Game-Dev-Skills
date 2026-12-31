@@ -3,7 +3,7 @@
 Cloud agents are the only route (no API keys), and the harness can't start
 them itself, so a run goes in rounds with the agent that orchestrates it:
 
-  plan     --pairs PAIRS.json --run RUN --suffix -b3d2   load-check every build; one playthrough per build and family
+  plan     --pairs PAIRS.json --run RUN --suffix=-b3d2   load-check every build; one playthrough per build and family
   jobs     --run RUN                     the parts ready to start: name, model, branch, prompt (RUN/jobs.json)
   started  --run RUN --job J --agent bc-...   which cloud agent took a job
   collect  --run RUN                     copy each hand-in, verify it, delete its branch, check the playthrough replays

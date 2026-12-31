@@ -104,7 +104,7 @@ Set from the calibration pilot (`internal/calibration/report.md` and its indepen
 Running it (the harness can't start cloud agents itself, so the orchestrating agent starts each job it lists):
 
 ```bash
-python -m harness.panel_cmd plan --pairs PAIRS.json --run RUN --suffix -xxxx   # load checks, playthroughs
+python -m harness.panel_cmd plan --pairs PAIRS.json --run RUN --suffix=-xxxx  # load checks, playthroughs
 python -m harness.panel_cmd jobs --run RUN          # RUN/jobs.json: model, branch, prompt per part to start
 python -m harness.panel_cmd started --run RUN --job J --agent bc-...
 python -m harness.panel_cmd collect --run RUN       # hand-ins copied and their branches deleted; replay checks
