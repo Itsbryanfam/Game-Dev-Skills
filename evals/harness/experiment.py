@@ -147,6 +147,10 @@ class Experiment:
 
 Your working folder is the repository checkout. Put the finished game in a folder named `game/` there; use /tmp for scratch.
 {hand_in}
+
+If you start another agent to help, start it on this machine (`same_vm`), never on a new one, and begin its prompt with this paragraph, word for word:
+
+{started_rule}
 """
 
     def dispatch_sealed(self, repo=None):
@@ -176,7 +180,8 @@ Your working folder is the repository checkout. Put the finished game in a folde
                 continue
             branch = sealed.new_branch()
             text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
-                                              hand_in=sealed.hand_in(branch, "the `game/` folder"))
+                                              hand_in=sealed.hand_in(branch, "the `game/` folder"),
+                                              started_rule=sealed.STARTED_RULE)
             bad = blinding_violations(text)
             if bad:
                 raise SystemExit(f"blinding: sealed prompt for {j['id']} contains {bad}")

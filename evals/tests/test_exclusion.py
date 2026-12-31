@@ -210,6 +210,12 @@ def test_results_of_hidden_calls_are_checked(name, result, rule):
     assert rule in rules(tr(call(name, None, result)), quotes=quotes)
 
 
+def test_a_hidden_call_with_no_recorded_result_still_needs_its_quote():
+    t = tr(call("grep", None))
+    assert rules(t, quotes=None) == ["hidden calls not accounted for"]
+    assert rules(t, quotes="- Grep: `speed` in /workspace/game") == []
+
+
 def test_ordinary_edits_and_searches_pass():
     t = tr(call("search_replace", None, {"resultType": "editFileResult", "value": {"diff": {"chunks": [
         {"diffString": "--- /dev/null\n+++ b//workspace/game/game.js\n@@ -0,0 +2 @@\n+const keys = ['ArrowLeft', 'a'];\n"

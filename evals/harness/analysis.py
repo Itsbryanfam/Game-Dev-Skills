@@ -157,11 +157,35 @@ def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
     return res
 
 
+def _probe_results(metrics, check):
+    return [failed(metrics, {**p, "missing_counts_as_failure": False}) for p in check["probes"].values()]
+
+
+def unmeasured(metrics, check):
+    """True if the check can't be measured on this build. A check made of
+    probes can be measured once any probe fails, or once every probe can."""
+    if check.get("probes"):
+        res = _probe_results(metrics, check)
+        return 1.0 not in res and None in res
+    return metrics.get(check["metric"]) is None
+
+
 def failed(metrics, check):
     """1 if the build shows the target failure, 0 if not. A build the check
     can't measure counts as a failure (ship rule v4); its share per arm is
     guarded separately (missing_rate). Only an explicit
-    missing_counts_as_failure: false gives None."""
+    missing_counts_as_failure: false gives None.
+
+    A check may be made of probes, {name: {metric, fails_when}}: the build
+    fails it if it fails any probe, and each probe's rate is also reported on
+    its own."""
+    if check.get("probes"):
+        res = _probe_results(metrics, check)
+        if 1.0 in res:
+            return 1.0
+        if None in res:
+            return 1.0 if check.get("missing_counts_as_failure", True) else None
+        return 0.0
     v = metrics.get(check["metric"])
     if v is None:
         return 1.0 if check.get("missing_counts_as_failure", True) else None
@@ -191,8 +215,10 @@ def failure_effect(exp, comp, rows, check, conf=0.90):
     eff["unobserved"] = len(dropped)
     eff["dropped"] = dropped
     eff["pairs_planned"] = len(inst)
-    eff["missing_x"] = sum(1 for i in inst if rows[i["x"]]["metrics"].get(check["metric"]) is None)
-    eff["missing_y"] = sum(1 for i in inst if rows[i["y"]]["metrics"].get(check["metric"]) is None)
+    eff["missing_x"] = sum(1 for i in inst if unmeasured(rows[i["x"]]["metrics"], check))
+    eff["missing_y"] = sum(1 for i in inst if unmeasured(rows[i["y"]]["metrics"], check))
+    if check.get("probes"):
+        eff["probes"] = {name: failure_effect(exp, comp, rows, p, conf) for name, p in check["probes"].items()}
     if dropped:
         print(f"WARNING: {comp.get('id', comp)}: {len(dropped)} of {len(inst)} pairs left out of the {check['metric']} check "
               f"because it could not be computed for {', '.join(j for d in dropped for j in d['unobserved_in'])}",

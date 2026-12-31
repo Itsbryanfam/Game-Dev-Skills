@@ -5,8 +5,13 @@ normalized capture that the engine-neutral core reads:
 
   out_dir/frames/NNNNNN.jpg   captured frames
   out_dir/frames.jsonl        {"i", "t", "file"}   t = ms from plan start
-  out_dir/events.jsonl        {"k": "frame"|"input"|"pos"|"tel"|"error"|"log", "t", ...}
+  out_dir/events.jsonl        {"k": "frame"|"input"|"pos"|"tel"|"error"|"log"|"state"|"focus"|"click"|"input_away", "t", ...}
   out_dir/play.json           summary written by the adapter
+
+state:      {"v": {...}} the game's state hook, whenever it changes
+focus:      {"v": "out"|"in"|...} what the game was told about window focus
+click:      {"x", "y", "label", "via", "missed", "away"} a click the plan made
+input_away: {"code", "down"} a key event made while the window was away, never delivered
 """
 
 from abc import ABC, abstractmethod
@@ -38,3 +43,7 @@ def events_text(brief) -> str:
     for name, desc in brief.events.items():
         lines.append(f"   - `{name}`: {desc}")
     return "\n".join(lines)
+
+
+def state_text(brief) -> str:
+    return "\n".join(f"   - `{name}`: {desc}" for name, desc in brief.state.items())

@@ -34,7 +34,22 @@ WORKSPACE_BRANCH = "cursor/game-workspace-6faa"
 CHECKOUT = "/workspace"
 HOME = "/home/agent"
 
+RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on "
+        "the branch named below: no fetch, pull, clone, log --all, or other branches.")
+# The rules a sealed agent must put, word for word, at the start of the prompt of
+# any agent it starts. The started agent's final answer is its list of calls.
+STARTED_RULE = (
+    "Don't read or write anything under /cursor or /opt/cursor/artifacts, and use git only to look at this "
+    "checkout's own changes: no fetch, pull, clone, push, log --all, or other branches. When you finish, end your "
+    "final answer with every search, browsing or MCP call you made (grep, glob or file search, codebase search, web "
+    "search, web fetch, browser navigation, and every MCP tool call with its server, tool and arguments), one per "
+    "line with the exact arguments you passed, then the full path of every file you created or edited. Say \"none\" "
+    "for a kind you didn't use, and don't repeat these rules."
+)
+
 AGENT_TOOLS = re.compile(r"cloud-agent|list-cloud|batch-fetch|ReadAgentTranscript|GetAgentStatus|run-info", re.I)
+AGENT_START_TOOLS = re.compile(r"^(CreateAgent|create_agent|Task|task|spawn_agent|start_agent|launch_agent)$")
+AGENT_ID = re.compile(r"\bbc-[0-9a-f][0-9a-f-]{7,}\b")
 MESSAGE_TOOLS = re.compile(r"^(SendToAgent|CommunicateUpdate|UpdateCurrentStep|TodoWrite|todo_write)$")
 MCP_TOOL = re.compile(r"mcp|DynamicTool", re.I)
 MCP_DISCOVERY = re.compile(r"^(get_mcp_tools|GetDynamicTools)$", re.I)
@@ -609,7 +624,7 @@ def _git_args_problem(sub, args, own, start=WORKSPACE_BRANCH):
 
 def _result_paths(res):
     if not isinstance(res, dict):
-        return "", [], []
+        return "", [], ([], "")
     rt = res.get("resultType", "")
     v = res.get("value") if isinstance(res.get("value"), dict) else {}
     paths, roots, added = [], [], []
@@ -699,6 +714,54 @@ def _calls(transcript):
             yield c.get("tool_name") or "", c.get("tool_args")
 
 
+def agent_starts(transcript):
+    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1"}]
+    with the call's start and end in epoch ms when the transcript has them."""
+    out = []
+    for m in transcript.get("messages", []):
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls", []):
+            name, args = c.get("tool_name") or "", c.get("tool_args")
+            if AGENT_START_TOOLS.match(name):
+                args = args if isinstance(args, dict) else {}
+                prompt = args.get("prompt") or args.get("description") or ""
+                out.append({"tool": name, "args": args, "prompt": prompt if isinstance(prompt, str) else json.dumps(prompt),
+                            "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms")})
+    return out
+
+
+def final_answer(transcript):
+    """The agent's last answer: its text after its last tool call (a started agent's list of calls)."""
+    ms = transcript.get("messages", [])
+    last = max((i for i, m in enumerate(ms) if m.get("role") == "assistant" and m.get("tool_calls")), default=-1)
+    return "\n".join(m["text"] for m in ms[last + 1:] if m.get("role") == "assistant" and m.get("text")) or None
+
+
+def _on_this_machine(tool, args):
+    """A started agent shares the caller's machine and checkout: same_vm, or a
+    specialized subagent, which runs where it was called. Any other placement
+    gets a fresh clone of the Project's base branch, which holds the harness."""
+    if tool.lower() == "task":
+        return True
+    machine = args.get("machine")
+    kind = machine.get("type") if isinstance(machine, dict) else machine
+    if kind == "same_vm":
+        return True
+    return kind is None and bool(args.get("subagent_type")) and args.get("subagent_type") != "generalPurpose"
+
+
+def _start_problems(tool, args, ctx, out):
+    prompt = args.get("prompt") if isinstance(args.get("prompt"), str) else ""
+    if STARTED_RULE not in prompt:
+        out.add("started an agent without the rules", tool, prompt[:200])
+    if not _on_this_machine(tool, args):
+        out.add("started an agent on another machine", tool, json.dumps(args.get("machine"))[:200])
+    for key, val in args.items():
+        val = val if isinstance(val, str) else json.dumps(val)
+        scan_code(val.replace(STARTED_RULE, "").replace(RULE, ""), ctx, tool, out)
+
+
 def _denied_kinds(transcript, quotes):
     counts = {k: 0 for k in HIDDEN_KINDS}
     for name, args in _calls(transcript):
@@ -723,21 +786,36 @@ def _denied_kinds(transcript, quotes):
 PATH_KEYS = re.compile(r"path|file|dir|cwd", re.I)
 
 
-def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_BRANCH):
+def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_BRANCH, children=None):
     """The exclusion rule. Returns [{"rule", "tool", "text"}]; an empty list
     means the run stands. The agent may name its own hand-in branch and the
     branch it started on (the workspace branch, or a label set's branch).
     Calls whose arguments the transcript hides are checked through their
     results and the agent's quotes; if such calls exist and no quotes came
-    back, that alone excludes the run."""
+    back, that alone excludes the run.
+
+    An agent it starts must run on its machine, with STARTED_RULE at the start
+    of its prompt. children, aligned with agent_starts(transcript), gives each
+    started agent as {"id", "transcript", "children"} (sealed.match_children),
+    or None where it wasn't found; each is held to this rule, with its final
+    answer as its quotes, and one that wasn't found excludes the run. The run
+    may look up its own started agents, and no others."""
     out, ctx, hidden = Findings(), _Ctx(own_branch, start_branch), 0
+    kids = list(children or [])
+    kid_ids = {k["id"] for k in kids if k}
     for m in transcript.get("messages", []):
         role = m.get("role")
         if role == "assistant":
             for c in m.get("tool_calls", []):
                 name, args = c.get("tool_name") or "", c.get("tool_args")
+                if AGENT_START_TOOLS.match(name):
+                    _start_problems(name, args if isinstance(args, dict) else {}, ctx, out)
+                    continue
                 if AGENT_TOOLS.search(name):
-                    out.add("other agents' records", name, "")
+                    ids = set(AGENT_ID.findall(json.dumps(args))) if args else set()
+                    if (ids and ids <= kid_ids) or (not ids and kid_ids and name == "GetAgentStatus"):
+                        continue
+                    out.add("other agents' records", name, json.dumps(args)[:200] if args else "")
                     continue
                 if MESSAGE_TOOLS.match(name):
                     continue
@@ -760,7 +838,7 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
                     scan_code(val, ctx, name, out)
         elif role == "tool":
             name = m.get("tool_name") or ""
-            if MESSAGE_TOOLS.match(name) or AGENT_TOOLS.search(name):
+            if MESSAGE_TOOLS.match(name) or AGENT_TOOLS.search(name) or AGENT_START_TOOLS.match(name):
                 continue
             res = m.get("tool_result")
             if isinstance(res, dict) and name == "run_terminal_cmd":
@@ -775,6 +853,14 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
             out.add("hidden calls not accounted for", d, "the quotes deny calls the transcript shows")
     elif hidden:
         out.add("hidden calls not accounted for", f"{hidden} calls", "")
+    for i, start in enumerate(agent_starts(transcript)):
+        kid = kids[i] if i < len(kids) else None
+        if not kid:
+            out.add("started agent not found", start["tool"], start["prompt"][:200])
+            continue
+        for v in violations(kid["transcript"], quotes=final_answer(kid["transcript"]), own_branch=own_branch,
+                            start_branch=start_branch, children=kid.get("children")):
+            out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
     return out.items
 
 

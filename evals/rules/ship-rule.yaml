@@ -27,9 +27,11 @@ confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 target_check:  # 0. before a check can decide anything
   written_or_approved_by: "an agent or person other than the skill's author"
   validated_on: "24 to 40 builds made without the skill, each labelled blind from a strip of frames around the event (harness/strips.py) by two labellers from model families other than the author's, or by people"
+  reference_families: "no reference labeller from the check labeller's own model family, so a check is never validated against itself (applies to checks validated from Dec 31, 2026 on; the controls' moment-cut check was validated before it, with gemini-4-neon among its references)"
   agreement_min: 0.85      # check against the labellers' shared label, over every build both labelled the same way
   agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
   position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
+  hook_checks: "a check the game's hooks measure otherwise (made of probes, or read from the state hook) is validated as a label check is: the hooks' answers against registered blind labels on 24 to 40 no-skill builds; only the position hook is checked against the video instead, and a check with no known method can't be validated"
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
@@ -108,7 +110,8 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
   prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); git only to hand in its own work on the branch named for it"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
-  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records; at most two replacements per job, then a failed build"
+  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records (an agent may look up the agents it started); at most two replacements per job, then a failed build"
+  started_agents: "an agent that a sealed agent starts runs on the same machine, in its checkout, and its prompt begins with the started-agent rules word for word (exclusion.STARTED_RULE); it is found by that prompt among the agents created while the start ran, and held to the same exclusion rule with its final answer as its list of calls. A run whose started agent breaks the rule, runs on another machine, lacks the rules or can't be found is excluded"
   read_as: "shell commands parsed as a shell reads them (redirections, pipes, chains, subshells, substitutions, heredocs, scripts the agent wrote and ran); code in other languages scanned for forbidden paths, URLs, ref names and commands in its strings; the agent's quotes scanned only for forbidden paths, URLs and ref names; results of hidden-argument and MCP calls checked for what they touched (harness/exclusion.py)"
   mcp: "MCP calls count as hidden-argument calls, and the quotes must give each one's server, tool and arguments; the platform can't start agents without the Project's MCP servers"
   exclusions:  # judged before any verdict

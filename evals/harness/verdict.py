@@ -174,9 +174,11 @@ def _failure_on(rows, inst, check):
     y_only = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 1)
     neither = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 0)
     eff = stats.newcombe_paired(both, x_only, y_only, neither)
-    eff["missing_x"] = sum(1 for i in inst if rows[i["x"]]["metrics"].get(check["metric"]) is None)
-    eff["missing_y"] = sum(1 for i in inst if rows[i["y"]]["metrics"].get(check["metric"]) is None)
+    eff["missing_x"] = sum(1 for i in inst if analysis.unmeasured(rows[i["x"]]["metrics"], check))
+    eff["missing_y"] = sum(1 for i in inst if analysis.unmeasured(rows[i["y"]]["metrics"], check))
     eff["pairs"] = len(inst)
+    if check.get("probes"):
+        eff["probes"] = {name: _failure_on(rows, inst, p) for name, p in check["probes"].items()}
     return eff
 
 
@@ -241,7 +243,7 @@ def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
             continue
         d = by.setdefault(j["arm"], {"builds": 0, "missing": 0})
         d["builds"] += 1
-        d["missing"] += int(r["metrics"].get(check["metric"]) is None)
+        d["missing"] += int(analysis.unmeasured(r["metrics"], check))
     b = by.get(base, {"builds": 0, "missing": 0})
     out, holds = {}, []
     for arm, d in sorted(by.items()):
@@ -257,8 +259,8 @@ def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
 
 
 def missing_rate(rows, inst, check):
-    xm = [rows[i["x"]]["metrics"].get(check["metric"]) is None for i in inst]
-    ym = [rows[i["y"]]["metrics"].get(check["metric"]) is None for i in inst]
+    xm = [analysis.unmeasured(rows[i["x"]]["metrics"], check) for i in inst]
+    ym = [analysis.unmeasured(rows[i["y"]]["metrics"], check) for i in inst]
     x_only = sum(1 for a, b in zip(xm, ym) if a and not b)
     y_only = sum(1 for a, b in zip(xm, ym) if b and not a)
     n = len(inst) or 1
@@ -296,13 +298,43 @@ def side_effects_v4(rows, inst, family, alpha=0.10):
     return {m: {"p": pvals[m], "p_holm": adj[m]["p_holm"], "moved": adj[m]["reject"]} for m in family}
 
 
+def _reference_family_problems(labels_path, check_model=None):
+    """The reference labels must come from model families other than the
+    check labeller's own, so the check is not validated against itself."""
+    from .judge import model_family
+
+    labellers = read_json(labels_path).get("labellers") or {}
+    check_model = check_model or (labellers.get("check") or {}).get("model")
+    if not check_model:
+        return ["the check labeller's model is not recorded, so its reference labellers' families can't be checked"]
+    own = model_family(check_model)
+    refs = {name: (l or {}).get("model") for name, l in labellers.items() if name != "check"}
+    unknown = sorted(name for name, m in refs.items() if not m)
+    same = sorted(f"{name} ({m})" for name, m in refs.items() if m and model_family(m) == own)
+    out = []
+    if unknown:
+        out.append(f"the models of reference labellers {', '.join(unknown)} are not recorded")
+    if same:
+        out.append(f"reference labels come from the check labeller's own model family ({own}): {', '.join(same)}")
+    return out
+
+
+POSITION_HOOK_METRICS = ("input_latency_ms", "input_ramp_ms")
+LABELLED_METHODS = ("label", "probes", "state")
+
+
 def _validation_problems(tf, tc):
     """Recompute the check's agreement from its registered labels; the number
-    written in prediction.yaml is not trusted."""
+    written in prediction.yaml is not trusted. A label check, and a check the
+    game's hooks measure (one made of probes, or read from the state hook),
+    needs registered blind labels on at least 24 no-skill builds. Only the
+    position hook is validated against the video instead, and a check with no
+    known method has no validation at all."""
     from .labelcheck import recompute
 
     chk, val = tf["check"], tf.get("validation") or {}
-    if chk.get("method") == "label":
+    method = chk.get("method")
+    if chk.get("probes") or method in LABELLED_METHODS:
         if not val.get("labels"):
             return ["the target check has no registered blind labels"]
         r = recompute(EVALS_ROOT / val["labels"])
@@ -313,8 +345,13 @@ def _validation_problems(tf, tc):
             out.append("fewer than two labellers agree with the shared label often enough; the question is unclear")
         if r["n_unaided"] < 24:
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
+        if method == "label":
+            out += _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
         return out
-    if chk.get("metric") in ("input_latency_ms", "input_ramp_ms") or chk.get("method") == "hook":
+    if chk.get("metric") in POSITION_HOOK_METRICS or method == "hook":
+        if chk.get("metric") not in POSITION_HOOK_METRICS:
+            return [f"the video validates only the position hook; a check on {chk.get('metric')} needs registered blind "
+                    "labels (method probes or state)"]
         hv = val.get("hook_validation")
         if not hv:
             return ["the position hook has not been validated against the video for this check"]
@@ -322,7 +359,8 @@ def _validation_problems(tf, tc):
         s = summarize(EVALS_ROOT / hv)
         if s["agreement"] is None or s["agreement"] < tc["agreement_min"]:
             return [f"the position hook agrees with the video on {s['agreement']} of builds, below {tc['agreement_min']}"]
-    return []
+        return []
+    return [f"the check's method {method!r} has no validation; it must be one of label, probes, state or hook"]
 
 
 def _check_of(skill_dir):
