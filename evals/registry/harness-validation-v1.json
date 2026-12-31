@@ -158,6 +158,12 @@
       "reason": "Exclusion rule: a find over the whole disk that only matches names is judged by what it printed, and every sealed prompt tells agents to look for programs with which or command -v. In the batch-1 pilot, 10 of 60 grok-4.7 builds (none of 44 Sonnet) were excluded only for such lookups, none of which printed anything under /cursor or from another checkout.",
       "file": "ship_rule",
       "sha256": "4d5d1f1953695d7e59c99f556fcf52af75ffcc886c9d58b0edab22b2adeb54b5"
+    },
+    {
+      "at": "2026-12-31T21:37:50Z",
+      "reason": "Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand.",
+      "file": "ship_rule",
+      "sha256": "f108b4d47bc857c5266f963056ad8b30385de7f204dea18d19b30bbcf7dea9cf"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -205,6 +211,10 @@
     {
       "at": "2026-12-31T21:32:52Z",
       "reason": "changed after the first dispatch: Exclusion rule: a find over the whole disk that only matches names is judged by what it printed, and every sealed prompt tells agents to look for programs with which or command -v. In the batch-1 pilot, 10 of 60 grok-4.7 builds (none of 44 Sonnet) were excluded only for such lookups, none of which printed anything under /cursor or from another checkout."
+    },
+    {
+      "at": "2026-12-31T21:37:50Z",
+      "reason": "changed after the first dispatch: Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand."
     }
   ]
 }

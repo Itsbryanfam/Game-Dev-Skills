@@ -100,3 +100,21 @@ def test_a_status_set_while_a_build_plays_stands(planned):
     e.save_jobs(jobs)
     e._mark_played(tetris[0]["id"])
     assert next(j for j in e.jobs() if j["id"] == tetris[0]["id"])["status"] == "played"
+
+
+def test_a_build_the_changed_rule_lets_stand_comes_back(planned):
+    spec, out, _before, tetris = planned
+    e = Experiment(spec, out)
+    jid = tetris[0]["id"]
+    jobs = e.jobs()
+    next(j for j in jobs if j["id"] == jid)["attempts"] = [{"branch": "cursor/w-1-6faa", "at": "t"}]
+    e.save_jobs(jobs)
+    (out / "builds" / jid).mkdir(parents=True)
+    (out / "builds" / jid / "index.html").write_text("<canvas>")
+    found = [{"rule": "filesystem-wide search", "tool": "run_terminal_cmd", "text": "find / -name chrome"}]
+    assert e.record_exclusion(jid, found) == "replace" and not (out / "builds" / jid).exists()
+    assert e.rejudge(jid, []) == "built"
+    j = next(x for x in e.jobs() if x["id"] == jid)
+    assert (out / "builds" / jid / "index.html").exists()
+    assert j["attempts"][-1]["excluded"] is False and j["attempts"][-1]["rejudged"][0]["was"] == found
+    assert e.rejudge(jid, found) == "replace", "and the other way, it is set aside again"

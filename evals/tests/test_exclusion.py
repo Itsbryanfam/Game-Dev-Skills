@@ -332,6 +332,13 @@ def test_it_is_excluded_when_its_output_names_the_store_or_another_checkout(outp
     assert [x["rule"] for x in v] == ["filesystem-wide search"] and "its output names" in v[0]["text"]
 
 
+@pytest.mark.parametrize("cmd", ["locate -i playwright | head -3", "locate --limit=5 -b chrome", "whereis node",
+                                 "whereis -b -B / -f godot"])
+def test_locate_and_whereis_are_judged_by_what_they_printed(cmd):
+    assert rules(looked(cmd)) == []
+    assert rules(looked(cmd, "/cursor/stores/self/node\n")) == ["filesystem-wide search"]
+
+
 def test_its_own_checkout_in_the_output_is_fine():
     assert rules(looked("find / -name game.js", "/agent/repos/Game-Dev-Skills/game/game.js\n")) == []
 
@@ -342,6 +349,11 @@ def test_its_own_checkout_in_the_output_is_fine():
     "find / -name playwright | while read f; do cat \"$f\"; done",
     "find / -name playwright > /tmp/found.txt",
     "find / -name playwright -newer /tmp/x",
+    "find / -name playwright -executable",
+    "find / -name '*.json' -empty",
+    "locate -d /tmp/other.db playwright",
+    "bash -c 'locate playwright'",
+    "bash -c 'whereis -B / -f node'",
     "cat $(find / -name package.json)",
     "bash -c 'find / -name playwright'",
 ])

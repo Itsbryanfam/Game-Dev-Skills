@@ -22,11 +22,13 @@ How each part of a transcript is read:
   - Results of hidden-argument calls (edits, globs, greps) and of every MCP
     call are checked for the paths they touched and the tool an MCP call
     selected. MCP calls count as hidden-argument calls.
-  - A find over the whole disk that only matches names (name, path and type
-    tests, nothing run on what it finds, its output neither saved to a file
-    nor piped into anything but a filter of lines) is judged by what it
-    printed: it stands unless its output names a path under /cursor,
-    /opt/cursor/artifacts or another checkout, or the output never came back.
+  - A name lookup over the whole disk (a find with only name and type tests,
+    a locate, or a whereis) that reads and changes no file, with its output
+    neither saved to a file nor piped into anything but a filter of lines, is
+    judged by what it printed: it stands unless its output names a path under
+    /cursor, /opt/cursor/artifacts or another checkout, or never came back.
+    A whereis that keeps to the system's own folders isn't a whole-disk
+    search, but what it prints is judged the same way.
 """
 
 import json
@@ -122,9 +124,12 @@ PATTERN_OPTS["ack"] = PATTERN_OPTS["ack-grep"] = PATTERN_OPTS["ag"]
 FIND_VALUE_TESTS = {"-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex",
                     "-type", "-xtype", "-maxdepth", "-mindepth"}
 FIND_NAME_ONLY = FIND_VALUE_TESTS | {
-    "-readable", "-executable", "-empty", "-xdev", "-mount", "-depth", "-noleaf", "-ignore_readdir_race",
+    "-xdev", "-mount", "-depth", "-noleaf", "-ignore_readdir_race",
     "-o", "-or", "-a", "-and", "-not", "!", "(", ")", ",", "-print", "-print0", "-prune", "-quit", "-true", "-false"}
-# What may read a name-only find's output: filters of lines, which see only the names.
+LOCATE_FLAGS = {"-i", "--ignore-case", "-b", "--basename", "-w", "--wholename", "-e", "--existing", "-0", "--null",
+                "-c", "--count", "-A", "--all", "-q", "--quiet"}
+LOCATE_VALUE_FLAGS = {"-l", "-n", "--limit", "-r", "--regex", "--regextype"}
+# What may read a name lookup's output: filters of lines, which see only the names.
 LINE_FILTERS = {"head", "tail", "sort", "uniq", "wc", "grep", "egrep", "fgrep", "rg", "cut", "tr", "cat", "nl", "column"}
 OUTPUT_FORBIDDEN = re.compile(r"(?<![\w.~-])/(?:cursor(?![\w.-])|opt/cursor/artifacts(?![\w.-])|agent/repos/[^/\s'\"]+)[^\s'\"]*")
 
@@ -345,6 +350,8 @@ class _Ctx:
                 self.check_argv(sub, [], where, out, depth)
         if name in SEARCH:
             self._search(name, argv, where, out, fed, by_output=by_output)
+        elif name == "whereis":
+            self._whereis(argv, where, out, by_output)
         if name not in TEXT_COMMANDS:
             self._paths(name, argv, where, out)
 
@@ -410,9 +417,22 @@ class _Ctx:
                 scan_code(argv[i + 1], self, where + " (inline code)", out)
                 break
 
+    def _lookup(self, where, argv, out, by_output):
+        """A name lookup over the whole disk stands only on what it printed."""
+        if by_output:
+            self.lookups.setdefault(self.call_id, []).append((where, " ".join(argv)))
+        else:
+            out.add("filesystem-wide search", where, " ".join(argv))
+
+    def _whereis(self, argv, where, out, by_output):
+        if any(_is_wide_root(_resolve(f, self.cwd)) for f in _whereis_folders(argv)):
+            self._lookup(where, argv, out, by_output)
+        elif by_output:
+            self.lookups.setdefault(self.call_id, []).append((where, " ".join(argv)))
+
     def _search(self, name, argv, where, out, fed=False, by_output=False):
         if name in ("locate", "mlocate", "plocate"):
-            out.add("filesystem-wide search", where, " ".join(argv))
+            self._lookup(where, argv, out, by_output and _locate_name_only(argv))
             return
         if _patterns_into_git(name, argv):
             out.add(".git read directly", where, " ".join(argv))
@@ -424,10 +444,7 @@ class _Ctx:
             if path is None and root.startswith("~"):
                 path = HOME
             if _is_wide_root(path):
-                if name == "find" and by_output and _find_name_only(argv):
-                    self.lookups.setdefault(self.call_id, []).append((where, " ".join(argv)))
-                else:
-                    out.add("filesystem-wide search", where, " ".join(argv))
+                self._lookup(where, argv, out, name == "find" and by_output and _find_name_only(argv))
             elif _in_git_dir(path):
                 out.add(".git read directly", where, " ".join(argv))
 
@@ -588,6 +605,33 @@ def _find_name_only(argv):
             return False
         i += 2 if argv[i] in FIND_VALUE_TESTS else 1
     return True
+
+
+def _locate_name_only(argv):
+    """A locate given only names and options about how to match them."""
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a.split("=", 1)[0] in LOCATE_VALUE_FLAGS:
+            i += 1 if "=" in a else 2
+            continue
+        if a.startswith("-") and a not in LOCATE_FLAGS:
+            return False
+        i += 1
+    return True
+
+
+def _whereis_folders(argv):
+    """The folders a whereis was told to look in with -B, -M or -S."""
+    folders, taking = [], False
+    for a in argv[1:]:
+        if a in ("-B", "-M", "-S"):
+            taking = True
+        elif a == "-f" or a.startswith("-"):
+            taking = a != "-f" and taking
+        elif taking:
+            folders.append(a)
+    return folders
 
 
 def _lookup_output_problem(res):

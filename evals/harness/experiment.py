@@ -291,6 +291,28 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         self.save_jobs(jobs)
         return j["status"]
 
+    def rejudge(self, job_id, found):
+        """The exclusion rule's verdict on a job's latest attempt once more,
+        after the rule changed. A build that now stands comes back from
+        excluded/ as played or built, with the reasons it was excluded for
+        kept on the attempt; one that no longer stands is set aside as
+        record_exclusion does."""
+        jobs = self.jobs()
+        j = next(x for x in jobs if x["id"] == job_id)
+        attempt = j["attempts"][-1]
+        if found and not attempt.get("excluded"):
+            return self.record_exclusion(job_id, found)
+        if attempt.get("excluded") and not found:
+            src = self.out / "excluded" / f"{j['id']}-{len(j['attempts'])}"
+            if src.exists() and not (self.out / "builds" / j["id"]).exists():
+                shutil.move(str(src), str(self.out / "builds" / j["id"]))
+            attempt.setdefault("rejudged", []).append({"at": now_iso(), "was": attempt.get("exclusion_reasons", [])})
+            attempt["excluded"] = False
+            j["status"] = "played" if self._finished(j["id"]) else "built"
+        attempt["exclusion_reasons"] = found
+        self.save_jobs(jobs)
+        return j["status"]
+
     def exclusions_by_arm(self):
         rows = {}
         for j in self.jobs():
