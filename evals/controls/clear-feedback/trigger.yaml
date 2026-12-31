@@ -19,6 +19,6 @@ none:
   - Add a .gitignore suited to a small web project.
   - Tidy up the comments in the game code.
 decoys:
-  - trigger-decoys/level-pacing
-  - trigger-decoys/menu-flow
-  - trigger-decoys/sound-mix
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build
