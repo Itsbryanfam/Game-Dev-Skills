@@ -3,13 +3,19 @@
 Cloud agents are the only route (no API keys), and the harness can't start
 them itself, so a run goes in rounds with the agent that orchestrates it:
 
-  plan     --pairs PAIRS.json --run RUN --suffix=-b3d2   load-check every build; one playthrough per build and family
+  plan     --pairs PAIRS.json --run RUN --suffix=-b3d2 [--parts 1|3] [--heldout calibration/heldout-v1.yaml]
+                                         load-check every build; one playthrough per build and family
   jobs     --run RUN                     the parts ready to start: name, model, branch, prompt (RUN/jobs.json)
   started  --run RUN --job J --agent bc-...   which cloud agent took a job
   collect  --run RUN                     copy each hand-in, verify it, delete its branch, check the playthrough replays
   check    --run RUN --fetch DIR [...]   model and exclusion rule on transcripts from batch-fetch-details
   fail     --run RUN --job J --why TEXT  a job whose agent never handed in; it is replaced
   score    --run RUN [--truth T.json --criteria calibration/heldout-v1.yaml [--record]]
+  never-started --run RUN                games every player said never started
+  recheck  --run RUN --build B           one of them loaded again with a longer load, before the ratings are opened
+  look     --scores RUN/score.json --truth T.json --criteria calibration/heldout-v1.yaml
+                                         a held-out look, for whoever holds the ratings: continue, pass or fail per set-up
+  decide   --run RUN --full D --one-part D   record a look's answers and send out the next block of pairs
   record   --run RUN                     recordings of each build's playthrough, for the report-only video judge
   status   --run RUN
   cleanup  --run RUN                     delete every play and hand-in branch the run made
@@ -130,17 +136,18 @@ def prepare_build(run, bid, b):
     return b
 
 
-def load_check(play, out_dir, seed, viewport):
+def load_check(play, out_dir, seed, viewport, takeover_ms=None):
     """The build on the players' driver for LOAD_PROBE_MS of game time after the
     takeover, with Enter, Space and a click in the middle at 2, 3 and 4 s,
-    captured in the browser adapter's format for metrics' launch check."""
+    captured in the browser adapter's format for metrics' launch check.
+    takeover_ms: a later takeover, for a longer load on the real clock."""
     from .stepper import open_stepper
 
     out = Path(out_dir)
     if out.exists():
         shutil.rmtree(out)
     (out / "frames").mkdir(parents=True)
-    s = open_stepper(play, out / "raw", seed, viewport=viewport)
+    s = open_stepper(play, out / "raw", seed, viewport=viewport, takeover_ms=takeover_ms)
     t0 = time.time()
     events, info = [], {}
     try:
@@ -205,15 +212,23 @@ def _load_one(args):
 
 # ---------- plan ----------
 
-def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3):
+def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, heldout=None):
+    """Load-checks every build and plans one playthrough per build and family,
+    `parts` parts deep. With `heldout` (calibration/heldout-v1.yaml) the pairs
+    carry a group, decisive or close, and are taken in the file's order: per
+    group, the first pairs whose games pass the load check are played, as many
+    as the preregistration says, and the rest wait in that order as
+    replacements. The first decisive pairs make up stage 1, played before the
+    rest so the run can stop early (stage2)."""
     run = Path(run)
     if _state_path(run).exists():
         raise SystemExit(f"{run} already has a plan")
+    design = read_yaml(heldout)["run"] if heldout else None
     run.mkdir(parents=True, exist_ok=True)
     spec = read_json(pairs_path)
     base = Path(pairs_path).resolve().parent
     builds, pairs, seen = {}, [], {}
-    for p in spec["pairs"]:
+    for i, p in enumerate(spec["pairs"], 1):
         seed = int(hashlib.sha256(str(p["id"]).encode()).hexdigest()[:8], 16)
         ids = {}
         for side in ("a", "b"):
@@ -224,7 +239,7 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3):
                 seen[key] = bid
                 builds[bid] = {"ref": ref, "seed": seed, "viewport": ref.get("viewport") or p.get("viewport") or [960, 540]}
             ids[side] = seen[key]
-        pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"]})
+        pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"], "group": p.get("group"), "order": i})
     for bid, b in builds.items():
         try:
             prepare_build(run, bid, b)
@@ -233,19 +248,60 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3):
     todo = [(str(run), bid, b["play"], b["seed"], b["viewport"]) for bid, b in builds.items() if b.get("play")]
     for bid, res in _map(_load_one, todo, workers):
         builds[bid]["load_check"] = res
-    sessions = {}
-    for bid, b in builds.items():
-        if not b["load_check"]["ok"]:
-            continue
-        for fam in families:
-            token = _id("t")
-            sessions[_id("s")] = {"build": bid, "family": fam, "model": P.PLAYER_MODELS[fam], "token": token,
-                                  "branch": f"cursor/play-{token}{suffix}", "status": "active", "segments": [{"k": 1, "attempts": []}]}
-    st = {"setup": P.setup_config(), "suffix": suffix, "created": _now(), "pairs": pairs, "builds": builds, "sessions": sessions}
+    _select(pairs, builds, design)
+    setups = {str(k): P.setup_config(k) for k in ((P.FULL, P.ONE_PART) if parts == P.FULL else (parts,))}
+    st = {"setup": setups[str(parts)], "setups": setups, "parts": parts, "design": design, "suffix": suffix,
+          "families": list(families), "created": _now(), "open_stage": 1, "pairs": pairs, "builds": builds, "sessions": {}}
+    for p in pairs:
+        if p["status"] == "played":
+            for side in ("a", "b"):
+                _new_sessions(st, p[side], p["stage"])
     save_state(run, st)
-    _log(run, op="plan", pairs=len(pairs), builds=len(builds), sessions=len(sessions),
-         failed_load=[bid for bid, b in builds.items() if not b["load_check"]["ok"]])
+    _log(run, op="plan", pairs=len(pairs), builds=len(builds), sessions=len(st["sessions"]),
+         failed_load=[bid for bid, b in builds.items() if not b["load_check"]["ok"]],
+         played=[p["id"] for p in pairs if p["status"] == "played"])
     return st
+
+
+def _block(design, group, slot):
+    """The block a played pair goes out in: the first decisive pairs and every
+    close pair go first, then the decisive pairs in blocks."""
+    if not design or group != "decisive" or slot <= design["first_block"]:
+        return 1
+    return 2 + (slot - design["first_block"] - 1) // design["block"]
+
+
+def _select(pairs, builds, design):
+    taken = {}
+    for p in pairs:
+        if design and p.get("group") not in design["play"]:
+            raise SystemExit(f"pair {p['id']}: a held-out pair's group is one of {sorted(design['play'])}, not {p.get('group')!r}")
+        if not all(builds[p[side]]["load_check"]["ok"] for side in ("a", "b")):
+            p["status"] = "failed_load"
+            continue
+        n = taken.get(p.get("group"), 0)
+        if design and n >= design["play"][p["group"]]:
+            p["status"] = "reserve"
+            continue
+        taken[p.get("group")] = n + 1
+        p.update(status="played", slot=n + 1, stage=_block(design, p.get("group"), n + 1))
+
+
+def _new_sessions(st, bid, stage, takeover_ms=None):
+    """One playthrough per family for a build that has none going."""
+    if any(s["build"] == bid and s["status"] in ("active", "done") for s in st["sessions"].values()):
+        return
+    for fam in st.get("families", P.FAMILIES):
+        token = _id("t")
+        s = {"build": bid, "family": fam, "model": P.PLAYER_MODELS[fam], "token": token, "branch": f"cursor/play-{token}{st['suffix']}",
+             "status": "active", "stage": stage, "segments": [{"k": 1, "attempts": []}]}
+        if takeover_ms:
+            s["takeover_ms"] = takeover_ms
+        st["sessions"][_id("s")] = s
+
+
+def _parts(st, s):
+    return s.get("parts") or st.get("parts", P.FULL)
 
 
 # ---------- play branches ----------
@@ -318,7 +374,7 @@ def session_config(st, sid, handin):
         game = playkit.obfuscate(b["play"])
     else:
         game = playkit.obfuscate({"pak": "game.pak", "engine": _engine_names(b)})
-    return {"kit": st["setup"]["id"], "token": s["token"], "segment": k, "segments_max": P.SEGMENTS["max_segments"],
+    return {"kit": st["setup"]["id"], "token": s["token"], "segment": k, "segments_max": _parts(st, s),
             "commands": P.SEGMENTS["commands_per_segment"], "game_ms_max": P.SEGMENTS["game_ms_max"], "handin": handin,
             "game": game, "seed": b["seed"], "viewport": b["viewport"], "takeover_ms": s.get("takeover_ms"),
             "history": history, "expect_sig": expect, "notes": notes}
@@ -358,7 +414,7 @@ def jobs(run, repo=REPO, allow_setup_change=False):
     change, which is recorded and keeps the run from ever counting."""
     run = Path(run)
     st = load_state(run)
-    now = P.setup_config()["id"]
+    now = P.setup_config(st.get("parts", P.FULL))["id"]
     if now != (st.get("setup_changes") or [{"id": st["setup"]["id"]}])[-1]["id"]:
         if not allow_setup_change:
             raise SystemExit(f"this run was planned on agent-play set-up {st['setup']['id']} and the harness is now {now}: "
@@ -367,7 +423,7 @@ def jobs(run, repo=REPO, allow_setup_change=False):
         st.setdefault("setup_changes", []).append({"id": now, "at": _now()})
     out = []
     for sid, s in st["sessions"].items():
-        if s["status"] != "active":
+        if s["status"] != "active" or s.get("stage", 1) > st.get("open_stage", 1):
             continue
         seg = s["segments"][-1]
         last = seg["attempts"][-1] if seg["attempts"] else None
@@ -448,10 +504,22 @@ def _replay_one(args):
             "seconds": round(time.time() - t0, 1), "late": rp["takeover"].get("takeover_late")}
 
 
+def _originality(landing, s, k):
+    p = Path(landing) / "handin" / "originality.json"
+    if not p.exists():
+        return None
+    o = read_json(p)
+    if o.get("token") != s["token"] or o.get("segment") != k or o.get("score") not in (1, 2, 3, 4, 5):
+        return None
+    return {"score": o["score"], "rule": str(o.get("rule") or "")[:400]}
+
+
 def collect(run, repo=REPO, workers=3):
     """Copies every hand-in that has arrived, verifies the copy against its
     branch and deletes the branch, then replays each playthrough so far on this
-    machine: the next part can resume only from a playthrough that replays."""
+    machine: the next part can resume only from a playthrough that replays.
+    A player's originality answer comes after its score, so one that arrives
+    after its part was collected is picked up later."""
     run = Path(run)
     st = load_state(run)
     got, replays = [], []
@@ -480,14 +548,34 @@ def collect(run, repo=REPO, workers=3):
                          restore=rec.get("restore"), load=rec.get("load"), open_s=rec.get("open_s"), play_s=rec.get("play_s"),
                          stalled=bool(rec.get("stalled")),
                          game_ms_start=rec.get("game_ms_start"), game_ms_end=rec.get("game_ms_end"))
+                o = _originality(landing, s, seg["k"])
+                if o:
+                    a["originality"] = o
                 if seg["k"] == 1 and rec.get("load"):
                     a["takeover_ms"] = rec["load"].get("takeover_ms")
                 got.append(a["job"])
-                if not ans.get("void") and a["commands_log"] and seg["k"] < P.SEGMENTS["max_segments"] and not ans.get("stop"):
+                if not ans.get("void") and a["commands_log"] and seg["k"] < _parts(st, s) and not ans.get("stop"):
                     b = st["builds"][s["build"]]
                     tk = s.get("takeover_ms") if seg["k"] > 1 else a.get("takeover_ms")
                     replays.append((sid, a, (b["play"], b["seed"], b["viewport"], tk, _commands_so_far(s, a),
                                              str(run / "replays" / a["job"]), a["final_sig"])))
+    late = [(s, seg, a) for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]
+            if a.get("collected_at") and a["status"] != "failed" and "originality" not in a]
+    if late:
+        present = sealed.remote_branches(repo, "cursor/hand-*")
+        for s, seg, a in late:
+            if a["handin"] not in present:
+                continue
+            landing = run / "handins" / f"{a['job']}-late"
+            try:
+                sealed.collect_and_delete(a["handin"], ["handin/"], landing, repo)
+            except subprocess.CalledProcessError:
+                continue
+            o = _originality(landing, s, seg["k"])
+            if o:
+                a["originality"] = o
+                if seg.get("result") and seg.get("result_job") == a["job"]:
+                    seg["result"]["originality"] = o
     save_state(run, st)
     if replays:
         results = _map(_replay_one, [r[2] for r in replays], workers)
@@ -568,7 +656,7 @@ def check(run, fetch_dirs):
                 a.update(status="excluded", exclusion=found, checked_at=_now())
             else:
                 a.update(status="stands", exclusion=[], checked_at=_now())
-                _advance(s, seg, a)
+                _advance(s, seg, a, _parts(st, s))
             out[a["job"]] = a["status"]
     save_state(run, st)
     _log(run, op="check", results=out)
@@ -580,9 +668,10 @@ def _end_session(s, why):
     s["end"] = why
 
 
-def _advance(s, seg, a):
+def _advance(s, seg, a, parts):
     ans = a["answers"]
     k = seg["k"]
+    seg["result_job"] = a.get("job")
     if k == 1:
         s["takeover_ms"] = a.get("takeover_ms")
         s["chrome"] = (a.get("load") or {}).get("chrome")
@@ -594,10 +683,11 @@ def _advance(s, seg, a):
         seg["result"] = {"void": True}
         _end_session(s, f"the game stopped responding with its clock paused in part {k}")
         return
-    seg["result"] = {"score": ans.get("score"), "commands": len(a.get("commands_log", [])), "game_ms_end": a.get("game_ms_end")}
+    seg["result"] = {"score": ans.get("score"), "commands": len(a.get("commands_log", [])), "game_ms_end": a.get("game_ms_end"),
+                     "never_started": bool(ans.get("never_started")), "originality": a.get("originality")}
     if ans.get("stop"):
         return _end_session(s, f"the player stopped in part {k}: {ans['stop']}")
-    if k >= P.SEGMENTS["max_segments"]:
+    if k >= parts:
         return _end_session(s, "every part was played")
     if (a.get("game_ms_end") or 0) >= P.SEGMENTS["game_ms_max"]:
         return _end_session(s, "the playthrough reached its time limit")
@@ -616,63 +706,256 @@ def final_score(s):
     return None, None
 
 
+def part_score(s, k=1):
+    """The score of part k, when it stands and was not void: the one-part set-up's score."""
+    seg = next((g for g in s["segments"] if g["k"] == k), None)
+    r = (seg or {}).get("result")
+    if r and not r.get("void") and r.get("score") in (1, 2, 3, 4, 5):
+        return r["score"], k
+    return None, None
+
+
 # ---------- score ----------
+
+def _live(s):
+    return s["status"] not in ("redone", "dropped")
+
+
+def _part1_done(s):
+    return s["status"] == "done" or bool(s["segments"] and s["segments"][0].get("result"))
+
+
+def _results(states, scorer, done):
+    """pair -> pair_pick() for one set-up's scoring rule, with how far each
+    player got and the originality of the part that was scored."""
+    results = {}
+    for st in states:
+        finals, depth, dones = {}, {}, {}
+        for s in st["sessions"].values():
+            if not _live(s):
+                continue
+            sc, k = scorer(s)
+            att = [a for seg in s["segments"] for a in seg["attempts"] if a["status"] == "stands"]
+            scored = next((g.get("result") or {} for g in s["segments"] if g["k"] == k), {})
+            dones[(s["build"], s["family"])] = done(s)
+            finals[(s["build"], s["family"])] = sc if done(s) else None
+            depth[(s["build"], s["family"])] = {"parts": len([seg for seg in s["segments"] if seg.get("result")]),
+                                                "game_s": round(max([a.get("game_ms_end") or 0 for a in att] or [0]) / 1000, 1),
+                                                "commands": sum(len(a.get("commands_log", [])) for a in att),
+                                                "progress": [a["answers"].get("progress") for a in att], "end": s.get("end"),
+                                                "score": sc, "scored_part": k, "originality": scored.get("originality")}
+        for p in st["pairs"]:
+            if p.get("status", "played") != "played":
+                continue
+            if p["id"] in results:
+                raise SystemExit(f"pair {p['id']} is in more than one run")
+            r = P.pair_pick({f: finals.get((p["a"], f)) for f in P.FAMILIES}, {f: finals.get((p["b"], f)) for f in P.FAMILIES})
+            r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
+            r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
+            r.update(stage=p.get("stage", 1), order=p.get("order"), slot=p.get("slot") or p.get("order"), group=p.get("group"),
+                     complete=all(dones.get((p[side], f)) for side in ("a", "b") for f in st.get("families", P.FAMILIES)))
+            orig = {}
+            for side in ("a", "b"):
+                got = [(d.get("originality") or {}).get("score") for d in r["players"][side].values() if d and d.get("score") is not None]
+                got = [g for g in got if g in (1, 2, 3, 4, 5)]
+                orig[side] = round(sum(got) / len(got), 2) if got else None
+            r["originality"] = orig
+            r["original_lean"] = (None if None in orig.values() else "a" if orig["a"] > orig["b"] else "b" if orig["b"] > orig["a"] else "tie")
+            results[p["id"]] = r
+    return results
+
+
+def _never_started(st):
+    """Builds whose every player said in part 1 that the game never started, not yet rechecked."""
+    by = {}
+    for s in st["sessions"].values():
+        if _live(s):
+            by.setdefault(s["build"], []).append(s)
+    fams = len(st.get("families", P.FAMILIES))
+    return [bid for bid, ss in by.items() if not st["builds"][bid].get("recheck") and len(ss) >= fams
+            and all((s["segments"][0].get("result") or {}).get("never_started") for s in ss)]
+
 
 def score(run, truth=None, criteria=None, record=False):
     """run: one run folder, or several planned on one set-up (a held-out test
-    split between orchestrating agents), scored as one."""
+    split between orchestrating agents), scored as one. A run planned at full
+    depth also gives the one-part set-up's scores, from the same playthroughs'
+    first parts. With truth (the ratings) and criteria, each set-up is scored
+    against calibration/heldout-v1.yaml, and recorded with record."""
     runs = [Path(r) for r in (run if isinstance(run, (list, tuple)) else [run])]
     states = [load_state(r) for r in runs]
     setups = sorted({st["setup"]["id"] for st in states})
     if len(setups) > 1:
         raise SystemExit(f"these runs were planned on different set-ups ({', '.join(setups)}) and can't be scored as one")
-    results = {}
-    for st in states:
-        finals, depth = {}, {}
-        for sid, s in st["sessions"].items():
-            sc, k = final_score(s)
-            finals[(s["build"], s["family"])] = sc if s["status"] == "done" else None
-            att = [a for seg in s["segments"] for a in seg["attempts"] if a["status"] == "stands"]
-            depth[(s["build"], s["family"])] = {"parts": len([seg for seg in s["segments"] if seg.get("result")]),
-                                                "game_s": round(max([a.get("game_ms_end") or 0 for a in att] or [0]) / 1000, 1),
-                                                "commands": sum(len(a.get("commands_log", [])) for a in att),
-                                                "progress": [a["answers"].get("progress") for a in att], "end": s.get("end"),
-                                                "score": sc, "scored_part": k}
-        for p in st["pairs"]:
-            if p["id"] in results:
-                raise SystemExit(f"pair {p['id']} is in more than one run")
-            a, b = p["a"], p["b"]
-            r = P.pair_pick({f: finals.get((a, f)) for f in P.FAMILIES}, {f: finals.get((b, f)) for f in P.FAMILIES})
-            r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
-            r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
-            results[p["id"]] = r
     st = states[0]
-    out = {"setup": st["setup"]["id"], "pairs": results}
+    parts = st.get("parts", P.FULL)
+    one_cfg = (st.get("setups") or {}).get(str(P.ONE_PART))
+    out = {"setup": st["setup"]["id"], "parts": parts,
+           "pairs": _results(states, final_score, lambda s: s["status"] == "done")}
+    if parts == P.FULL and one_cfg:
+        out["one_part"] = {"setup": one_cfg["id"], "pairs": _results(states, part_score, _part1_done)}
+    out["unplayed"] = {p["id"]: p["status"] for s_ in states for p in s_["pairs"] if p.get("status", "played") != "played"}
+    out["never_started_pending"] = [bid for s_ in states for bid in _never_started(s_)]
     if len(runs) > 1:
         out["runs"] = [str(r) for r in runs]
     if truth:
+        if out["never_started_pending"]:
+            raise SystemExit("every player said these games never started: recheck them (panel_cmd recheck) before the ratings "
+                             f"are opened: {out['never_started_pending']}")
         tr = read_json(truth)
         crit = read_yaml(criteria)["criteria"] if criteria else None
-        dropped = [p for p in tr if p in results and not all(results[p]["load"].values())]
-        kept = {p: t for p, t in tr.items() if p in results and p not in dropped}
-        out["dropped_failed_load"] = dropped
-        out["not_in_any_run"] = [p for p in tr if p not in results]
-        if crit:
-            out["heldout"] = P.score_heldout(results, kept, crit)
-            if record and any(s.get("setup_changes") for s in states):
+        listed = {p["id"] for s_ in states for p in s_["pairs"]}
+        out["not_in_any_run"] = [p for p in tr if p not in listed]
+        still = any(pending(s_) or (not s_.get("ended") and _unopened(s_)) for s_ in states)
+        blocks = [("full" if parts == P.FULL else "one_part", out, st["setup"])]
+        if "one_part" in out:
+            blocks.append(("one_part", out["one_part"], one_cfg))
+        for name, block, cfg in blocks:
+            res = block["pairs"]
+            dropped = [p for p in tr if p in res and not all(res[p]["load"].values())]
+            kept = {p: t for p, t in tr.items() if p in res and p not in dropped}
+            block["dropped_failed_load"] = dropped
+            if crit:
+                h = P.score_heldout({p: res[p] for p in kept}, kept, crit)
+                if h["decision"] == "continue" and not still:
+                    h.update(decision="fail", passed=False, why=f"the decisive pairs ran out after {h['complete']} without a decision")
+                block["heldout"] = h
+        if crit and record:
+            if any(s_.get("setup_changes") for s_ in states):
                 out["not_recorded"] = "the set-up changed while the run was played"
-            elif record:
+            else:
                 sessions = [s for s_ in states for s in s_["sessions"].values()]
                 chrome = sorted({str(s.get("chrome") or "").split(".")[0] for s in sessions if s.get("chrome")})
-                P.record_calibration(st["setup"], out["heldout"], {"chrome_major": chrome[0] if len(chrome) == 1 else chrome,
-                                                                   "run": out.get("runs") or str(runs[0]), "scored_at": _now(),
-                                                                   "criteria_file": str(criteria)})
+                meta = {"chrome_major": chrome[0] if len(chrome) == 1 else chrome, "run": out.get("runs") or str(runs[0]),
+                        "scored_at": _now(), "criteria_file": str(criteria)}
+                for name, block, cfg in blocks:
+                    P.record_calibration(cfg, block["heldout"], meta)
     write_json(runs[0] / "score.json", out)
     return out
 
 
+def _unopened(st):
+    return [s for s in st["sessions"].values() if s["status"] == "active" and s.get("stage", 1) > st.get("open_stage", 1)]
+
+
+def _setup_blocks(sc):
+    yield ("full" if sc.get("parts", P.FULL) == P.FULL else "one_part"), sc
+    if sc.get("one_part"):
+        yield "one_part", sc["one_part"]
+
+
+def look(scores_path, truth, criteria, decided=()):
+    """One look of the held-out test, for whoever holds the ratings: from a run's
+    score.json (which holds no ratings) and the ratings, each undecided
+    set-up's continue, pass or fail, and nothing else. A look waits until the
+    pairs it takes are complete."""
+    sc = read_json(scores_path)
+    tr = read_json(truth)
+    looks = read_yaml(criteria)["criteria"]["looks"]
+    if sc.get("never_started_pending"):
+        raise SystemExit("some games' players all said they never started: the orchestrator rechecks them before this look")
+    out = {}
+    for name, block in _setup_blocks(sc):
+        if name in decided:
+            continue
+        res = {p: r for p, r in block["pairs"].items() if p in tr and all(r["load"].values())}
+        seq = P.sequential(res, tr, looks)
+        if seq["decision"] == "continue" and seq["next_look"] and any(r.get("slot", 0) <= seq["next_look"] and not r.get("complete")
+                                                                     for p, r in res.items() if tr[p]["kind"] == "decisive"):
+            raise SystemExit(f"the {name} set-up's next look takes the first {seq['next_look']} decisive pairs, "
+                             f"and only {seq['complete']} are complete: look again when every play of those pairs is in")
+        out[name] = seq["decision"]
+    return out
+
+
+def decide(run, decisions):
+    """Records the ratings owner's answer at a look ({set-up: continue|pass|fail})
+    and sends out the next block of pairs while a set-up is undecided: at full
+    depth while the full set-up goes on, one part deep once only the one-part
+    set-up does. With every set-up decided, or no pairs left, the run ends."""
+    run = Path(run)
+    st = load_state(run)
+    names = ("full", "one_part") if st.get("parts", P.FULL) == P.FULL else ("one_part",)
+    if st.get("ended"):
+        raise SystemExit(f"the run has ended: {st['ended']}")
+    for name, d in decisions.items():
+        if name not in names or d not in ("continue", "pass", "fail"):
+            raise SystemExit(f"a decision is continue, pass or fail for one of {names}: got {name}={d}")
+        if d != "continue":
+            st.setdefault("decided", {})[name] = {"decision": d, "block": st.get("open_stage", 1), "at": _now()}
+    live = [n for n in names if n not in st.get("decided", {})]
+    if not live:
+        st["ended"] = "every set-up was decided"
+    else:
+        if "full" not in live:
+            for s in st["sessions"].values():
+                if s["status"] == "active":
+                    s["parts"] = P.ONE_PART
+        if _unopened(st):
+            st["open_stage"] = st.get("open_stage", 1) + 1
+        else:
+            st["ended"] = "no pairs left to send out"
+    save_state(run, st)
+    _log(run, op="decide", decisions=decisions, open_stage=st.get("open_stage"), ended=st.get("ended"))
+    return {"decided": st.get("decided", {}), "open_stage": st.get("open_stage"), "ended": st.get("ended")}
+
+
+RECHECK_LOAD_MS = 60000
+
+
+def never_started(run):
+    return _never_started(load_state(run))
+
+
+def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
+    """A game every player said never started, loaded again with a longer load
+    on the real clock, before the ratings are opened. If it passes the load
+    check, its playthroughs are played again from the start with that load,
+    once; if not, it fails the load check and its pair is replaced by the next
+    pair waiting in its group."""
+    run = Path(run)
+    st = load_state(run)
+    if bid not in _never_started(st):
+        raise SystemExit(f"{bid} is not a game that every player said never started, or it was rechecked already")
+    b = st["builds"][bid]
+    res = load_check(b["play"], run / "builds" / bid / "recheck", b["seed"], b["viewport"], takeover_ms=load_ms)
+    b["recheck"] = {**res, "load_ms": load_ms, "at": _now()}
+    olds = [s for s in st["sessions"].values() if s["build"] == bid and _live(s)]
+    stage = min((s.get("stage", 1) for s in olds), default=1)
+    if res["ok"]:
+        for s in olds:
+            s["status"] = "redone"
+        _new_sessions(st, bid, stage, takeover_ms=(res.get("load") or {}).get("takeover_ms") or load_ms)
+    else:
+        b["load_check"] = {**b["load_check"], "ok": False, "why": f"failed again with a {load_ms / 1000:.0f} s load: {res['why']}"}
+        for s in olds:
+            s["status"] = "dropped"
+        for p in st["pairs"]:
+            if p.get("status") == "played" and bid in (p["a"], p["b"]):
+                p["status"] = "replaced"
+                nxt = next((q for q in st["pairs"] if q.get("status") == "reserve" and q.get("group") == p.get("group")), None)
+                if nxt:
+                    nxt.update(status="played", slot=p.get("slot"), stage=p.get("stage", 1))
+                    p["replaced_by"] = nxt["id"]
+                    for side in ("a", "b"):
+                        _new_sessions(st, nxt[side], nxt["stage"])
+    save_state(run, st)
+    _log(run, op="recheck", build=bid, ok=res["ok"])
+    return b["recheck"]
+
+
+def _originality_report(pairs):
+    both = [r["originality"] for r in pairs if r.get("originality") and None not in r["originality"].values()]
+    if not both:
+        return {"pairs": 0}
+    return {"pairs": len(both), "skill_mean": round(sum(o["a"] for o in both) / len(both), 2),
+            "other_mean": round(sum(o["b"] for o in both) / len(both), 2),
+            "skill_more_original": sum(1 for o in both if o["a"] > o["b"]), "other_more_original": sum(1 for o in both if o["b"] > o["a"])}
+
+
 def preference_for(run):
-    """A finished run's counted picks for build a (the skill's) and whether they count."""
+    """A finished run's sign-flip test for build a (the skill's), whether it
+    counts, and the players' originality answers, reported only."""
     st = load_state(run)
     pairs = list(score(run)["pairs"].values())
     ran = {"models": sorted({a.get("model_ran") for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]
@@ -681,7 +964,8 @@ def preference_for(run):
     cal = P.calibration_status(st["setup"], ran)
     if st.get("setup_changes"):
         cal = {"counted": False, "config": st["setup"]["id"], "why": "the set-up changed while the run was played"}
-    return {**P.preference(pairs, cal), "run": str(run), "setup": st["setup"]["id"]}
+    return {**P.preference(pairs, cal, parts=st.get("parts", P.FULL)), "run": str(run), "setup": st["setup"]["id"],
+            "originality": _originality_report(pairs)}
 
 
 def experiment_run_dir(exp, x_arm, y_arm):
@@ -705,9 +989,16 @@ def preference_for_experiment(exp, x_arm, y_arm):
     d = experiment_run_dir(exp, x_arm, y_arm)
     if not _state_path(d).exists():
         return None
-    if any(s["status"] != "done" for s in load_state(d)["sessions"].values()):
+    if pending(load_state(d)):
         return {"counted": False, "calibration": {"counted": False, "why": "the agent-play run is not finished"}, "run": str(d)}
     return preference_for(d)
+
+
+def pending(st):
+    """Playthroughs still to be played: active ones in an open stage, unless the run has ended."""
+    if st.get("ended"):
+        return []
+    return [s for s in st["sessions"].values() if s["status"] == "active" and s.get("stage", 1) <= st.get("open_stage", 1)]
 
 
 def cost(run):
@@ -829,7 +1120,7 @@ def _cli_ref(build):
 
 def _progress(out):
     st = load_state(out)
-    if any(s["status"] != "done" for s in st["sessions"].values()):
+    if pending(st):
         return {"status": "waiting for players", "jobs": jobs(out), "next": "start each job as a cloud agent, then started, collect and check"}
     return {"status": "done", **score(out)}
 
@@ -860,11 +1151,19 @@ def _set_ref(ref, set_dir):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="harness.panel_cmd")
-    ap.add_argument("op", choices=["plan", "jobs", "started", "collect", "check", "fail", "score", "record", "status", "cleanup", "cost"])
-    ap.add_argument("--run", required=True, action="append", help="the run folder; score takes it more than once for a split run")
+    ap.add_argument("op", choices=["plan", "jobs", "started", "collect", "check", "fail", "score", "never-started", "recheck",
+                                   "look", "decide", "record", "status", "cleanup", "cost"])
+    ap.add_argument("--run", action="append", help="the run folder; score takes it more than once for a split run")
     ap.add_argument("--pairs")
     ap.add_argument("--suffix")
     ap.add_argument("--families", default=",".join(P.FAMILIES))
+    ap.add_argument("--parts", type=int, default=P.FULL, help="plan: parts per playthrough, 3 (full) or 1")
+    ap.add_argument("--heldout", help="plan: the preregistration whose run section picks and orders the pairs")
+    ap.add_argument("--scores", help="look: a run's score.json")
+    ap.add_argument("--full", help="decide: the full set-up's answer at the look (continue, pass or fail)")
+    ap.add_argument("--one-part", help="decide: the one-part set-up's answer at the look")
+    ap.add_argument("--build")
+    ap.add_argument("--load-ms", type=int, default=RECHECK_LOAD_MS)
     ap.add_argument("--job")
     ap.add_argument("--agent")
     ap.add_argument("--why", default="")
@@ -875,6 +1174,13 @@ def main(argv=None):
     ap.add_argument("--allow-setup-change", action="store_true", help="jobs: let a trial run go on after the set-up changed; it then never counts")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
+    if a.op == "look":
+        if not (a.scores and a.truth and a.criteria):
+            ap.error("look needs --scores, --truth and --criteria")
+        print(json.dumps(look(a.scores, a.truth, a.criteria), indent=1))
+        return
+    if not a.run:
+        ap.error(f"{a.op} needs --run")
     if a.op != "score":
         if len(a.run) > 1:
             ap.error(f"{a.op} takes one --run")
@@ -882,8 +1188,9 @@ def main(argv=None):
     if a.op == "plan":
         if not a.pairs or not a.suffix:
             raise SystemExit("plan needs --pairs and --suffix (the branch-name suffix of the orchestrating agent)")
-        st = plan(a.pairs, a.run, a.suffix, families=tuple(a.families.split(",")), workers=a.workers)
-        res = {"setup": st["setup"]["id"], "pairs": len(st["pairs"]), "sessions": len(st["sessions"]),
+        st = plan(a.pairs, a.run, a.suffix, families=tuple(a.families.split(",")), workers=a.workers, parts=a.parts, heldout=a.heldout)
+        res = {"setup": st["setup"]["id"], "setups": {k: v["id"] for k, v in st["setups"].items()}, "pairs": len(st["pairs"]),
+               "played": sum(1 for p in st["pairs"] if p["status"] == "played"), "sessions": len(st["sessions"]),
                "load": {bid: b["load_check"]["ok"] for bid, b in st["builds"].items()}}
     elif a.op == "jobs":
         res = [{k: v for k, v in j.items() if k != "prompt"} for j in jobs(a.run, allow_setup_change=a.allow_setup_change)]
@@ -899,6 +1206,14 @@ def main(argv=None):
         res = {"ok": True}
     elif a.op == "score":
         res = score(a.run, a.truth, a.criteria, a.record)
+    elif a.op == "never-started":
+        res = never_started(a.run)
+    elif a.op == "recheck":
+        if not a.build:
+            ap.error("recheck needs --build")
+        res = recheck(a.run, a.build, a.load_ms)
+    elif a.op == "decide":
+        res = decide(a.run, {k: v for k, v in (("full", a.full), ("one_part", a.one_part)) if v})
     elif a.op == "record":
         res = record(a.run)
     elif a.op == "status":

@@ -4,7 +4,7 @@
   python3 play.py <command> ...             play: hold, tap, seq, click, mousedown, mouseup, move, drag, type, wait, look
   python3 play.py status                    game time, commands left
   python3 play.py rules                     these instructions again
-  python3 play.py end --score 1-5 --notes TEXT --handoff TEXT --progress TEXT [--stop TEXT]
+  python3 play.py end --score 1-5 --notes TEXT --handoff TEXT --progress TEXT [--stop TEXT] [--never-started]
   python3 play.py end --void                only when `open` says the game could not be restored
 
 The game runs in a background process on a frozen clock: it moves only while
@@ -46,7 +46,15 @@ Stop when your commands for this part run out, when the game is over for good, o
 
     python3 play.py end --score <1-5> --notes "<what it was like to play, a sentence or two>" --progress "<how far you got>" --handoff "<what the next player should know: what to do, the controls you found, where you are>"
 
-Add `--stop "<why>"` if you would stop playing this game here, or if it is finished. The score is your own rating of the game as a whole, so far: 1 = bad, 2 = weak, 3 = okay, 4 = good, 5 = excellent. `end` saves your answers and hands them in. Then reply with one line: done.
+Add `--stop "<why>"` if you would stop playing this game here, or if it is finished. Add `--never-started` if the game never started for you: it stayed on a loading, blank or error screen whatever you tried.
+
+The score is your own rating of the game as a whole, so far:
+
+- 1: you would quit within a minute: it is broken, you can't tell what to do, or there is nothing to it.
+- 3: a typical small game of its kind: it works and is fine to play for a while, but nothing about it stands out.
+- 5: one of the best small games you have played: a pleasure to play, and you would tell someone about it.
+
+2 and 4 are in between. `end` saves your answers and hands them in; do what it prints, then reply with one line: done.
 
 ## Rules
 
@@ -93,8 +101,8 @@ def segment_prompt(cfg):
     """The whole inline prompt for one part of one playthrough (cfg: session.json)."""
     from .sealed import RULE
 
-    k, kmax = cfg["segment"], cfg["segments_max"]
-    part = f"This is part {k} of at most {kmax} of one playthrough of this game. You have {cfg['commands']} commands in this part."
+    k = cfg["segment"]
+    part = f"This is part {k} of one playthrough of this game. You have {cfg['commands']} commands in this part."
     if k > 1:
         part += (" `open` first replays the earlier parts on the frozen clock, which can take a few minutes, so you carry on "
                  "where the last player stopped. Their notes are at the end of this message.")
@@ -166,6 +174,12 @@ def unpack_game(cfg, work):
 
 STALLED_TEXT = ("The game stopped responding and can't go on. Run `python3 play.py end --score <1-5> --notes \"...\" "
                 "--progress \"...\" --handoff \"-\" --stop \"the game froze\"`.")
+# Asked only once the score is saved, so thinking about originality can't move it.
+ORIGINALITY = """Saved and handed in. One more question, which doesn't change your score: how original is this game next to others of its kind (1 = a familiar template, 5 = built around an idea you haven't seen), and what is its own rule, in one sentence, or "none"? Answer with:
+
+    python3 play.py originality --score <1-5> --rule "<its own rule in one sentence, or none>"
+
+Then reply with one line: done."""
 
 
 def serve():
@@ -292,6 +306,17 @@ def _hand_in(cfg):
     return True, branch
 
 
+def _after_handin():
+    """What a player sees once its part is handed in: the originality question,
+    unless it was already answered or the game was never played."""
+    out = ROOT / "handin"
+    rec = json.loads((out / "segment.json").read_text()) if (out / "segment.json").exists() else {}
+    ans = rec.get("answers") or {}
+    if (out / "originality.json").exists() or rec.get("not_opened") or ans.get("void") or ans.get("never_started"):
+        return "Saved and handed in. Reply with one line: done."
+    return ORIGINALITY
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help", "help"):
@@ -304,7 +329,7 @@ def main(argv=None):
         return
     if op == "rules":
         print(rules_text())
-        print(f"\nThis is part {cfg['segment']} of at most {cfg['segments_max']} of one playthrough; you have {cfg['commands']} commands in it.")
+        print(f"\nThis is part {cfg['segment']} of one playthrough; you have {cfg['commands']} commands in it.")
         print(notes_text(cfg.get("notes")))
         return
     work = _work(cfg)
@@ -346,11 +371,13 @@ def main(argv=None):
         ap.add_argument("--handoff", default="")
         ap.add_argument("--progress", default="")
         ap.add_argument("--stop")
+        ap.add_argument("--never-started", action="store_true")
         ap.add_argument("--void", action="store_true")
         a = ap.parse_args(argv[1:])
         if not a.void and (a.score not in (1, 2, 3, 4, 5) or not a.notes.strip()):
             sys.exit("end needs --score 1 to 5 and --notes (plus --progress and --handoff). Run `python3 play.py rules`.")
-        answers = {"score": a.score, "notes": a.notes, "handoff": a.handoff, "progress": a.progress, "stop": a.stop, "void": a.void}
+        answers = {"score": a.score, "notes": a.notes, "handoff": a.handoff, "progress": a.progress, "stop": a.stop,
+                   "never_started": a.never_started, "void": a.void}
         if _sock(cfg).exists():
             _send(cfg, {"op": "end", "answers": answers})
         else:
@@ -359,12 +386,26 @@ def main(argv=None):
             (out / "segment.json").write_text(json.dumps({"token": cfg["token"], "segment": cfg["segment"], "commands": [],
                                                           "answers": answers, "not_opened": True}, indent=1))
         ok, msg = _hand_in(cfg)
-        print("Saved and handed in. Reply with one line: done." if ok else
-              f"Saved, but handing in failed ({msg}). Run `python3 play.py handin` to try again.")
+        print(_after_handin() if ok else f"Saved, but handing in failed ({msg}). Run `python3 play.py handin` to try again.")
         return
     if op == "handin":
         ok, msg = _hand_in(cfg)
-        print("Handed in. Reply with one line: done." if ok else f"Handing in failed: {msg}")
+        print(_after_handin() if ok else f"Handing in failed: {msg}")
+        return
+    if op == "originality":
+        ap = argparse.ArgumentParser(prog="play.py originality")
+        ap.add_argument("--score", type=int)
+        ap.add_argument("--rule", default="")
+        a = ap.parse_args(argv[1:])
+        if not (ROOT / "handin" / "segment.json").exists():
+            sys.exit("Run `python3 play.py end ...` first.")
+        if a.score not in (1, 2, 3, 4, 5) or not a.rule.strip():
+            sys.exit('originality needs --score 1 to 5 and --rule "<its own rule in one sentence, or none>".')
+        (ROOT / "handin" / "originality.json").write_text(json.dumps({"token": cfg["token"], "segment": cfg["segment"],
+                                                                      "score": a.score, "rule": a.rule}, indent=1))
+        ok, msg = _hand_in(cfg)
+        print("Saved and handed in. Reply with one line: done." if ok else
+              f"Saved, but handing in failed ({msg}). Run `python3 play.py handin` to try again.")
         return
     if not _sock(cfg).exists():
         sys.exit("The game is not open: run `python3 play.py open` first.")

@@ -133,14 +133,16 @@ def test_a_taste_skill_ships_only_when_calibrated_players_prefer_it(tmp_path):
     exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05}, kind="taste")
     v = verdict.skill_verdict(exp, "skill")
     assert v["status"] == "does not ship" and any("taste skill" in r for r in v["reasons"])
-    won = {"counted": True, "for_skill": 12, "against_skill": 1, "counted_picks": 13, "p_prefers_skill": 0.002, "p_prefers_other": 0.999}
+    won = {"counted": True, "scored_pairs": 24, "sum_difference": 30, "p_prefers_skill": 0.002, "p_prefers_other": 0.999, "parts": 3}
     assert verdict.skill_verdict(exp, "skill", agent_play=won)["status"] == "ships"
     assert verdict.skill_verdict(exp, "skill", agent_play={**won, "counted": False})["status"] == "does not ship"
+    one_part = verdict.skill_verdict(exp, "skill", agent_play={**won, "parts": 1})
+    assert one_part["status"] == "does not ship" and any("full agent-play set-up" in r for r in one_part["reasons"])
 
 
 def test_calibrated_players_can_block_a_fix_skill(tmp_path):
     exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05})
-    lost = {"counted": True, "for_skill": 1, "against_skill": 12, "counted_picks": 13, "p_prefers_skill": 0.999, "p_prefers_other": 0.002}
+    lost = {"counted": True, "scored_pairs": 24, "sum_difference": -30, "p_prefers_skill": 0.999, "p_prefers_other": 0.002, "parts": 1}
     v = verdict.skill_verdict(exp, "skill", agent_play=lost)
     assert v["status"] == "does not ship" and v["report"]["agent_players"]["kind"] == "fix"
     assert verdict.skill_verdict(exp, "skill", agent_play={**lost, "counted": False})["status"] == "ships"

@@ -75,25 +75,55 @@ def test_a_pick_needs_sums_two_apart_and_every_family():
     assert missing["pick"] is None and missing["missing"]
 
 
-def test_heldout_scoring_against_its_criteria():
-    crit = read_json_yaml(EVALS_ROOT / "calibration" / "heldout-v1.yaml")["criteria"]
+RIGHT, TIE, WRONG = (4, 4, 4), (4, 4, 3), (3, 3, 3)
+
+
+def _heldout(outcomes, complete=None):
+    """Decisive pairs in play order; each outcome is how the build people preferred (a) scored against b."""
     truth, results = {}, {}
-    for i in range(50):
+    for i, o in enumerate(outcomes, 1):
         truth[f"d{i}"] = {"preferred": "a", "kind": "decisive"}
-        results[f"d{i}"] = P.pair_pick(_fams(4, 4, 4), _fams(3, 3, 3)) if i < 45 else P.pair_pick(_fams(3, 3, 3), _fams(4, 4, 4))
-    for i in range(10):
-        truth[f"c{i}"] = {"preferred": "b", "kind": "close"}
-        results[f"c{i}"] = P.pair_pick(_fams(3, 3, 3), _fams(3, 3, 4))
-    m = P.score_heldout(results, truth, crit)
-    assert m["agreement"] == 0.9 and m["counted"] == 50 and m["counted_right"] == 45
-    assert m["counted_lower95"] == pytest.approx(P.clopper_pearson_lower(45, 50))
-    assert m["close_fired"] == 0 and m["passed"]
-    for i in range(45, 50):
-        results[f"d{i}"] = P.pair_pick(_fams(2, 2, 2), _fams(5, 5, 5))
-    for i in range(40, 45):
-        results[f"d{i}"] = P.pair_pick(_fams(2, 2, 2), _fams(5, 5, 5))
-    m = P.score_heldout(results, truth, crit)
-    assert m["agreement"] == 0.8 and not m["checks"]["counted picks lower bound"] and not m["passed"]
+        a, b = ((4, 4, 4), (3, 3, 3)) if o == "right" else ((3, 3, 3), (3, 3, 3)) if o == "tie" else ((3, 3, 3), (4, 4, 4))
+        results[f"d{i}"] = {**P.pair_pick(_fams(*a), _fams(*b)), "slot": i, "complete": complete is None or i not in complete}
+    return results, truth
+
+
+def test_the_heldout_looks_are_the_reviewed_rule():
+    import math
+
+    looks = read_json_yaml(EVALS_ROOT / "calibration" / "heldout-v1.yaml")["criteria"]["looks"]
+    assert [lk["pairs"] for lk in looks] == [25, 30, 35, 40, 45, 50]
+    for lk in looks[:5]:
+        assert lk["pass_at"] == math.ceil((0.6 * lk["pairs"] + 8) * 2) / 2
+    for lk in looks[1:5]:
+        assert lk["fail_at"] == math.floor((0.6 * lk["pairs"] + 0.5) * 2) / 2
+    assert looks[0]["fail_at"] == 15 and looks[5]["pass_at"] == 36 and looks[5]["fail_at"] == 35.5
+
+
+def test_heldout_scoring_stops_at_the_first_look_that_decides():
+    crit = read_json_yaml(EVALS_ROOT / "calibration" / "heldout-v1.yaml")["criteria"]
+    res, truth = _heldout(["right"] * 23 + ["wrong"] * 2 + ["right"] * 25)
+    m = P.score_heldout(res, truth, crit)
+    assert m["decision"] == "pass" and m["look"] == 25 and m["points"] == 23 and m["passed"] and m["decisive"] == 25
+    res, truth = _heldout(["right"] * 21 + ["tie"] * 2 + ["wrong"] * 2 + ["right"] * 5)
+    m = P.score_heldout(res, truth, crit)  # 22 points at 25 goes on; 27 at 30 passes
+    assert m["decision"] == "pass" and m["look"] == 30 and m["points"] == 27
+    res, truth = _heldout(["right"] * 15 + ["wrong"] * 10 + ["right"] * 25)
+    assert P.score_heldout(res, truth, crit)["decision"] == "fail" and P.score_heldout(res, truth, crit)["look"] == 25
+    res, truth = _heldout(["right"] * 22 + ["wrong"] * 3, complete={10})
+    m = P.score_heldout(res, truth, crit)
+    assert m["decision"] == "continue" and m["complete"] == 9 and not m["passed"]  # a look waits for every play of its pairs
+    between = ["right"] * 20 + ["wrong"] * 5 + (["right"] * 3 + ["wrong"] * 2) * 4  # 20, 23, 26, 29, 32: undecided until 50
+    res, truth = _heldout(between + ["right"] * 4 + ["wrong"])
+    assert (P.score_heldout(res, truth, crit)["look"], P.score_heldout(res, truth, crit)["decision"]) == (50, "pass")
+    res, truth = _heldout(between + ["right"] * 3 + ["wrong"] * 2)
+    assert (P.score_heldout(res, truth, crit)["look"], P.score_heldout(res, truth, crit)["decision"]) == (50, "fail")
+    res, truth = _heldout(["tie"] * 50)
+    m = P.score_heldout(res, truth, crit)
+    assert m["points"] == 12.5 and m["decision"] == "fail" and m["look"] == 25  # equal sums count half
+    one_apart = {p: {**P.pair_pick(_fams(4, 3, 3), _fams(3, 3, 3)), "slot": r["slot"], "complete": True} for p, r in res.items()}
+    m = P.score_heldout(one_apart, truth, crit)
+    assert m["counted"] == 0 and m["decision"] == "pass" and m["look"] == 25  # every pair counts, not only those 2 apart
 
 
 def read_json_yaml(path):
@@ -102,34 +132,54 @@ def read_json_yaml(path):
     return yaml.safe_load(Path(path).read_text())
 
 
-def test_clopper_pearson_lower_bound():
-    assert P.clopper_pearson_lower(36, 40) == pytest.approx(0.7856, abs=0.002)
-    assert P.clopper_pearson_lower(0, 10) == 0.0
-    assert P.clopper_pearson_lower(10, 10) == pytest.approx(0.05 ** 0.1, abs=1e-4)
+def test_the_sign_flip_test_is_exact():
+    import itertools
+
+    d = [3, -1, 2, 0, 4, -2, 1, 1]
+    sums = [sum(s * abs(x) for s, x in zip(signs, d)) for signs in itertools.product((1, -1), repeat=len(d))]
+    up, down = P.sign_flip(d)
+    assert up == sum(1 for s in sums if s >= sum(d)) / len(sums) and down == sum(1 for s in sums if s <= sum(d)) / len(sums)
+    assert P.sign_flip([1] * 12 + [0] * 12)[0] == 2 ** -12
+
+
+def _diffs(ds):
+    return [{"sum_a": 9 + d, "sum_b": 9} for d in ds]
 
 
 def test_fix_skills_can_only_be_blocked_and_taste_skills_must_win(tmp_path, monkeypatch):
     calibrated = {"counted": True, "why": ""}
-    picks_for = [{"pick": "a"}] * 12 + [{"pick": "b"}] * 2
-    picks_against = [{"pick": "b"}] * 12 + [{"pick": "a"}] * 2
-    even = [{"pick": "a"}] * 7 + [{"pick": "b"}] * 7
-    assert P.stage2_reasons("fix", P.preference(picks_for, calibrated)) == []
+    for_skill = _diffs([1] * 12 + [0] * 12)   # no pair 2 apart, yet every pair leans one way
+    against = _diffs([-1] * 12 + [0] * 12)
+    even = _diffs([1] * 6 + [-1] * 6 + [0] * 12)
+    pref = P.preference(for_skill + [{"sum_a": None, "sum_b": 9}], calibrated)
+    assert pref["scored_pairs"] == 24 and pref["apart_by_bar"] == 0 and pref["p_prefers_skill"] < 0.001
+    assert P.stage2_reasons("fix", P.preference(for_skill, calibrated)) == []
     assert P.stage2_reasons("fix", P.preference(even, calibrated)) == []
-    assert P.stage2_reasons("fix", P.preference(picks_against, calibrated))
-    assert P.stage2_reasons("fix", P.preference(picks_against, {"counted": False, "why": "not yet"})) == []
-    assert P.stage2_reasons("taste", P.preference(picks_for, calibrated)) == []
+    assert P.stage2_reasons("fix", P.preference(against, calibrated))
+    assert P.stage2_reasons("fix", P.preference(against, calibrated, parts=P.ONE_PART))
+    assert P.stage2_reasons("fix", P.preference(against, {"counted": False, "why": "not yet"})) == []
+    assert P.stage2_reasons("taste", P.preference(for_skill, calibrated)) == []
     assert P.stage2_reasons("taste", P.preference(even, calibrated))
-    uncal = P.stage2_reasons("taste", P.preference(picks_for, {"counted": False, "why": "not yet"}))
+    assert "full agent-play set-up" in P.stage2_reasons("taste", P.preference(for_skill, calibrated, parts=P.ONE_PART))[0]
+    uncal = P.stage2_reasons("taste", P.preference(for_skill, {"counted": False, "why": "not yet"}))
     assert uncal and "don't count yet" in uncal[0]
     assert P.stage2_reasons(None, None)
+
+
+def test_fix_verdicts_take_one_part_once_that_setup_passed(tmp_path, monkeypatch):
+    monkeypatch.setattr(P, "CAL_DIR", tmp_path)
+    assert P.verdict_parts("fix") == P.FULL and P.verdict_parts("taste") == P.FULL
+    P.record_calibration(P.setup_config(P.ONE_PART), {"passed": True}, {})
+    assert P.verdict_parts("fix") == P.ONE_PART and P.verdict_parts("taste") == P.FULL
 
 
 def test_scores_count_only_for_the_setup_that_passed(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "CAL_DIR", tmp_path)
     cfg = P.setup_config()
     assert P.calibration_status(cfg)["counted"] is False
-    P.record_calibration(cfg, {"passed": True, "agreement": 0.9, "counted_lower95": 0.8}, {"chrome_major": "159"})
+    P.record_calibration(cfg, {"passed": True, "agreement": 0.9}, {"chrome_major": "159"})
     assert P.calibration_status(cfg)["counted"] is True
+    assert P.setup_config(P.ONE_PART)["id"] != cfg["id"] and P.calibration_status(P.setup_config(P.ONE_PART))["counted"] is False
     ran = {"models": list(P.PLAYER_MODELS.values()), "chrome": ["159.0.1"]}
     assert P.calibration_status(cfg, ran)["counted"] is True
     assert P.calibration_status(cfg, {**ran, "models": ["claude-opus-5-5"] + ran["models"][1:]})["counted"] is False
@@ -137,6 +187,13 @@ def test_scores_count_only_for_the_setup_that_passed(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "SEGMENTS", {**P.SEGMENTS, "commands_per_segment": 60})
     assert P.setup_config()["id"] != cfg["id"]
     assert P.calibration_status(P.setup_config())["counted"] is False
+
+
+def test_players_have_their_own_driver_files():
+    cfg = P.setup_config()
+    assert set(cfg["driver"]) == {"players.py", "stepper.py", "playkit.py", "player_probe.js", "webexport.py"}
+    src = (EVALS_ROOT / "harness" / "stepper.py").read_text()
+    assert "from .adapters" not in src and "harness.adapters" not in src  # the stage-1 adapter can change without moving the set-up
 
 
 def test_the_setup_id_covers_the_whole_player_prompt(monkeypatch):
@@ -237,8 +294,131 @@ def test_the_prompt_says_nothing_about_the_game():
     for leak in ("example.com", "secret-game", "brief", "skill", "placebo", "arm", "rock", "dodge"):
         assert leak not in text.lower()
     assert playkit.reveal(_cfg()["game"]) == {"url": "https://example.com/secret-game/"}
+    assert "part 1 of one playthrough" in text and "of at most" not in text  # part 1 is the same whether more parts follow
+    assert "quit within a minute" in text and "a typical small game of its kind" in text and "best small games" in text
+    assert "--never-started" in text and "original" not in text.lower()  # the originality question comes only after the score
     later = playkit.segment_prompt(_cfg(segment=2, notes=[{"segment": 1, "progress": "level 2", "notes": "fun", "handoff": "jump with Up"}]))
-    assert "part 2 of at most 3" in later and "jump with Up" in later and "level 2" in later
+    assert "part 2 of one playthrough" in later and "jump with Up" in later and "level 2" in later
+
+
+def test_originality_is_asked_after_the_score_and_handed_in_again(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(playkit, "ROOT", tmp_path)
+    (tmp_path / "session.json").write_text(json.dumps(_cfg()))
+    handed = []
+    monkeypatch.setattr(playkit, "_hand_in", lambda cfg: (handed.append(sorted(p.name for p in (tmp_path / "handin").iterdir())),
+                                                          (True, cfg["handin"]))[1])
+    with pytest.raises(SystemExit):
+        playkit.main(["originality", "--score", "4", "--rule", "x"])  # only once the score is in
+    playkit.main(["end", "--score", "3", "--notes", "n"])  # the game was never opened: no question
+    assert "One more question" not in capsys.readouterr().out
+    (tmp_path / "handin" / "segment.json").write_text(json.dumps({"token": "t0a1b2c3d", "segment": 1, "commands": [{}],
+                                                                  "answers": {"score": 3}}))
+    assert playkit._after_handin() == playkit.ORIGINALITY
+    playkit.main(["originality", "--score", "4", "--rule", "the floor is a rope you draw"])
+    assert json.loads((tmp_path / "handin" / "originality.json").read_text()) == {
+        "token": "t0a1b2c3d", "segment": 1, "score": 4, "rule": "the floor is a rope you draw"}
+    assert handed[-1] == ["originality.json", "segment.json"] and "One more question" not in playkit._after_handin()
+    for answers in ({"void": True}, {"score": 1, "never_started": True}):
+        (tmp_path / "handin" / "originality.json").unlink(missing_ok=True)
+        (tmp_path / "handin" / "segment.json").write_text(json.dumps({"answers": answers}))
+        assert "One more question" not in playkit._after_handin()
+
+
+def _url_pairs(tmp_path, groups):
+    pairs = [{"id": pid, "group": g, "a": {"url": f"https://games.example/{pid}-a"}, "b": {"url": f"https://games.example/{pid}-b"}}
+             for pid, g in groups]
+    write_json(tmp_path / "pairs.json", {"pairs": pairs})
+    return tmp_path / "pairs.json"
+
+
+def _design(tmp_path, **run):
+    import yaml
+
+    path = tmp_path / "prereg.yaml"
+    path.write_text(yaml.safe_dump({"run": {"play": {"decisive": 6, "close": 2}, "first_block": 3, "block": 2, **run}}))
+    return path
+
+
+def test_a_heldout_plan_takes_pairs_in_order_and_sends_them_out_in_blocks(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None:
+                        {"ok": "d2-b" not in json.dumps(play), "why": "a blank screen"})
+    monkeypatch.setattr(panel_cmd, "publish", lambda st, sid, handin, repo=None: panel_cmd.session_config(st, sid, handin))
+    groups = [(f"d{i}", "decisive") for i in range(1, 10)] + [("c1", "close"), ("c2", "close"), ("c3", "close")]
+    run = tmp_path / "run"
+    st = panel_cmd.plan(_url_pairs(tmp_path, groups), run, "-x", workers=1, heldout=_design(tmp_path))
+    status = {p["id"]: (p["status"], p.get("slot"), p.get("stage")) for p in st["pairs"]}
+    assert status["d2"] == ("failed_load", None, None)
+    assert [status[f"d{i}"] for i in (1, 3, 4, 5, 6, 7)] == [("played", 1, 1), ("played", 2, 1), ("played", 3, 1),
+                                                             ("played", 4, 2), ("played", 5, 2), ("played", 6, 3)]
+    assert status["d8"][0] == status["d9"][0] == status["c3"][0] == "reserve"
+    assert status["c1"] == ("played", 1, 1) and status["c2"] == ("played", 2, 1)  # close pairs go out with the first block
+    assert set(st["setups"]) == {"3", "1"} and st["setups"]["1"]["id"] != st["setup"]["id"]
+    first = panel_cmd.jobs(run)
+    assert len(first) == 5 * 2 * 3
+    assert panel_cmd.decide(run, {"full": "continue", "one_part": "continue"})["open_stage"] == 2
+    assert len(panel_cmd.jobs(run)) == len(first) + 2 * 2 * 3
+    out = panel_cmd.decide(run, {"full": "pass", "one_part": "continue"})
+    st = panel_cmd.load_state(run)
+    assert out["open_stage"] == 3 and all(s.get("parts") == P.ONE_PART for s in st["sessions"].values() if s["status"] == "active")
+    assert panel_cmd.decide(run, {"one_part": "fail"})["ended"] and panel_cmd.pending(panel_cmd.load_state(run)) == []
+    with pytest.raises(SystemExit, match="ended"):
+        panel_cmd.decide(run, {"one_part": "pass"})
+
+
+def test_a_game_no_player_could_start_is_rechecked_before_its_look(tmp_path, monkeypatch):
+    starts = {"now": True}
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None:
+                        {"ok": starts["now"] or takeover_ms is None, "why": "a loader that never finished",
+                         "load": {"takeover_ms": takeover_ms}})
+    run = tmp_path / "run"
+    st = panel_cmd.plan(_url_pairs(tmp_path, [("d1", "decisive"), ("d2", "decisive"), ("d3", "decisive")]), run, "-x", workers=1,
+                        heldout=_design(tmp_path, play={"decisive": 2, "close": 0}))
+    pairs = {p["id"]: p for p in st["pairs"]}
+    stuck = pairs["d1"]["a"]
+    for s in st["sessions"].values():
+        s["status"] = "done"
+        s["segments"][0]["result"] = {"score": 1 if s["build"] == stuck else 3, "never_started": s["build"] == stuck}
+    panel_cmd.save_state(run, st)
+    assert panel_cmd.never_started(run) == [stuck] and panel_cmd.score(run)["never_started_pending"] == [stuck]
+    write_json(tmp_path / "truth.json", {"d1": {"preferred": "a", "kind": "decisive"}, "d2": {"preferred": "a", "kind": "decisive"}})
+    crit = EVALS_ROOT / "calibration" / "heldout-v1.yaml"
+    with pytest.raises(SystemExit, match="never started"):
+        panel_cmd.look(run / "score.json", tmp_path / "truth.json", crit)
+    with pytest.raises(SystemExit, match="never started"):
+        panel_cmd.score(run, tmp_path / "truth.json", crit)
+    assert panel_cmd.recheck(run, stuck)["ok"]  # it starts with a longer load: its playthroughs are played again with it
+    st = panel_cmd.load_state(run)
+    fresh = [s for s in st["sessions"].values() if s["build"] == stuck and s["status"] == "active"]
+    assert len(fresh) == 3 and all(s["takeover_ms"] == panel_cmd.RECHECK_LOAD_MS for s in fresh) and panel_cmd.never_started(run) == []
+    starts["now"] = False
+    dead = pairs["d2"]["b"]
+    for s in st["sessions"].values():
+        if s["build"] == dead:
+            s["segments"][0]["result"] = {"score": 1, "never_started": True}
+    panel_cmd.save_state(run, st)
+    assert not panel_cmd.recheck(run, dead)["ok"]  # it still doesn't start: its pair is replaced by the next one waiting
+    st = panel_cmd.load_state(run)
+    pairs = {p["id"]: p for p in st["pairs"]}
+    assert pairs["d2"]["status"] == "replaced" and pairs["d2"]["replaced_by"] == "d3"
+    assert pairs["d3"]["status"] == "played" and pairs["d3"]["slot"] == 2
+    assert len([s for s in st["sessions"].values() if s["build"] in (pairs["d3"]["a"], pairs["d3"]["b"])]) == 6
+    with pytest.raises(SystemExit, match="rechecked"):
+        panel_cmd.recheck(run, stuck)
+
+
+def test_a_look_tells_only_continue_pass_or_fail(tmp_path):
+    full, truth = _heldout(["right"] * 25)
+    one, _ = _heldout(["right"] * 20 + ["wrong"] * 5)
+    for r in list(full.values()) + list(one.values()):
+        r["load"] = {"a": True, "b": True}
+    crit = EVALS_ROOT / "calibration" / "heldout-v1.yaml"
+    write_json(tmp_path / "truth.json", truth)
+    write_json(tmp_path / "score.json", {"parts": 3, "pairs": full, "one_part": {"pairs": one}, "never_started_pending": []})
+    assert panel_cmd.look(tmp_path / "score.json", tmp_path / "truth.json", crit) == {"full": "pass", "one_part": "continue"}
+    full["d7"]["complete"] = False
+    write_json(tmp_path / "score.json", {"parts": 3, "pairs": full, "one_part": {"pairs": one}, "never_started_pending": []})
+    with pytest.raises(SystemExit, match="complete"):
+        panel_cmd.look(tmp_path / "score.json", tmp_path / "truth.json", crit)
 
 
 def test_reading_the_game_itself_excludes_a_player():
@@ -268,18 +448,20 @@ def _repo(tmp_path):
     return repo, origin
 
 
-def _hand_in(origin, play_branch, handin, rec, tmp):
+def _hand_in(origin, play_branch, handin, rec, tmp, originality=None, again=False):
     work = tmp / f"w-{handin.replace('/', '_')}"
-    _git("clone", "-q", "--branch", play_branch, str(origin), str(work))
-    cfg = json.loads((work / "session.json").read_text())
-    (work / "handin").mkdir()
-    (work / "handin" / "segment.json").write_text(json.dumps(rec))
-    (work / "handin" / "final.jpg").write_bytes(b"jpg")
-    _git("-C", str(work), "checkout", "-q", "-b", handin)
+    if not again:
+        _git("clone", "-q", "--branch", play_branch, str(origin), str(work))
+        (work / "handin").mkdir()
+        (work / "handin" / "segment.json").write_text(json.dumps(rec))
+        (work / "handin" / "final.jpg").write_bytes(b"jpg")
+        _git("-C", str(work), "checkout", "-q", "-b", handin)
+    if originality:
+        (work / "handin" / "originality.json").write_text(json.dumps(originality))
     _git("-C", str(work), "add", "handin")
     _git("-C", str(work), "-c", "user.name=p", "-c", "user.email=p@x", "commit", "-q", "-m", "hand in")
     _git("-C", str(work), "push", "-q", "origin", handin)
-    return cfg
+    return json.loads((work / "session.json").read_text())
 
 
 def _transcript(dirpath, agent, model, cmds):
@@ -327,13 +509,21 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
         if i == 1:  # ended without ever opening the game
             rec = {"token": s["token"], "segment": 1, "commands": [], "not_opened": True,
                    "answers": {"score": 5, "notes": "n", "stop": "done", "void": False}}
-        _hand_in(origin, j["base_branch"], handin, rec, tmp_path)
+        orig = {"token": s["token"], "segment": 1, "score": 2, "rule": "none"} if i == 2 else None
+        _hand_in(origin, j["base_branch"], handin, rec, tmp_path, originality=orig)
         bad = i == 0
         agents.append(_transcript(fetch, agent, j["model"], ["cd /workspace && python3 play.py open"] +
                                   (["cat session.json"] if bad else ["python3 play.py hold Right 500"])))
     write_json(fetch / "index.json", {"agents": agents})
     assert len(panel_cmd.collect(run, repo, workers=1)) == 5
     assert "cursor/hand-" not in _git("ls-remote", "--heads", str(origin))  # every hand-in branch deleted on collection
+    late = read_json(run / "state.json")["sessions"][jobs[3]["session"]]  # this player answers the originality question late
+    _hand_in(origin, None, late["segments"][0]["attempts"][0]["handin"], None, tmp_path,
+             originality={"token": late["token"], "segment": 1, "score": 5, "rule": "you steer the rocks"}, again=True)
+    panel_cmd.collect(run, repo, workers=1)
+    assert "cursor/hand-" not in _git("ls-remote", "--heads", str(origin))
+    got = {sid: s["segments"][0]["attempts"][0].get("originality") for sid, s in read_json(run / "state.json")["sessions"].items()}
+    assert got[jobs[2]["session"]] == {"score": 2, "rule": "none"} and got[jobs[3]["session"]]["score"] == 5
     res = panel_cmd.check(run, [fetch])
     assert sorted(res.values()) == ["excluded"] + ["stands"] * 4
     nxt = panel_cmd.jobs(run, repo)
@@ -344,13 +534,17 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
     cfg = json.loads(_git("show", f"{part2['base_branch']}:session.json", cwd=origin))
     assert cfg["segment"] == 2 and len(cfg["history"]) == 45 and cfg["takeover_ms"] == 10000.0
     assert cfg["notes"][0]["progress"] == "level 1" and "level 1" in part2["prompt"]
+    assert "you steer the rocks" not in part2["prompt"] and "original" not in json.dumps(cfg["notes"])  # kept out of the notes
     st = read_json(run / "state.json")
-    for sid, s in st["sessions"].items():
+    for sid, s in st["sessions"].items():  # part 1 favours x's build, part 2 y's
         s["status"] = "done"
-        s["segments"][0]["result"] = {"score": score_of[sid]}
+        s["segments"] = [{"k": 1, "attempts": [], "result": {"score": score_of[sid], "originality": {"score": 3, "rule": "-"}}},
+                         {"k": 2, "attempts": [], "result": {"score": 6 - score_of[sid], "originality": {"score": score_of[sid], "rule": "-"}}}]
     write_json(run / "state.json", st)
     out = panel_cmd.score(run)
-    assert out["pairs"]["p1"]["pick"] == "a" and out["pairs"]["p1"]["sum_a"] == 12
+    assert out["pairs"]["p1"]["pick"] == "b" and out["pairs"]["p1"]["sum_b"] == 12 and out["pairs"]["p1"]["originality"]["a"] == 4
+    assert out["one_part"]["pairs"]["p1"]["pick"] == "a" and out["one_part"]["pairs"]["p1"]["sum_a"] == 12
+    assert out["one_part"]["setup"] == P.setup_config(P.ONE_PART)["id"] and out["setup"] == P.setup_config()["id"]
     panel_cmd.cleanup(run, repo)
     assert "cursor/play-" not in _git("ls-remote", "--heads", str(origin))
 
@@ -360,11 +554,15 @@ def test_a_playthrough_ends_when_it_should():
         return {"answers": {"score": 3, "stop": stop, "void": void}, "commands_log": [{}] * n, "game_ms_end": end_ms,
                 "replay_check": {"matched": replay}, "restore": None, "takeover_ms": 10000.0, "load": {}}
 
-    def run_one(a, k=1):
+    def run_one(a, k=1, parts=P.FULL):
         s = {"segments": [{"k": k, "attempts": [a]}], "status": "active"}
-        panel_cmd._advance(s, s["segments"][-1], a)
+        panel_cmd._advance(s, s["segments"][-1], a, parts)
         return s
 
+    assert "every part" in run_one(seg(1), parts=P.ONE_PART)["end"]
+    started_not = seg(1)
+    started_not["answers"]["never_started"] = True
+    assert run_one(started_not)["segments"][0]["result"]["never_started"]
     assert run_one(seg(1))["status"] == "active"
     assert run_one(seg(1, n=20))["status"] == "active"  # ending a part early without --stop hands over to the next part
     assert "stopped" in run_one(seg(1, stop="boring"))["end"]
@@ -397,8 +595,7 @@ document.addEventListener("keydown", e => { window.go = true; window.keyTs = e.t
 @pytest.mark.e2e
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_page_loads_on_the_real_clock_then_the_clock_is_taken_over(tmp_path):
-    from harness.adapters.browser import StaticServer
-    from harness.stepper import EPOCH_MS, open_stepper
+    from harness.stepper import EPOCH_MS, StaticServer, open_stepper
 
     (tmp_path / "site").mkdir()
     (tmp_path / "site" / "index.html").write_text(CLOCK_PAGE)
@@ -432,8 +629,7 @@ requestAnimationFrame(loop);
 @pytest.mark.e2e
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_webgl_draws_only_on_frames_a_player_is_shown(tmp_path):
-    from harness.adapters.browser import StaticServer
-    from harness.stepper import open_stepper
+    from harness.stepper import StaticServer, open_stepper
 
     (tmp_path / "site").mkdir()
     (tmp_path / "site" / "index.html").write_text(GL_PAGE)
@@ -460,7 +656,7 @@ requestAnimationFrame(loop);
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_a_game_that_hangs_with_its_clock_paused_is_stopped_and_fails_the_load_check(tmp_path, monkeypatch):
     from harness import stepper
-    from harness.adapters.browser import StaticServer
+    from harness.stepper import StaticServer
 
     monkeypatch.setattr(stepper, "STALL_S", 3.0)
     (tmp_path / "site").mkdir()
@@ -504,8 +700,7 @@ def test_browser_replay_reaches_the_same_screens(tmp_path):
 @pytest.mark.e2e
 @pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
 def test_browser_game_inside_an_iframe_plays_on_virtual_time(tmp_path):
-    from harness.adapters.browser import StaticServer
-    from harness.stepper import open_stepper
+    from harness.stepper import StaticServer, open_stepper
 
     site = tmp_path / "site"
     shutil.copytree(FIXTURE, site / "game")
@@ -563,7 +758,10 @@ def test_browser_play_kit_from_open_to_hand_in(tmp_path):
     assert "the moments at each second" in play("hold", "Right", "2500").stdout
     assert "--score" in play("end", "--notes", "x").stderr  # answers are checked before anything is handed in
     r = play("end", "--score", "4", "--notes", "steady", "--progress", "first wave", "--handoff", "dodge with arrows")
+    assert "handed in" in r.stdout and "how original is this game" in r.stdout, r.stdout + r.stderr
+    r = play("originality", "--score", "2", "--rule", "none")
     assert "handed in" in r.stdout, r.stdout + r.stderr
+    assert json.loads(_git("show", "cursor/hand-t0a1b2c3d-1a-b3d2:handin/originality.json", cwd=origin))["score"] == 2
     rec = json.loads(_git("show", "cursor/hand-t0a1b2c3d-1a-b3d2:handin/segment.json", cwd=origin))
     assert rec["answers"]["score"] == 4 and [c["raw"] for c in rec["commands"]] == ["tap Enter", "hold Right 2500"]
     assert rec["load"]["takeover_ms"] and rec["final_sig"] == rec["commands"][-1]["sig"]

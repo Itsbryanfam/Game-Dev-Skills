@@ -45,7 +45,7 @@ Jam game B's first parts ran before WebGL drawing was limited to the frames a pl
 - The stage runs end to end on cloud agents: load check, blind play from packed builds on per-playthrough branches, parts resumed by replay on the frozen clock, collection with replay checks, the model and exclusion checks, and the pick.
 - Players get through the first levels of a game with levels, so a score can reflect more than the first screen.
 - Neither harmful-control pair got a counted pick: both were 1 apart, with only the Google players scoring the delayed build lower. One Google player named the 0.4 s lag. On a frozen clock a player waits out a delay that a person would feel, so agent players will tend to miss how a game feels to control. Stage 1's latency check measures that directly.
-- The xAI players gave every one of the six builds a 4, so their scores separated nothing in this run. If that holds in the held-out test, a counted pick there needs the other two players to differ by 2 between them.
+- The xAI players gave every one of the six builds a 4, so their scores separated nothing in this run. The prompt that followed describes what a 1, a 3 and a 5 mean, so that scores spread.
 - Playing deeper changed the score in 2 of the 9 playthroughs that had more than one part, both xAI's, each from 3 to 4.
 
 ## Kits

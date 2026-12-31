@@ -16,9 +16,13 @@ were instant, so a replay sees each response at the same game time.
 
 Every build is played in a browser, Godot builds as web exports
 (harness/webexport.py), so calibration games and harness builds share this
-driver exactly.
+driver exactly. The driver has its own probe (player_probe.js), server and
+browser lookup, apart from the stage-1 adapter's: a calibration holds only for
+the driver it was measured on, and the set-up id covers these files.
 """
 
+import functools
+import http.server
 import json
 import os
 import signal
@@ -27,7 +31,54 @@ import time
 from pathlib import Path
 
 from . import buildref
-from .adapters.browser import PROBE_JS, StaticServer, find_chrome
+
+PROBE_JS = (Path(__file__).parent / "player_probe.js").read_text()
+CHROME_CANDIDATES = [
+    os.environ.get("HARNESS_CHROME", ""),
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+]
+
+
+def find_chrome():
+    for c in CHROME_CANDIDATES:
+        if c and Path(c).exists():
+            return c
+    return None
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def end_headers(self):
+        # Allows Godot web exports (SharedArrayBuffer) to run from the same server.
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+class StaticServer:
+    def __init__(self, root):
+        handler = functools.partial(_QuietHandler, directory=str(root))
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.httpd.shutdown()
+        self.httpd.server_close()
 
 FRAME_MS = 1000.0 / 60
 TAKEOVER_QUANTUM_MS = 5000.0

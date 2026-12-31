@@ -95,6 +95,12 @@
       "reason": "Ship rule v6 text, before any v6 batch registered: the set-up that a calibration belongs to also covers the play protocol (load check, replacements, exclusion, when a part follows, which score counts), and every part of a run is played on one set-up. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "26dd9950fe730f32c88800c9ffda814a9f68d08abda579f8025e4e29a60f91dd"
+    },
+    {
+      "at": "2026-12-31T20:06:55Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered, after the validity review of agent play: verdicts take an exact sign-flip test on the summed-score differences of all pairs; the held-out test drops its counted-pick criterion and judges two set-ups (full and one-part) by a sequential rule on 25 to 50 decisive pairs; fix verdicts may use the one-part set-up once it passes; players have their own driver files; an originality question after the score is reported, never counted. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "0598d36d5443590d4b776c4ac9772e5fa8ab37d4f3d8ebf20a3f0fbd38406269"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -130,6 +136,10 @@
     {
       "at": "2026-12-31T17:18:46Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the set-up that a calibration belongs to also covers the play protocol (load check, replacements, exclusion, when a part follows, which score counts), and every part of a run is played on one set-up. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T20:06:55Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the validity review of agent play: verdicts take an exact sign-flip test on the summed-score differences of all pairs; the held-out test drops its counted-pick criterion and judges two set-ups (full and one-part) by a sequential rule on 25 to 50 decisive pairs; fix verdicts may use the one-part set-up once it passes; players have their own driver files; an originality question after the score is reported, never counted. This registration was already void as a verdict."
     }
   ]
 }
