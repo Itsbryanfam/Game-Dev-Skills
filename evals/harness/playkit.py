@@ -16,8 +16,6 @@ import argparse
 import base64
 import hashlib
 import json
-import os
-import shlex
 import shutil
 import socket
 import subprocess
@@ -269,7 +267,7 @@ def _show(res):
         return
     lines = [f"Game time: {res.get('t_s')} s (the game is paused while you think)."]
     if res.get("screen"):
-        extra = f" (the moments at each second of this command)" if res.get("frames", 1) > 1 else ""
+        extra = " (the moments at each second of this command)" if res.get("frames", 1) > 1 else ""
         lines.append(f"Screen: {res['screen']}{extra}  <- open this image")
     if res.get("happened"):
         lines.append("The game reported: " + ", ".join(res["happened"]))

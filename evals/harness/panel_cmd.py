@@ -40,7 +40,6 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
-from types import SimpleNamespace
 
 from . import buildref, playkit, sealed
 from . import panel as P
@@ -180,31 +179,20 @@ def load_check(play, out_dir, seed, viewport):
         for r in events:
             f.write(json.dumps(r) + "\n")
     n = sum(1 for _ in open(out / "frames.jsonl")) if (out / "frames.jsonl").exists() else 0
+    webgpu = any(a["name"].startswith("webgpu") or str(a.get("detail") or "").startswith("webgpu") for a in info.get("api", []))
     play_rec = {"adapter": "browser", "virtual": True, "load_ok": bool(info.get("load_ok")) and "exception" not in info,
                 "frames_captured": n, "duration_ms": LOAD_PROBE_MS, "viewport": list(viewport or s.viewport),
-                "page_text": info.get("page_text", ""), "webgpu_requested": any(a["name"].startswith("webgpu") for a in info.get("api", [])),
+                "page_text": info.get("page_text", ""), "webgpu": webgpu,
                 "probe_wall_s": round(time.time() - t0, 1), **{k: v for k, v in info.items() if k not in ("page_text", "api")}}
     write_json(out / "play.json", play_rec)
-    ok, why = launch_check(out, viewport or s.viewport)
+    from . import metrics
+
+    ok, why = metrics.launch_check(out)
     if info.get("exception"):
         ok, why = False, info["exception"]
     return {"ok": ok, "why": why, "load": {k: info.get(k) for k in ("load_ok", "load_error", "network_idle", "load_s", "takeover_ms",
                                                                        "takeover_late", "chrome", "exception")},
             "frames": n, "wall_s": round(time.time() - t0, 1)}
-
-
-def launch_check(play_dir, viewport):
-    """metrics.launch_check when it exists; until then compute()'s launch_ok on
-    the same capture. Either way the check is metrics', not a second one."""
-    from . import metrics
-
-    if hasattr(metrics, "launch_check"):
-        ok, why = metrics.launch_check(play_dir)
-        return bool(ok), why
-    stub = SimpleNamespace(metrics={}, viewport=tuple(viewport))
-    m = metrics.compute(play_dir, stub, {"duration_ms": LOAD_PROBE_MS, "events": []})
-    ok = bool(m.get("launch_ok"))
-    return ok, "ok" if ok else "launch check failed (no load, too few frames, or a blank screen)"
 
 
 def _load_one(args):

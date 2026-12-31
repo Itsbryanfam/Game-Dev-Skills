@@ -17,7 +17,6 @@ build with it.
 """
 
 import json
-import math
 
 from .stats import binom_sf, wilson
 from .util import EVALS_ROOT, read_json, sha256_bytes, write_json
@@ -40,12 +39,6 @@ def setup_config():
     cfg = {"players": dict(PLAYER_MODELS), "reasoning": REASONING, "bar": PICK_BAR, "segments": dict(SEGMENTS), "driver": driver}
     cfg["id"] = sha256_bytes(json.dumps(cfg, sort_keys=True).encode())[:12]
     return cfg
-
-
-def family_of(model):
-    from .judge import model_family
-
-    return model_family(model)
 
 
 # ---------- one pair ----------
@@ -202,7 +195,3 @@ def x_scores(rows, question):
         s = 0.5 if v == "same" else (1.0 if (v == "A") == (r["order"] == "xy") else 0.0)
         by.setdefault(r["instance"], []).append(s)
     return {k: sum(v) / len(v) for k, v in by.items()}
-
-
-def is_finite(x):
-    return x is not None and not (isinstance(x, float) and math.isnan(x))
