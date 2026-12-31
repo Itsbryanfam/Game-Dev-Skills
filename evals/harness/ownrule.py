@@ -138,23 +138,31 @@ def playthroughs(state, family=None):
     return out
 
 
-def recordings_from_run(run_dir, out_dir, family=None, every_ms=EVERY_MS, replay=None, names=None):
-    """A recording of every finished playthrough of a recording run, under
-    out_dir/<name>: names[build id] when given (recordplay.record passes the
-    ids the run was planned with), else the played folder's own name (an
-    experiment's job id), else the run's build id. A playthrough whose first
-    part doesn't replay as its player saw it gets none, and is listed in
+def recordings_from_run(run_dir, out_dir, family=None, every_ms=EVERY_MS, replay=None, names=None, only=None):
+    """A recording of every finished playthrough of a recording run (or of
+    the build ids in only), under out_dir/<name>: names[build id] when given
+    (recordplay.record passes the ids the run was planned with), else the
+    played folder's own name (an experiment's job id), else the run's build
+    id. A recording already under that name is replaced. A playthrough whose
+    first part doesn't replay as its player saw it gets none, and is listed in
     out_dir/dropped.json."""
-    made, dropped = {}, {}
+    made, dropped_path = {}, Path(out_dir) / "dropped.json"
+    dropped = read_json(dropped_path) if dropped_path.exists() else {}
     for bid, p in playthroughs(read_json(Path(run_dir) / "state.json"), family).items():
+        if only is not None and bid not in only:
+            continue
         name = (names or {}).get(bid) or (Path(p["ref"]["path"]).name if p["ref"].get("path") else bid)
+        shutil.rmtree(Path(out_dir) / name, ignore_errors=True)
+        dropped.pop(name, None)
         if record_playthrough(p["play"], p["seed"], p["viewport"], p["takeover_ms"], p["commands"], Path(out_dir) / name,
                               every_ms, replay, parts=p["parts"]) is None:
             dropped[name] = "no part of the playthrough replays to its player's final screen"
             continue
         made[name] = str(Path(out_dir) / name)
     if dropped:
-        write_json(Path(out_dir) / "dropped.json", dropped)
+        write_json(dropped_path, dropped)
+    elif dropped_path.exists():
+        dropped_path.unlink()
     return made
 
 

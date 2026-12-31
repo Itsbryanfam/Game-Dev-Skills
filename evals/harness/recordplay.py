@@ -6,14 +6,16 @@ the agent-play branch, as of its commit 30499ac.
 
   plan     --builds BUILDS.json --run RUN --suffix=-xxxx --agent-play-commit SHA   load-check every build; one playthrough each
   jobs     --run RUN              the parts ready to start, with the recording player's prompt
-  record   --run RUN --out DIR    a recording of each finished playthrough (harness/ownrule.py)
+  record   --run RUN --out DIR [--skip ID ...]   a recording of each finished playthrough (harness/ownrule.py), listed in DIR/manifest.json
 
 Between jobs and record, the run goes through agent play's own steps:
 `python -m harness.panel_cmd started|collect|check|fail|status|cleanup --run RUN`.
 
-BUILDS.json: {"builds": [{"id": NAME, "build": BUILD}]}, each build as agent
-play takes one (a folder relative to the file, a URL, or {"fetch": URL,
-"sha256": HASH}); NAME names its recording.
+BUILDS.json: {"builds": [{"id": NAME, "build": BUILD, "note": TEXT}]}, each
+build as agent play takes one (a folder relative to the file, a URL, or
+{"fetch": URL, "sha256": HASH}, with "viewport" and "click" where needed);
+NAME names its recording, and the optional note (why a game is played with a
+viewport or a load click, or recorded again) goes into the manifest.
 
 How it uses agent play without changing it:
   - plan: agent play's plan, on a pairs file that pairs each build with
@@ -148,13 +150,41 @@ def jobs(run, repo=None):
     return out
 
 
-def record(run, out_dir, replay=None):
-    """A recording of every finished playthrough, named by BUILDS.json's ids."""
+def record(run, out_dir, replay=None, skip=()):
+    """A recording of every finished playthrough, named by BUILDS.json's ids,
+    except those in skip, and an entry for each in out_dir/manifest.json: the
+    run, the build as BUILDS.json gives it, the viewport and load click it was
+    played with, the parts its recording keeps, and BUILDS.json's note for it.
+    A game recorded again from another run replaces the earlier recording, and
+    its entry names the run it replaced."""
     from . import ownrule
 
-    st = read_json(Path(run) / "state.json")
-    names = {p["a"]: p["id"] for p in st["pairs"]}
-    return ownrule.recordings_from_run(run, out_dir, family=st["recording"]["family"], replay=replay, names=names)
+    run, out_dir = Path(run), Path(out_dir)
+    st = read_json(run / "state.json")
+    names = {p["a"]: p["id"] for p in st["pairs"] if p["id"] not in set(skip)}
+    made = ownrule.recordings_from_run(run, out_dir, family=st["recording"]["family"], replay=replay, names=names,
+                                       only=set(names))
+    given = {b["id"]: b for b in read_json(st["recording"]["builds"])["builds"]} if st["recording"].get("builds") else {}
+    dropped = read_json(out_dir / "dropped.json") if (out_dir / "dropped.json").exists() else {}
+    path = out_dir / "manifest.json"
+    manifest = read_json(path) if path.exists() else {}
+    for bid, name in names.items():
+        if name not in made and name not in dropped:
+            continue
+        b = st["builds"][bid]
+        entry = {"run": str(run), "build": given.get(name, {}).get("build"), "viewport": b.get("viewport"),
+                 "click": (b.get("ref") or {}).get("click"), "note": given.get(name, {}).get("note")}
+        if name in made:
+            info = read_json(Path(made[name]) / "frames.json")
+            entry.update(parts=info.get("parts"), final_diff=info.get("final_diff"), game_ms=info.get("game_ms"))
+        else:
+            entry["dropped"] = dropped[name]
+        old = manifest.get(name)
+        if old and old.get("run") != entry["run"]:
+            entry["replaces"] = old["run"]
+        manifest[name] = {k: v for k, v in entry.items() if v is not None}
+    write_json(path, manifest)
+    return made
 
 
 def main(argv=None):
@@ -171,6 +201,7 @@ def main(argv=None):
     p = sub.add_parser("record")
     p.add_argument("--run", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--skip", nargs="*", default=(), help="BUILDS.json ids not to record from this run")
     a = ap.parse_args(argv)
     if a.op == "plan":
         st = plan(a.builds, a.run, a.suffix, a.agent_play_commit, workers=a.workers)
@@ -179,7 +210,7 @@ def main(argv=None):
     elif a.op == "jobs":
         print(f"{len(jobs(a.run))} parts ready: {Path(a.run) / 'jobs.json'}")
     else:
-        print(f"{len(record(a.run, a.out))} recordings in {a.out}")
+        print(f"{len(record(a.run, a.out, skip=a.skip))} recordings in {a.out}")
 
 
 if __name__ == "__main__":

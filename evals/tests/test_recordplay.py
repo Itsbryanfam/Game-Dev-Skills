@@ -123,6 +123,44 @@ def test_record_names_each_recording_by_its_build_id(tmp_path):
     assert list(made) == ["job7"] and ownrule.read_recording(made["job7"])[0]["t"] == 0.0
 
 
+def test_a_game_recorded_again_in_a_later_run_replaces_the_first_and_the_manifest_says_why(tmp_path):
+    def make_run(name, viewport, note=None):
+        run = tmp_path / name
+        run.mkdir()
+        game1 = {"url": "https://example.com/game/", "viewport": viewport}
+        builds = [{"id": "game1", "build": game1, **({"note": note} if note else {})}, {"id": "game2", "build": "games/g2"}]
+        (run / "builds.json").write_text(json.dumps({"builds": builds}))
+        st = {"recording": {"family": "anthropic", "builds": str(run / "builds.json")},
+              "pairs": [{"id": "game1", "a": "b1", "b": "b1"}, {"id": "game2", "a": "b2", "b": "b2"}],
+              "builds": {"b1": {"ref": game1, "play": {"url": game1["url"]}, "seed": 3, "viewport": viewport},
+                         "b2": {"ref": {"path": "/cache/g2"}, "play": "/plays/b2", "seed": 3, "viewport": [960, 540]}},
+              "sessions": {b: {"build": b, "status": "done", "family": "anthropic", "takeover_ms": 0, "segments": [
+                  {"k": 1, "result": {}, "attempts": [{"status": "stands", "commands_log": [{"raw": "tap Right"}]}]}]}
+                  for b in ("b1", "b2")}}
+        (run / "state.json").write_text(json.dumps(st))
+        return run
+
+    played = []
+
+    def replay(play, seed, viewport, takeover_ms, commands, work_dir, every_ms=None):
+        played.append(viewport)
+        shot = Path(work_dir) / "f.jpg"
+        Image.new("RGB", (32, 18), "black").save(shot)
+        return {"frames": [(0.0, str(shot), "")], "game_ms": 0.0, "errors": []}
+
+    first = make_run("rec1", [960, 540])
+    second = make_run("rec2", [960, 720], note="its bottom was cut off at 960x540")
+    out = tmp_path / "recs"
+    recordplay.record(first, out, replay=replay)
+    recordplay.record(second, out, replay=replay, skip=["game2"])
+    assert played == [[960, 540], [960, 540], [960, 720]], "game2 isn't recorded again from the second run"
+    m = read_json(out / "manifest.json")
+    assert m["game1"] == {"run": str(second), "build": {"url": "https://example.com/game/", "viewport": [960, 720]},
+                          "viewport": [960, 720], "note": "its bottom was cut off at 960x540", "parts": [1],
+                          "game_ms": 0.0, "replaces": str(first)}
+    assert m["game2"]["run"] == str(first) and "replaces" not in m["game2"] and m["game2"]["build"] == "games/g2"
+
+
 def test_the_recording_players_rules(agent_play):
     text = recordplay.rules_text()
     assert sealed.NO_QUESTIONS in text and "Commands: tap, hold, look" in text

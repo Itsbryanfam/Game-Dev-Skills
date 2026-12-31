@@ -42,7 +42,7 @@ Third-party games are recorded the same way, from their published web builds pin
 
 - **plan** calls agent play's `plan` on a pairs file that pairs each build with itself, for the anthropic family alone: one playthrough per build, every part deep, with agent play's load check, packing and sealing. Its pairs are never scored.
 - **jobs** calls agent play's `jobs`, which publishes each part's branch and writes its prompt, then swaps the rules in that prompt for `RULES`, built from the same session the branch holds. The rules' hash is stored when the run is planned, and `jobs` refuses a run planned on other rules, as agent play keeps a run on one set-up.
-- **record** replays every finished playthrough into a recording named by `BUILDS.json`'s ids (`ownrule.recordings_from_run`).
+- **record** replays every finished playthrough into a recording named by `BUILDS.json`'s ids (`ownrule.recordings_from_run`), and lists each in the recordings' `manifest.json`: its run, the viewport and load click it was played with, the parts kept, and `BUILDS.json`'s note on why a game is played that way. A game recorded again in a later run (a fix to how it's played, never a second try at the same playthrough) replaces the earlier recording, and its entry names the run it replaced.
 
 What this leaves as it is in agent play's kit, with no effect on the recordings: `end` still asks for a score and then an originality answer, which the player gives and nothing reads; and `play.py rules` prints agent play's own rules, so `RULES` tells the player that its prompt wins where the two differ.
 
