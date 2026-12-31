@@ -161,7 +161,7 @@ def test_a_skill_that_removes_its_failure_ships(tmp_path):
 def test_a_useless_skill_stops_at_the_futility_look(tmp_path):
     exp = make_batch(tmp_path, {"none": 0.5, "placebo": 0.5, "skill": 0.6}, seed=3)
     v = verdict.skill_verdict(exp, "skill", look="futility")
-    assert v["status"] == "stopped for futility" and v["look"]["pairs"] == 24
+    assert v["status"] == "stopped for futility" and v["look"]["pairs"] == 12
 
 
 def test_an_unvalidated_check_is_refused(tmp_path):
@@ -220,3 +220,12 @@ def test_guardrail_noise_alone_does_not_block(tmp_path):
     exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.8, "skill": 0.0}, launch_fail={"skill": 0.03, "none": 0.03})
     v = verdict.skill_verdict(exp, "skill")
     assert not v["report"]["guardrails"]["launch_ok"]["blocks"]
+
+
+def test_each_verdict_shows_what_its_guardrails_can_catch(tmp_path):
+    exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.8, "skill": 0.0})
+    gp = verdict.skill_verdict(exp, "skill")["report"]["guardrail_power"]
+    assert gp["pairs"] > 0 and "the guardrails catch a harm that breaks about half the builds" in gp["text"]
+    p24 = verdict.guardrail_power(24)
+    assert (p24["caught_half"], round(p24["caught_quarter"], 1)) == (0.88, 0.3)
+    assert p24["text"].endswith("but not one that breaks a quarter (34%).")

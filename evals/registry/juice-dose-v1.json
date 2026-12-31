@@ -119,6 +119,12 @@
       "reason": "Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand.",
       "file": "ship_rule",
       "sha256": "f108b4d47bc857c5266f963056ad8b30385de7f204dea18d19b30bbcf7dea9cf"
+    },
+    {
+      "at": "2026-12-31T21:43:12Z",
+      "reason": "Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests.",
+      "file": "ship_rule",
+      "sha256": "c02f0df7ff2a797970838338339435ee4f1b5e237d1ce4f6cac1b4dcd2792b64"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -170,6 +176,10 @@
     {
       "at": "2026-12-31T21:37:50Z",
       "reason": "changed after the first dispatch: Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand."
+    },
+    {
+      "at": "2026-12-31T21:43:12Z",
+      "reason": "changed after the first dispatch: Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests."
     }
   ]
 }

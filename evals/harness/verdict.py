@@ -235,6 +235,27 @@ def guardrails(rows, inst, rule=None):
     return out
 
 
+def guardrail_power(pairs, rule=None, base=0.05):
+    """What the guardrails can catch at a verdict's number of pairs, shown
+    beside it: how often the launch guardrail, at Holm's first step across the
+    guardrails, flags a skill that raises launch failures from `base` by about
+    half the builds and by a quarter (exact, with outcomes in a pair taken as
+    independent)."""
+    rule = rule or _rule()
+    alpha = rule["guardrails"]["family_alpha"] / len(rule["guardrails"]["metrics"])
+    half = stats.mcnemar_power(pairs, base + 0.45, base, alpha) if pairs else 0.0
+    quarter = stats.mcnemar_power(pairs, base + 0.25, base, alpha) if pairs else 0.0
+    lead = f"With {pairs} pairs, the guardrails catch a harm that breaks about half the builds"
+    if half < 0.80:
+        text = f"{lead} only {half:.0%} of the time, and one that breaks a quarter {quarter:.0%} of the time."
+    elif quarter < 0.80:
+        text = f"{lead} ({half:.0%} of the time), but not one that breaks a quarter ({quarter:.0%})."
+    else:
+        text = f"{lead} ({half:.0%} of the time), and one that breaks a quarter ({quarter:.0%})."
+    return {"pairs": pairs, "launch_failures_from": base, "caught_half": round(half, 2),
+            "caught_quarter": round(quarter, 2), "text": text}
+
+
 def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
     """Builds the check can't measure, judged as exclusions are: per arm
     against the no-skill arm (one-sided Fisher exact) and over every build the
@@ -581,6 +602,7 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
 
     g = guardrails(rows, sig_none, rule)
     report["guardrails"] = g
+    report["guardrail_power"] = guardrail_power(len(sig_none), rule)
     reasons += [f"guardrail {m} rose significantly (Holm p {v['p_holm']:.3f})" for m, v in g.items() if v["blocks"]]
 
     neg = _pairs(exp, skill_arm, none_arm, role="negative")
