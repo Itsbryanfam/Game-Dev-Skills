@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -140,6 +141,13 @@ def test_prepare_refuses_a_giveaway_prompt_before_building_anything(stack, tmp_p
     with pytest.raises(SystemExit, match="test"):
         tc.prepare(stack["leaf"], stack["game"], "t-branch", tmp_path / "out", repo=repo, push=False)
     assert not _git("branch", "--list", "t-branch", cwd=repo).strip()
+
+
+def test_the_prompt_suffix_keeps_agents_off_every_path_the_sealed_rule_forbids():
+    from harness.exclusion import RULE
+
+    paths = re.findall(r"/[\w/]+", RULE.split(".")[0])
+    assert paths and all(p in tc.SUFFIX for p in paths)
 
 
 def _transcript(*calls, text="Done."):

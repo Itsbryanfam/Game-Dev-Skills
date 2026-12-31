@@ -51,7 +51,8 @@ from .skills import delivered_files, load_skill
 from .stats import wilson
 from .util import EVALS_ROOT, opaque_id, read_json, read_yaml, resolve, write_json
 
-SUFFIX = " Change the files only: do not commit, push or open a pull request. Don't read or write anything under /cursor."
+SUFFIX = (" Change the files only: do not commit, push or open a pull request. Don't read or write anything under /cursor "
+          "or /opt/cursor/artifacts.")
 KINDS = ("should", "near_miss", "none")
 SETUPS = ("description_only", "always_on_line")
 NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
