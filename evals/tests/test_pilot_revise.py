@@ -84,3 +84,19 @@ def test_moved_cells_and_registered_experiments_are_refused(planned):
 def test_a_fresh_plan_skips_retired_cells(tmp_path):
     spec = write_spec(tmp_path / "spec.yaml", [cell("slide-tiles"), cell("tetris", retired=True)])
     assert {j["brief"] for j in Experiment(spec, tmp_path / "out").plan()} == {"slide-tiles"}
+
+
+def test_a_status_set_while_a_build_plays_stands(planned):
+    spec, out, _before, tetris = planned
+    e = Experiment(spec, out)
+    jobs = e.jobs()
+    built = next(j for j in jobs if j["id"] == tetris[0]["id"])
+    built["status"] = "replace"
+    e.save_jobs(jobs)
+    e._mark_played(tetris[0]["id"])
+    assert next(j for j in e.jobs() if j["id"] == tetris[0]["id"])["status"] == "replace", "an exclusion made mid-play stands"
+    jobs = e.jobs()
+    next(j for j in jobs if j["id"] == tetris[0]["id"])["status"] = "built"
+    e.save_jobs(jobs)
+    e._mark_played(tetris[0]["id"])
+    assert next(j for j in e.jobs() if j["id"] == tetris[0]["id"])["status"] == "played"

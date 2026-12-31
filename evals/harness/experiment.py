@@ -389,9 +389,11 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         return p.exists() and "play_wall_s" in read_json(p)
 
     def _mark_played(self, job_id):
+        """Only a job still `built`: a status set while it played, such as an
+        exclusion's `replace`, stands."""
         jobs = self.jobs()
         for j in jobs:
-            if j["id"] == job_id:
+            if j["id"] == job_id and j["status"] == "built":
                 j["status"] = "played"
         self.save_jobs(jobs)
 
