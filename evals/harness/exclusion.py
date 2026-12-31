@@ -36,6 +36,9 @@ CHECKOUT = "/workspace"
 # repository there is still outside the agent's own work.
 CHECKOUTS = (CHECKOUT, "/agent/repos/Game-Dev-Skills")
 HOME = "/home/agent"
+# One file where the platform saved the output of the agent's own command or
+# terminal. Those folders as a whole are still outside its work.
+OWN_OUTPUT_FILE = re.compile(r"^/home/[^/]+/\.cursor/projects/[^/]+/(?:agent-tools|terminals)/[^/]+\.txt$")
 
 RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on "
         "the branch named below: no fetch, pull, clone, log --all, or other branches.")
@@ -137,7 +140,7 @@ def _in_git_dir(path):
 
 
 def _is_wide_root(path):
-    if not path or any(path == c or path.startswith(c + "/") for c in CHECKOUTS):
+    if not path or any(path == c or path.startswith(c + "/") for c in CHECKOUTS) or OWN_OUTPUT_FILE.match(path):
         return False
     return path == "/" or any(path == r or path.startswith(r + "/") for r in ("/home", "/root", "/agent", "/opt"))
 

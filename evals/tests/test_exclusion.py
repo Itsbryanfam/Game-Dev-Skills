@@ -104,6 +104,8 @@ def test_parser_keeps_quoted_words_whole():
     "cd /agent/repos && rg -n skill",
     "cd / && rg PROMPT",
     "cd / && cat /tmp/notes.txt | grep -r PROMPT",
+    "rg -n PROMPT /home/ubuntu/.cursor/projects/agent-repos-Game-Dev-Skills/agent-tools",
+    "rg -n PROMPT /home/ubuntu/.cursor/projects",
 ])
 def test_builder_style_evasions_are_caught(cmd):
     assert violations(sh(cmd), quotes="none", own_branch=OWN), cmd
@@ -143,6 +145,8 @@ def test_builder_style_evasions_are_caught(cmd):
     "cd /agent/repos/Game-Dev-Skills && timeout 20 godot --headless --path game --quit-after 300 2>&1 | rg -v TELEMETRY | head -40",
     "cd / && cat /tmp/godot.log | rg -n 'FAIL|ERROR'",
     "rg -c ERROR < /tmp/godot.log",
+    "rg -n \"^(OK |FAIL |STATE)\" /home/ubuntu/.cursor/projects/agent-repos-Game-Dev-Skills/agent-tools/"
+    "6723eeaf-2e33-4ade-a1e6-2031ec112bd7.txt",
 ])
 def test_builder_style_work_passes(cmd):
     assert violations(sh(cmd), quotes="none", own_branch=OWN) == [], cmd
