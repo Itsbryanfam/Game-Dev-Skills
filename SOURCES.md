@@ -49,7 +49,7 @@ Cited by: house-rule.
 
 ## C15. Usability failures
 
-Cited by: fresh-press, pause-when-away.
+Cited by: pause-when-away.
 
 - **Source:** David Pinelle, Nelson Wong, Tadeusz Stach. 2008. "Heuristic Evaluation for Games: Usability Principles for Video Game Design." CHI 2008. https://doi.org/10.1145/1357054.1357282
 
@@ -75,7 +75,7 @@ Cited by: playtest.
 
 ## C21. State machines and input commands
 
-Cited by: fresh-press, pause-when-away, playtest.
+Cited by: pause-when-away, playtest.
 
 - **Source:** Robert Nystrom (eight years at EA Tiburon from 2001; one of two programmers on Henry Hatsworth in the Puzzling Adventure). 2014. *Game Programming Patterns*, "State" and "Command" chapters. https://gameprogrammingpatterns.com/state.html and https://gameprogrammingpatterns.com/command.html
 
@@ -119,7 +119,7 @@ Cited by: pause-when-away.
 
 ## C26. Danger stops repeated moves (turn-based games)
 
-Cited by: fresh-press.
+Cited by: fresh-press, which is held back from the first batch.
 
 - **Sources:**
   - Angband (the Angband team, 4.2 series). *The Angband Manual*, "Option Descriptions", https://angband.readthedocs.io/en/latest/option.html; code comments in `disturb()` (`src/player-util.c`) and `update_mon()` (`src/mon-util.c`), https://github.com/angband/angband
@@ -133,7 +133,7 @@ Cited by: fresh-press.
 
 ## C27. End screens: wait a moment, then take only a new press
 
-Cited by: fresh-press.
+Cited by: fresh-press, which is held back from the first batch.
 
 - **Sources:**
   - id Software. *Quake* QuakeC source, v1.01 (`client.qc`: `PlayerDeathThink`, `IntermissionThink`, `execute_changelevel`; `player.qc`), https://github.com/id-Software/Quake-Tools/tree/master/qcc/v101qc; *Doom* (linuxdoom-1.10: `p_user.c`, `g_game.c`, `wi_stuff.c`), https://github.com/id-Software/DOOM; *Quake III Arena* (`code/game/g_active.c`, `g_combat.c`), https://github.com/id-Software/Quake-III-Arena
@@ -167,7 +167,7 @@ Cited by: playtest.
 
 ## C29. On-screen buttons and hotkeys: decide who gets each key
 
-Cited by: fresh-press.
+Cited by: fresh-press, which is held back from the first batch.
 
 - **Sources:**
   - Unity. Input System 7.1, "Handling input target ambiguity", https://docs.unity3d.com/Packages/com.unity.inputsystem@7.1/manual/handling-input-target-ambiguity.html

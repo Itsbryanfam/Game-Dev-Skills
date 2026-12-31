@@ -15,12 +15,11 @@ Decide from these lines which skills fit, then read only those.
 
 - A new game, or levels for one being made: `house-rule`
 - Anything moves, spawns, counts down or hurts without input, or keys can be held: `pause-when-away`
-- Keys can be held or repeat, play ends on a screen, or on-screen buttons sit beside hotkeys: `fresh-press`
 - Nothing fits: load no rule skill, but still do steps 3 to 5.
 
 ## 2. Respect each loaded skill's "When not to use it"
 
-A line there may skip the whole skill or only part of it: fresh-press still guards end screens in a real-time game, and pause-when-away still lets go of held keys in a turn-based one.
+A line there may skip the whole skill or only part of it: pause-when-away still lets go of held keys in a turn-based game.
 
 ## 3. Before hand-over, load `playtest` and follow it
 
