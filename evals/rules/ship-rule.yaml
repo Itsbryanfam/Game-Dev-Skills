@@ -21,7 +21,16 @@
 #       labels; control verdicts need an untouched registration; the placebo's
 #       text is hashed and reviewed by meaning; latency decides a skill only once
 #       the position hook agrees with the video.
-version: 5
+#   v6: agent players rebuilt from the calibration pilot (Dec 31). Three
+#       players, one per model family, score each build after playing it, and
+#       their summed scores pick (counted when 2 or more apart); the panel is
+#       gone. Players get no description of the game; calibration games and
+#       harness builds go through one driver; a playthrough spans several
+#       parts by fresh agents that resume by replay. A skill's prediction says
+#       whether it fixes a failure (players can only block it) or adds taste
+#       (players must prefer it); either way their scores count only after
+#       the held-out test (calibration/heldout-v1.yaml).
+version: 6
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
 target_check:  # 0. before a check can decide anything
@@ -71,21 +80,22 @@ guardrails:  # side effects that can block
 
 side_effects: "every other metric, exact Wilcoxon with Holm across the family; reported, never blocking"
 
-agents_prefer_it:  # 2. stage 2
-  status: "off until the panel set-up has a calibration score"
-  players:
-    families_min: 2
-    skill_levels: [novice, average]
-    virtual_time: true
-    copies: "players and judges get copies that can't be matched to an arm: no source, fresh ids that appear nowhere else"
-  panel:
-    families_min: 2
-    may_not_share_a_family_with: players
-    orders: 2
-    each_build_once_per_session: true
+agent_players:  # 2. stage 2 (harness/panel.py and panel_cmd.py; the driver is players.py, playkit.py, stepper.py)
+  players: {anthropic: claude-sonnet-5-6, google: gemini-4-neon, xai: grok-4.7}  # medium reasoning, one per family, model named at every start
+  sees: "the game alone: no description, controls, brief or theme, and nothing that shows which build or arm it is (builds packed, ids opaque)"
+  driver: "one browser driver for calibration games and harness builds, Godot builds as web exports: the page loads on the real clock, then the clock is taken over at a fixed game time; real keyboard and mouse input as typed; at most 3 s of game time per command and nothing moves between commands"
+  load_check: "every build first runs on the driver through metrics' launch check; a build that fails is not played and counts as a failure"
+  playthrough: "up to 3 parts of 45 commands, each by a fresh agent of the same family that resumes by replaying the earlier commands on the frozen clock; at most 480 s of game time; a part goes on only if the playthrough replays to the screen its player left"
+  score: "a family's 1-to-5 score of a build is the score of the last part of its playthrough that stands"
+  pick: "the build whose three scores sum higher, counted only when the sums differ by 2 or more"
+  panel: none          # on the calibration pilot a panel reading players' notes added nothing over their own scores
+  video_judge: "may run on recordings of the playthroughs; reported, never counted"
   pairs_per_comparison: 24
-  role: "veto only: blocks if a calibrated panel significantly prefers the other build (90% upper bound below 0.5)"
-  calibration: "at least 40 same-brief human-rated pairs, agreement at least 0.70, 90% lower bound at least 0.60; keyed on the exact model ids and player set-up"
+  kinds:               # prediction.yaml must say `kind: fix` or `kind: taste`
+    fix: "blocked when calibrated players significantly prefer the builds without the skill (one-sided exact binomial on counted picks, p < 0.05)"
+    taste: "ships only when calibrated players significantly prefer the builds with the skill (one-sided exact binomial on counted picks, p < 0.05); until the players are calibrated it can look promising but can't ship"
+  calibration: "the scores count only for the exact set-up (panel.setup_config: models, reasoning, budgets, bar, driver files and instructions) that passed calibration/heldout-v1.yaml on at least 50 decisive pairs of games people rated: agreement at least 0.70, 90% lower bound at least 0.60, and an exact one-sided 95% lower bound of at least 0.75 on counted picks; the match rate is printed next to every verdict"
+  isolation: "as for builders (isolation below), plus: a part whose transcript opens, decodes or searches the game's own files is excluded and redone"
 
 holds_up_in_the_stack:  # 3. only for skills that pass stage 1
   adds: "stack_all against stack_minus_skill: the skill's target failure is fewer with it (one-sided exact McNemar, p < 0.05)"
@@ -124,7 +134,7 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
 
 scale:
   stage_1: "builds, automated play, the target check and guardrails"
-  stage_2: "only skills that pass stage 1, and only once the panel is calibrated"
+  stage_2: "only skills that pass stage 1; agent players' scores count only once their set-up has passed the held-out test"
   controls_in_every_batch:
     aa: {pairs: 12, test: "none_twin against none on every check of the batch and the side-effect family, Holm across all of them at family alpha 0.10; pooled across batches for drift"}
     helpful: {power_min: 0.95, check: "a validated target check"}
@@ -133,5 +143,5 @@ scale:
   control_verdicts: "given only for an untouched registration; a held batch's builds may be analysed as a pilot, labelled as one and never pooled with a rerun"
   ledger: "every batch is reported, held and aborted ones included (results/batches.md)"
 
-verdict_shows: [effect on the target failure, placebo against none, missing rate per arm, guardrails, side effects, panel preference with its calibration score once counted, cost per arm, what was not tested]
-cannot_show: "whether people find a game more fun, beyond how well the panel matches existing human ratings"
+verdict_shows: [effect on the target failure, placebo against none, missing rate per arm, guardrails, side effects, agent players' preference with their match rate, cost per arm, what was not tested]
+cannot_show: "whether people find a game more fun, beyond how well agent players match existing human ratings"

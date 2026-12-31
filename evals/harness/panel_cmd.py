@@ -1,196 +1,892 @@
-"""`python -m harness panel`: one command, two builds, one pick.
+"""`python -m harness.panel_cmd`: agent players on pairs of builds, from load check to pick.
 
-    python -m harness panel --a BUILD_A --b BUILD_B --brief BRIEF.yaml --engine browser \
-        --out DIR [--players gemini-4-neon:average,grok-4.7:novice] \
-        [--models composer-2.5,claude-sonnet-5-6] [--via api|dispatch]
+Cloud agents are the only route (no API keys), and the harness can't start
+them itself, so a run goes in rounds with the agent that orchestrates it:
 
-1. Agent players (each player config plays each build, blind, on virtual time).
-2. The panel reads the play records and picks, in both orders.
-3. Prints the pick with the panel's calibration status.
+  plan     --pairs PAIRS.json --run RUN --suffix -b3d2   load-check every build; one playthrough per build and family
+  jobs     --run RUN                     the parts ready to start: name, model, branch, prompt (RUN/jobs.json)
+  started  --run RUN --job J --agent bc-...   which cloud agent took a job
+  collect  --run RUN                     copy each hand-in, verify it, delete its branch, check the playthrough replays
+  check    --run RUN --fetch DIR [...]   model and exclusion rule on transcripts from batch-fetch-details
+  fail     --run RUN --job J --why TEXT  a job whose agent never handed in; it is replaced
+  score    --run RUN [--truth T.json --criteria calibration/heldout-v1.yaml [--record]]
+  record   --run RUN                     recordings of each build's playthrough, for the report-only video judge
+  status   --run RUN
+  cleanup  --run RUN                     delete every play and hand-in branch the run made
 
-With vendor keys (`--via api`) it runs straight through. Without them
-(`--via dispatch`) it writes task files for a coordinating agent to hand to
-cloud agents and exits; run it again after they finish and it continues where it
-stopped. `panel-score` runs this command over a calibration set of games people
-already rated and writes the score that lets the panel's picks count.
+Start each job with CreateAgent: its `model` with model_options
+{"reasoning_effort": "medium"}, machine {"type": "new_cloud_vm", "base_branch":
+<the job's branch>}, and the job's prompt as the prompt, never with fork_from.
+A job whose transcript shows search, browsing or MCP calls gets sealed.QUOTE_PROMPT
+as a follow-up before `check` can judge it.
 
-Calibration set format (one folder):
-    manifest.json  {"pairs": [{"id": "p01", "brief": "brief.yaml", "engine": "browser",
-                               "build_a": "builds/x", "build_b": "builds/y", "preferred": "a"}]}
-Builds are folders relative to the set, web page URLs played in place, or
-{"fetch": URL, "sha256": HASH, "entry": "index.html"} downloaded at run time;
-a URL may also be {"url": URL, "click": [x, y], "viewport": [w, h]} when the
-game needs a click for focus. "preferred" is the build people preferred.
+PAIRS.json: {"pairs": [{"id": "p01", "a": BUILD, "b": BUILD}]}. A build is a
+folder (relative to the file; Godot projects are exported to the web), a URL,
+{"url": URL, "viewport": [w, h], "click": [x, y]}, or {"fetch": URL, "sha256": HASH}.
+Whatever says which build is which (arms, ratings) stays with whoever owns it:
+`score --truth` reads it only once every playthrough is in.
 """
 
+import argparse
+import concurrent.futures as cf
+import hashlib
 import json
 import os
-import shlex
+import re
+import secrets
 import shutil
+import subprocess
+import tempfile
+import time
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
-from . import buildref
+from . import buildref, playkit, sealed
 from . import panel as P
-from .api_agents import have_key, panel_item, play_session
-from .briefs import load_brief
-from .util import EVALS_ROOT, read_json, write_json
+from .util import EVALS_ROOT, read_json, read_yaml, sha256_bytes, write_json
 
-DEFAULT_PLAYERS = ["gemini-4-neon:average", "grok-4.7:novice"]
-DEFAULT_MODELS = ["composer-2.5", "claude-sonnet-5-6"]
+REPO = EVALS_ROOT.parent
+MAX_ATTEMPTS = 3            # a part's first agent and at most two replacements, as for builders
+LOAD_PROBE_MS = 8000
+REQUIREMENTS = "playwright>=1.45\npillow>=10.1\npyyaml>=6\n"
+PLAY_PY = """import os
+import sys
 
-PLAYER_TASK = """# Play a small game
+ROOT = os.path.dirname(os.path.abspath(__file__))
+os.chdir(ROOT)
+sys.path.insert(0, os.path.join(ROOT, "kit"))
+from harness.playkit import main  # noqa: E402
 
-You are playtesting a small video game, the way a person would. Play it for about 40 seconds of game time, then say what it was like.
-
-## The game: {title}
-
-{text}
-
-Controls:
-{controls}
-
-## Set up (once)
-
-```bash
-cd /tmp && rm -rf kit && cp -r {kit} kit && cd kit
-pip install -q --user --break-system-packages -r requirements.txt
-python3 -m harness.playkit start --build {build} --engine {engine} --brief brief.yaml --skill {skill} --seed {seed} --out {rec} --player {player}
-```
-
-## Play
-
-After every command, open the screen image it names and look at it. Plan what to press for the next stretch of up to 3 seconds,
-then run `python3 -m harness.playkit step --out {rec} --ms 3000 --frames 3 --keys '[{{"key": "ArrowLeft", "hold_ms": 400}}, {{"key": "ArrowRight", "at_ms": 1500, "hold_ms": 300}}]' --note "what you are trying to do"`.
-The image you get back shows 3 moments from that stretch. Use a shorter stretch (--ms 1000 --frames 1) when you need to react quickly.
-Key names: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space, Enter, KeyR, KeyA, KeyD, KeyW; time presses with "at_ms". To click, add {{"click": [x, y]}}.
-Add `--confused "..."` when you do not understand what is happening. If you would stop playing, give the reason with `--gave-up` in finish.
-Play only through these commands; do not read the game's files. When a step says time is up, run
-`python3 -m harness.playkit finish --out {rec} --rating <1 to 5> --notes "what it was like to play"`.
-Do not create git branches, commits or pull requests. Reply with one line: done.
+main()
 """
+GAME_ACCESS = re.compile(r"game\.pak|session\.json|(?<![\w.])engine/|/play-t[0-9a-f]{8}-\d+/game|\breveal\b|\bunpack_game\b|base64\s+(-d|--decode)")
 
 
-def _copy_files(src, dst):
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _id(prefix):
+    return prefix + secrets.token_hex(4)
+
+
+def _map(fn, items, workers):
+    """Each item in its own process (each plays a browser); in this one with workers <= 1."""
+    if workers <= 1:
+        return [fn(i) for i in items]
+    with cf.ProcessPoolExecutor(max_workers=workers) as ex:
+        return list(ex.map(fn, items))
+
+
+def _state_path(run):
+    return Path(run) / "state.json"
+
+
+def load_state(run):
+    return read_json(_state_path(run))
+
+
+def save_state(run, st):
+    write_json(_state_path(run), st)
+
+
+def _log(run, **rec):
+    with open(Path(run) / "log.jsonl", "a") as f:
+        f.write(json.dumps({"at": _now(), **rec}) + "\n")
+
+
+# ---------- builds ----------
+
+def _ref(raw, base):
+    if isinstance(raw, dict) and "fetch" in raw:
+        return {"path": buildref.resolve(raw)["path"], **{k: raw[k] for k in ("viewport", "click") if k in raw}}
+    if isinstance(raw, dict) and "url" in raw:
+        return dict(raw)
+    if buildref.is_url(str(raw)):
+        return {"url": raw}
+    p = Path(raw)
+    return {"path": str((Path(base) / p).resolve() if not p.is_absolute() else p)}
+
+
+def prepare_build(run, bid, b):
+    """The playable form of a build: a URL as given, or a copy of the folder
+    (a Godot project exported to the web)."""
+    from . import webexport
+
+    ref = b["ref"]
+    if "url" in ref:
+        b["kind"], b["play"] = "url", {k: ref[k] for k in ("url", "click") if k in ref}
+        return b
+    dest = Path(run) / "builds" / bid
+    if webexport.is_godot(ref["path"]):
+        webexport.export(ref["path"], dest / "game")
+        b["kind"] = "godot"
+    else:
+        if (dest / "game").exists():
+            shutil.rmtree(dest / "game")
+        shutil.copytree(ref["path"], dest / "game", ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules"))
+        b["kind"] = "local"
+    b["play"] = str(dest / "game")
+    return b
+
+
+def load_check(play, out_dir, seed, viewport):
+    """The build on the players' driver for LOAD_PROBE_MS of game time after the
+    takeover, with Enter, Space and a click in the middle at 2, 3 and 4 s,
+    captured in the browser adapter's format for metrics' launch check."""
+    from .stepper import open_stepper
+
+    out = Path(out_dir)
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "frames").mkdir(parents=True)
+    s = open_stepper(play, out / "raw", seed, viewport=viewport)
+    t0 = time.time()
+    events, info = [], {}
+    try:
+        first = s.start()
+        info = dict(s.info)
+        w, h = s.viewport
+        tl = [(2000, ("down", "Enter")), (2060, ("up", "Enter")), (3000, ("down", "Space")), (3060, ("up", "Space")),
+              (4000, ("move", w / 2, h / 2)), (4000, ("mdown",)), (4060, ("mup",))]
+        marks = [250.0 * i for i in range(1, int(LOAD_PROBE_MS / 250) + 1)]
+        obs = s.step(tl, LOAD_PROBE_MS, shots_at=marks)
+        shots = [(0.0, first["shot"])] + list(obs["shots"])
+        for i, (t, p) in enumerate(shots, 1):
+            name = f"{i:06d}.jpg"
+            shutil.copyfile(p, out / "frames" / name)
+            events_meta = {"i": i, "t": round(t, 1), "file": name}
+            with open(out / "frames.jsonl", "a") as f:
+                f.write(json.dumps(events_meta) + "\n")
+        for off, a in tl:
+            if a[0] in ("down", "up"):
+                events.append({"k": "input", "t": off, "code": a[1], "down": a[0] == "down"})
+        for e in first.get("errors", []) + obs.get("errors", []):
+            events.append({"k": "error", "t": 0.0, "text": str(e)[:500]})
+        api = first.get("api", []) + obs.get("api", [])
+        for a in api:
+            events.append({"k": "api", "t": a["t_ms"], "name": a["name"], "detail": a["detail"]})
+        for e in obs.get("events", []):
+            events.append({"k": "tel", "t": e.get("t_ms", 0.0), "raw": json.dumps({k: v for k, v in e.items() if k != "t_ms"})})
+        info["page_text"] = s.page_text()
+        info["api"] = api
+    except Exception as e:
+        info["exception"] = str(e)[:300]
+    finally:
+        s.close()
+    events.sort(key=lambda r: r["t"])
+    with open(out / "events.jsonl", "w") as f:
+        for r in events:
+            f.write(json.dumps(r) + "\n")
+    n = sum(1 for _ in open(out / "frames.jsonl")) if (out / "frames.jsonl").exists() else 0
+    play_rec = {"adapter": "browser", "virtual": True, "load_ok": bool(info.get("load_ok")) and "exception" not in info,
+                "frames_captured": n, "duration_ms": LOAD_PROBE_MS, "viewport": list(viewport or s.viewport),
+                "page_text": info.get("page_text", ""), "webgpu_requested": any(a["name"].startswith("webgpu") for a in info.get("api", [])),
+                "probe_wall_s": round(time.time() - t0, 1), **{k: v for k, v in info.items() if k not in ("page_text", "api")}}
+    write_json(out / "play.json", play_rec)
+    ok, why = launch_check(out, viewport or s.viewport)
+    if info.get("exception"):
+        ok, why = False, info["exception"]
+    return {"ok": ok, "why": why, "load": {k: info.get(k) for k in ("load_ok", "load_error", "network_idle", "load_s", "takeover_ms",
+                                                                       "takeover_late", "chrome", "exception")},
+            "frames": n, "wall_s": round(time.time() - t0, 1)}
+
+
+def launch_check(play_dir, viewport):
+    """metrics.launch_check when it exists; until then compute()'s launch_ok on
+    the same capture. Either way the check is metrics', not a second one."""
+    from . import metrics
+
+    if hasattr(metrics, "launch_check"):
+        ok, why = metrics.launch_check(play_dir)
+        return bool(ok), why
+    stub = SimpleNamespace(metrics={}, viewport=tuple(viewport))
+    m = metrics.compute(play_dir, stub, {"duration_ms": LOAD_PROBE_MS, "events": []})
+    ok = bool(m.get("launch_ok"))
+    return ok, "ok" if ok else "launch check failed (no load, too few frames, or a blank screen)"
+
+
+def _load_one(args):
+    run, bid, play, seed, viewport = args
+    try:
+        return bid, load_check(play, Path(run) / "builds" / bid / "load", seed, viewport)
+    except Exception as e:
+        return bid, {"ok": False, "why": f"load check crashed: {e}"[:300]}
+
+
+# ---------- plan ----------
+
+def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3):
+    run = Path(run)
+    if _state_path(run).exists():
+        raise SystemExit(f"{run} already has a plan")
+    run.mkdir(parents=True, exist_ok=True)
+    spec = read_json(pairs_path)
+    base = Path(pairs_path).resolve().parent
+    builds, pairs, seen = {}, [], {}
+    for p in spec["pairs"]:
+        seed = int(hashlib.sha256(str(p["id"]).encode()).hexdigest()[:8], 16)
+        ids = {}
+        for side in ("a", "b"):
+            ref = _ref(p[side], base)
+            key = json.dumps(ref, sort_keys=True)
+            if key not in seen:
+                bid = _id("b")
+                seen[key] = bid
+                builds[bid] = {"ref": ref, "seed": seed, "viewport": ref.get("viewport") or p.get("viewport") or [960, 540]}
+            ids[side] = seen[key]
+        pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"]})
+    for bid, b in builds.items():
+        try:
+            prepare_build(run, bid, b)
+        except Exception as e:
+            b["kind"], b["play"], b["load_check"] = "broken", None, {"ok": False, "why": f"could not prepare the build: {e}"[:300]}
+    todo = [(str(run), bid, b["play"], b["seed"], b["viewport"]) for bid, b in builds.items() if b.get("play")]
+    for bid, res in _map(_load_one, todo, workers):
+        builds[bid]["load_check"] = res
+    sessions = {}
+    for bid, b in builds.items():
+        if not b["load_check"]["ok"]:
+            continue
+        for fam in families:
+            token = _id("t")
+            sessions[_id("s")] = {"build": bid, "family": fam, "model": P.PLAYER_MODELS[fam], "token": token,
+                                  "branch": f"cursor/play-{token}{suffix}", "status": "active", "segments": [{"k": 1, "attempts": []}]}
+    st = {"setup": P.setup_config(), "suffix": suffix, "created": _now(), "pairs": pairs, "builds": builds, "sessions": sessions}
+    save_state(run, st)
+    _log(run, op="plan", pairs=len(pairs), builds=len(builds), sessions=len(sessions),
+         failed_load=[bid for bid, b in builds.items() if not b["load_check"]["ok"]])
+    return st
+
+
+# ---------- play branches ----------
+
+def _kit(dest):
+    src = EVALS_ROOT / "harness"
     for root, dirs, files in os.walk(src):
-        dirs[:] = [d for d in dirs if d not in ("__pycache__", ".godot", "node_modules")]
+        dirs[:] = [d for d in dirs if d not in ("__pycache__",)]
         rel = Path(root).relative_to(src)
-        (Path(dst) / rel).mkdir(parents=True, exist_ok=True)
         for f in files:
-            if not f.endswith(".pyc"):
-                shutil.copyfile(Path(root) / f, Path(dst) / rel / f)
+            if f.endswith(".pyc"):
+                continue
+            (dest / "kit" / "harness" / rel).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(root) / f, dest / "kit" / "harness" / rel / f)
 
 
-def _ref_text(build):
-    """A build reference as command-line text: a folder, a URL, or a JSON fetch spec."""
-    if isinstance(build, dict):
-        return json.dumps(build)
-    if buildref.is_url(str(build)):
-        return str(build)
+def _pack(game_dir, dest, engine_names=()):
+    """game.pak: the build's own files, zipped and masked so they aren't read by
+    accident; engine files shared by every Godot build go in engine/."""
+    import io
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(Path(game_dir).rglob("*")):
+            if p.is_file() and p.name not in engine_names:
+                z.write(p, p.relative_to(game_dir).as_posix())
+    raw = buf.getvalue()
+    (dest / "game.pak").write_bytes(bytes(c ^ playkit.XOR[i % len(playkit.XOR)] for i, c in enumerate(raw)))
+    if engine_names:
+        (dest / "engine").mkdir(exist_ok=True)
+        for n in engine_names:
+            if (Path(game_dir) / n).exists():
+                shutil.copyfile(Path(game_dir) / n, dest / "engine" / n)
+
+
+def _git(repo, *args, env=None, check=True):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=env, check=check)
+
+
+def push_branch(src_dir, branch, repo=REPO, message="play"):
+    """Publish a folder as the only commit of a branch, without touching the checkout."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index"), "GIT_WORK_TREE": str(src_dir)}
+        _git(repo, "read-tree", "--empty", env=env)
+        _git(repo, "add", "-A", "-f", ".", env=env)
+        tree = _git(repo, "write-tree", env=env).stdout.strip()
+        commit = _git(repo, "-c", "user.name=harness", "-c", "user.email=harness@example.invalid", "commit-tree", tree,
+                      "-m", message, env=env).stdout.strip()
+    for attempt in range(5):
+        r = _git(repo, "push", "-q", "-f", "origin", f"{commit}:refs/heads/{branch}", check=False)
+        if r.returncode == 0:
+            return commit
+        time.sleep(4 * 2 ** attempt)
+    raise RuntimeError(f"push of {branch} failed: {r.stderr[-300:]}")
+
+
+def session_config(st, sid, handin):
+    s = st["sessions"][sid]
+    b = st["builds"][s["build"]]
+    seg = s["segments"][-1]
+    k = seg["k"]
+    history, notes, expect = [], [], None
+    for prev in s["segments"][:-1]:
+        att = _standing(prev)
+        history += [c["raw"] for c in att["commands_log"]]
+        expect = att.get("final_sig") or expect
+        a = att["answers"]
+        notes.append({"segment": prev["k"], "progress": a.get("progress"), "notes": a.get("notes"), "handoff": a.get("handoff")})
+    if b["kind"] == "url":
+        game = playkit.obfuscate(b["play"])
+    else:
+        game = playkit.obfuscate({"pak": "game.pak", "engine": _engine_names(b)})
+    return {"kit": st["setup"]["id"], "token": s["token"], "segment": k, "segments_max": P.SEGMENTS["max_segments"],
+            "commands": P.SEGMENTS["commands_per_segment"], "game_ms_max": P.SEGMENTS["game_ms_max"], "handin": handin,
+            "game": game, "seed": b["seed"], "viewport": b["viewport"], "takeover_ms": s.get("takeover_ms"),
+            "history": history, "expect_sig": expect, "notes": notes}
+
+
+def _engine_names(b):
+    from .webexport import ENGINE_FILES
+
+    return list(ENGINE_FILES) if b["kind"] == "godot" else []
+
+
+def _standing(seg):
+    return next((a for a in seg["attempts"] if a["status"] == "stands"), None)
+
+
+def publish(st, sid, handin, repo=REPO):
+    s = st["sessions"][sid]
+    b = st["builds"][s["build"]]
+    cfg = session_config(st, sid, handin)
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "play.py").write_text(PLAY_PY)
+        (d / "requirements.txt").write_text(REQUIREMENTS)
+        (d / "session.json").write_text(json.dumps(cfg, indent=1))
+        _kit(d)
+        if b["kind"] != "url":
+            _pack(b["play"], d, _engine_names(b))
+        push_branch(d, s["branch"], repo, message=f"play {s['token']} part {cfg['segment']}")
+    return cfg
+
+
+# ---------- jobs ----------
+
+def jobs(run, repo=REPO):
+    """Every part that can start now, each with its branch published."""
+    run = Path(run)
+    st = load_state(run)
+    out = []
+    for sid, s in st["sessions"].items():
+        if s["status"] != "active":
+            continue
+        seg = s["segments"][-1]
+        last = seg["attempts"][-1] if seg["attempts"] else None
+        if last is None or last["status"] in ("excluded", "failed", "wrong_model"):
+            if len(seg["attempts"]) >= MAX_ATTEMPTS:
+                _end_session(s, f"part {seg['k']} had no run that stands after {MAX_ATTEMPTS} agents")
+                continue
+            n = len(seg["attempts"]) + 1
+            handin = f"cursor/hand-{s['token']}-{seg['k']}{'abc'[n - 1]}{st['suffix']}"
+            cfg = publish(st, sid, handin, repo)
+            prompt = playkit.segment_prompt(cfg)
+            job = _id("j")
+            (run / "prompts").mkdir(exist_ok=True)
+            (run / "prompts" / f"{job}.md").write_text(prompt)
+            last = {"job": job, "handin": handin, "status": "ready", "created_at": _now(), "prompt_sha256": sha256_bytes(prompt.encode())}
+            seg["attempts"].append(last)
+        if last["status"] == "ready":
+            out.append({"job": last["job"], "session": sid, "family": s["family"], "model": s["model"],
+                        "model_options": {"reasoning_effort": P.REASONING}, "base_branch": s["branch"],
+                        "name": f"Playthrough {s['token'][1:5]} part {seg['k']}",
+                        "prompt": (run / "prompts" / f"{last['job']}.md").read_text()})
+    save_state(run, st)
+    write_json(run / "jobs.json", out)
+    return out
+
+
+def _find(st, job):
+    for sid, s in st["sessions"].items():
+        for seg in s["segments"]:
+            for a in seg["attempts"]:
+                if a["job"] == job:
+                    return sid, s, seg, a
+    raise SystemExit(f"no job {job}")
+
+
+def started(run, job, agent):
+    st = load_state(run)
+    _, _, _, a = _find(st, job)
+    a.update(agent=agent, status="dispatched", started_at=_now())
+    save_state(run, st)
+
+
+def fail(run, job, why):
+    st = load_state(run)
+    _, _, _, a = _find(st, job)
+    a.update(status="failed", why=why, failed_at=_now())
+    save_state(run, st)
+
+
+# ---------- collect ----------
+
+def _commands_so_far(s, upto_att):
+    cmds = []
+    for seg in s["segments"]:
+        att = upto_att if upto_att in seg["attempts"] else _standing(seg)
+        if att is None:
+            break
+        cmds += [c["raw"] for c in att.get("commands_log", [])]
+        if att is upto_att:
+            break
+    return cmds
+
+
+def _replay_one(args):
+    from .players import replay, sig_diff
+
+    play, seed, viewport, takeover_ms, commands, work, expect = args
+    t0 = time.time()
+    try:
+        rp = replay(play, seed, viewport, takeover_ms, commands, work)
+    except Exception as e:
+        return {"matched": False, "error": str(e)[:300], "seconds": round(time.time() - t0, 1)}
+    final = rp["sigs"][-1] if rp["sigs"] else None
+    diff = sig_diff(final, expect) if final and expect else None
+    from .players import SIG_TOLERANCE
+
+    return {"matched": diff is not None and diff <= SIG_TOLERANCE, "diff": None if diff is None else round(diff, 2),
+            "seconds": round(time.time() - t0, 1), "late": rp["takeover"].get("takeover_late")}
+
+
+def collect(run, repo=REPO, workers=3):
+    """Copies every hand-in that has arrived, verifies the copy against its
+    branch and deletes the branch, then replays each playthrough so far on this
+    machine: the next part can resume only from a playthrough that replays."""
+    run = Path(run)
+    st = load_state(run)
+    got, replays = [], []
+    for sid, s in st["sessions"].items():
+        for seg in s["segments"]:
+            for a in seg["attempts"]:
+                if a["status"] != "dispatched":
+                    continue
+                landing = run / "handins" / a["job"]
+                try:
+                    files, ok = sealed.collect_and_delete(a["handin"], ["handin/"], landing, repo)
+                except subprocess.CalledProcessError:
+                    continue
+                if not files:
+                    continue
+                rec = read_json(landing / "handin" / "segment.json")
+                a.update(collected_at=_now(), copy_verified=ok, branch_deleted=ok)
+                if rec.get("token") != s["token"] or rec.get("segment") != seg["k"]:
+                    a.update(status="failed", why="the hand-in is for another playthrough or part")
+                    continue
+                ans = rec.get("answers") or {}
+                a.update(status="collected", answers=ans, commands_log=rec.get("commands", []), final_sig=rec.get("final_sig"),
+                         restore=rec.get("restore"), load=rec.get("load"), open_s=rec.get("open_s"), play_s=rec.get("play_s"),
+                         stalled=bool(rec.get("stalled")),
+                         game_ms_start=rec.get("game_ms_start"), game_ms_end=rec.get("game_ms_end"))
+                if seg["k"] == 1 and rec.get("load"):
+                    a["takeover_ms"] = rec["load"].get("takeover_ms")
+                got.append(a["job"])
+                if not ans.get("void") and a["commands_log"] and seg["k"] < P.SEGMENTS["max_segments"] and not ans.get("stop"):
+                    b = st["builds"][s["build"]]
+                    tk = s.get("takeover_ms") if seg["k"] > 1 else a.get("takeover_ms")
+                    replays.append((sid, a, (b["play"], b["seed"], b["viewport"], tk, _commands_so_far(s, a),
+                                             str(run / "replays" / a["job"]), a["final_sig"])))
+    save_state(run, st)
+    if replays:
+        results = _map(_replay_one, [r[2] for r in replays], workers)
+        st = load_state(run)
+        for (sid, a0, _), res in zip(replays, results):
+            _, _, _, a = _find(st, a0["job"])
+            a["replay_check"] = res
+        save_state(run, st)
+    _log(run, op="collect", jobs=got)
+    return got
+
+
+# ---------- check ----------
+
+def _index(fetch_dirs):
+    idx = {}
+    for d in fetch_dirs:
+        d = Path(d)
+        if not (d / "index.json").exists():
+            continue
+        for a in read_json(d / "index.json")["agents"]:
+            tp = d / a["bcId"] / "transcript.json"
+            if tp.exists():
+                idx[a["bcId"]] = (a, tp)
+    return idx
+
+
+def game_access(transcript):
+    """Calls that open, decode or search the game itself rather than playing it
+    through play.py: its packed files, its session file, or its unpacked copy."""
+    found = []
+    for m in transcript.get("messages", []):
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls", []):
+            args = c.get("tool_args")
+            text = args if isinstance(args, str) else json.dumps(args)
+            hit = GAME_ACCESS.search(text or "")
+            if hit:
+                found.append({"rule": "the game's own files", "tool": c.get("tool_name"), "text": (text or "")[:240]})
+    return found
+
+
+def check(run, fetch_dirs):
+    """Model, exclusion rule (harness/exclusion.py) and the players' own rule on
+    each collected job's transcript; a job that stands moves its playthrough on."""
+    from .transcripts import summarize
+
+    run = Path(run)
+    st = load_state(run)
+    idx = _index(fetch_dirs)
+    out = {}
+    for sid, s in st["sessions"].items():
+        seg = s["segments"][-1]
+        for a in seg["attempts"]:
+            if a["status"] not in ("collected", "needs_quotes") or a.get("agent") not in idx:
+                continue
+            meta, tp = idx[a["agent"]]
+            model = meta.get("originalModelName")
+            a["model_ran"] = model
+            if model != s["model"]:
+                a.update(status="wrong_model", why=f"ran as {model}, not {s['model']}")
+                out[a["job"]] = a["status"]
+                continue
+            t = json.loads(Path(tp).read_text())
+            quotes = sealed.quote_text(t)
+            found = sealed.violations(t, quotes, own_branch=a["handin"], start_branch=s["branch"]) + game_access(t)
+            summ = summarize(tp)
+            a["cost"] = {"turns": summ["turns"], "tool_calls": summ["tool_calls"], "turn_s": summ.get("build_s"),
+                         "start_s": round((summ["first_ms"] - meta["createdAtMs"]) / 1000, 1) if summ.get("first_ms") else None,
+                         "image_reads": sum(1 for m in t.get("messages", []) if m.get("role") == "assistant"
+                                            for c in m.get("tool_calls", []) if ".jpg" in json.dumps(c.get("tool_args", ""))),
+                         "summarized": sum(1 for m in t.get("messages", []) if m.get("role") == "user" and
+                                           "summar" in (m.get("text") or "").lower())}
+            if found and quotes is None and all(f["rule"] == "hidden calls not accounted for" for f in found):
+                a.update(status="needs_quotes", checked_at=_now())
+            elif found:
+                a.update(status="excluded", exclusion=found, checked_at=_now())
+            else:
+                a.update(status="stands", exclusion=[], checked_at=_now())
+                _advance(s, seg, a)
+            out[a["job"]] = a["status"]
+    save_state(run, st)
+    _log(run, op="check", results=out)
+    return out
+
+
+def _end_session(s, why):
+    s["status"] = "done"
+    s["end"] = why
+
+
+def _advance(s, seg, a):
+    ans = a["answers"]
+    k = seg["k"]
+    if k == 1:
+        s["takeover_ms"] = a.get("takeover_ms")
+        s["chrome"] = (a.get("load") or {}).get("chrome")
+    if ans.get("void") or (a.get("restore") and not a["restore"].get("matched")):
+        seg["result"] = {"void": True}
+        _end_session(s, f"part {k} could not restore the earlier parts")
+        return
+    if a.get("stalled"):
+        seg["result"] = {"void": True}
+        _end_session(s, f"the game stopped responding with its clock paused in part {k}")
+        return
+    seg["result"] = {"score": ans.get("score"), "commands": len(a.get("commands_log", [])), "game_ms_end": a.get("game_ms_end")}
+    if ans.get("stop"):
+        return _end_session(s, f"the player stopped in part {k}: {ans['stop']}")
+    if k >= P.SEGMENTS["max_segments"]:
+        return _end_session(s, "every part was played")
+    if (a.get("game_ms_end") or 0) >= P.SEGMENTS["game_ms_max"]:
+        return _end_session(s, "the playthrough reached its time limit")
+    if len(a.get("commands_log", [])) < P.SEGMENTS["commands_per_segment"]:
+        return _end_session(s, f"the player ended part {k} before its commands ran out")
+    rc = a.get("replay_check") or {}
+    if not rc.get("matched"):
+        return _end_session(s, f"the playthrough does not replay after part {k} ({rc.get('diff', rc.get('error'))})")
+    s["segments"].append({"k": k + 1, "attempts": []})
+
+
+def final_score(s):
+    """The score of the last part that stands and was not void."""
+    for seg in reversed(s["segments"]):
+        r = seg.get("result")
+        if r and not r.get("void") and r.get("score") in (1, 2, 3, 4, 5):
+            return r["score"], seg["k"]
+    return None, None
+
+
+# ---------- score ----------
+
+def score(run, truth=None, criteria=None, record=False):
+    run = Path(run)
+    st = load_state(run)
+    finals, depth = {}, {}
+    for sid, s in st["sessions"].items():
+        sc, k = final_score(s)
+        finals[(s["build"], s["family"])] = sc if s["status"] == "done" else None
+        att = [a for seg in s["segments"] for a in seg["attempts"] if a["status"] == "stands"]
+        depth[(s["build"], s["family"])] = {"parts": len([seg for seg in s["segments"] if seg.get("result")]),
+                                            "game_s": round(max([a.get("game_ms_end") or 0 for a in att] or [0]) / 1000, 1),
+                                            "commands": sum(len(a.get("commands_log", [])) for a in att),
+                                            "progress": [a["answers"].get("progress") for a in att], "end": s.get("end"),
+                                            "score": sc, "scored_part": k}
+    results = {}
+    for p in st["pairs"]:
+        a, b = p["a"], p["b"]
+        r = P.pair_pick({f: finals.get((a, f)) for f in P.FAMILIES}, {f: finals.get((b, f)) for f in P.FAMILIES})
+        r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
+        r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
+        results[p["id"]] = r
+    out = {"setup": st["setup"]["id"], "pairs": results}
+    if truth:
+        tr = read_json(truth)
+        crit = read_yaml(criteria)["criteria"] if criteria else None
+        dropped = [p for p in tr if p in results and not all(results[p]["load"].values())]
+        kept = {p: t for p, t in tr.items() if p in results and p not in dropped}
+        out["dropped_failed_load"] = dropped
+        if crit:
+            out["heldout"] = P.score_heldout(results, kept, crit)
+            if record:
+                chrome = sorted({str(s.get("chrome") or "").split(".")[0] for s in st["sessions"].values() if s.get("chrome")})
+                P.record_calibration(st["setup"], out["heldout"], {"chrome_major": chrome[0] if len(chrome) == 1 else chrome,
+                                                                   "run": str(run), "scored_at": _now(), "criteria_file": str(criteria)})
+    write_json(run / "score.json", out)
+    return out
+
+
+def preference_for(run):
+    """A finished run's counted picks for build a (the skill's) and whether they count."""
+    st = load_state(run)
+    pairs = list(score(run)["pairs"].values())
+    ran = {"models": sorted({a.get("model_ran") for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]
+                             if a["status"] == "stands" and a.get("model_ran")}),
+           "chrome": sorted({s["chrome"] for s in st["sessions"].values() if s.get("chrome")})}
+    return {**P.preference(pairs, P.calibration_status(st["setup"], ran)), "run": str(run), "setup": st["setup"]["id"]}
+
+
+def experiment_run_dir(exp, x_arm, y_arm):
+    return Path(exp.out) / "agent-play" / f"{x_arm}-vs-{y_arm}"
+
+
+def pairs_from_experiment(exp, x_arm, y_arm, out_path):
+    """The signal pairs of one comparison as a PAIRS file, with the x arm's build as "a"."""
+    from . import analysis
+
+    inst = analysis.instances_for(exp, {"id": f"{x_arm}_vs_{y_arm}", "a": x_arm, "b": y_arm})
+    pairs = [{"id": i["id"], "a": str(Path(exp.out) / "builds" / i["x"]), "b": str(Path(exp.out) / "builds" / i["y"])}
+             for i in inst if i["role"] == "signal" and (Path(exp.out) / "builds" / i["x"]).exists()
+             and (Path(exp.out) / "builds" / i["y"]).exists()]
+    write_json(out_path, {"pairs": pairs})
+    return pairs
+
+
+def preference_for_experiment(exp, x_arm, y_arm):
+    """The agent-play result a skill verdict reads, from its run folder; None if never run."""
+    d = experiment_run_dir(exp, x_arm, y_arm)
+    if not _state_path(d).exists():
+        return None
+    if any(s["status"] != "done" for s in load_state(d)["sessions"].values()):
+        return {"counted": False, "calibration": {"counted": False, "why": "the agent-play run is not finished"}, "run": str(d)}
+    return preference_for(d)
+
+
+def cost(run):
+    """Agent time per build: every agent that played it (replaced ones too), from start to the end of its turn."""
+    st = load_state(run)
+    per = {}
+    for s in st["sessions"].values():
+        c = per.setdefault(s["build"], {"agents": 0, "agent_min": 0.0, "start_min": 0.0, "open_min": 0.0, "parts": 0})
+        for seg in s["segments"]:
+            for a in seg["attempts"]:
+                k = a.get("cost") or {}
+                if not k:
+                    continue
+                c["agents"] += 1
+                c["agent_min"] += ((k.get("turn_s") or 0) + (k.get("start_s") or 0)) / 60
+                c["start_min"] += (k.get("start_s") or 0) / 60
+                c["open_min"] += (a.get("open_s") or 0) / 60
+            c["parts"] += int(bool(seg.get("result")))
+    return {b: {k: round(v, 1) if isinstance(v, float) else v for k, v in c.items()} for b, c in per.items()}
+
+
+# ---------- status and cleanup ----------
+
+def status(run):
+    st = load_state(run)
+    counts = {}
+    for s in st["sessions"].values():
+        a = s["segments"][-1]["attempts"][-1]["status"] if s["segments"][-1]["attempts"] else "not started"
+        key = "done" if s["status"] == "done" else f"part {s['segments'][-1]['k']}: {a}"
+        counts[key] = counts.get(key, 0) + 1
+    failed = {bid: b["load_check"]["why"] for bid, b in st["builds"].items() if not b["load_check"]["ok"]}
+    return {"sessions": counts, "builds_failed_load": failed}
+
+
+def cleanup(run, repo=REPO):
+    st = load_state(run)
+    names = {s["branch"] for s in st["sessions"].values()}
+    names |= {a["handin"] for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]}
+    present = sealed.remote_branches(repo, "cursor/*")
+    gone = sorted(n for n in names if n in present)
+    sealed.delete_branches(gone, repo)
+    _log(run, op="cleanup", deleted=gone)
+    return gone
+
+
+# ---------- recordings for the report-only video judge ----------
+
+def record(run, family="anthropic", every_ms=500):
+    """Replays each build's playthrough by one family on this machine into a
+    captioned video: evidence for a video judge that is reported, never counted."""
+    from PIL import Image, ImageDraw
+
+    from .players import replay
+
+    run = Path(run)
+    st = load_state(run)
+    made = {}
+    for sid, s in st["sessions"].items():
+        if s["family"] != family or s["status"] != "done":
+            continue
+        b = st["builds"][s["build"]]
+        cmds = []
+        for seg in s["segments"]:
+            a = _standing(seg)
+            if a and not (seg.get("result") or {}).get("void"):
+                cmds += [c["raw"] for c in a.get("commands_log", [])]
+        if not cmds:
+            continue
+        work = run / "record" / s["build"]
+        rp = replay(b["play"], b["seed"], b["viewport"], s.get("takeover_ms"), cmds, work, every_ms=every_ms)
+        frames = work / "frames"
+        frames.mkdir(parents=True, exist_ok=True)
+        for i, (t, p, raw) in enumerate(rp["frames"], 1):
+            with Image.open(p) as im:
+                im = im.convert("RGB")
+                bar = Image.new("RGB", (im.width, im.height + 24), (0, 0, 0))
+                bar.paste(im, (0, 24))
+                ImageDraw.Draw(bar).text((6, 5), f"game time {t / 1000:6.1f} s   input: {raw[:80]}", fill=(255, 255, 255))
+                bar.save(frames / f"{i:06d}.jpg", quality=80)
+        mp4 = run / "record" / f"{s['build']}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(1000 / every_ms), "-i", str(frames / "%06d.jpg"),
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+        made[s["build"]] = str(mp4)
+    _log(run, op="record", videos=len(made))
+    return made
+
+
+# ---------- `python -m harness panel` and `panel-score` ----------
+
+def _fixed_setup(players, models):
+    if models:
+        raise SystemExit("there is no judging panel any more: agent players' own scores decide (harness/panel.py)")
+    if players:
+        raise SystemExit(f"the players are fixed by the calibrated set-up: {P.PLAYER_MODELS}")
+    suffix = os.environ.get("HARNESS_BRANCH_SUFFIX")
+    if not suffix:
+        raise SystemExit("set HARNESS_BRANCH_SUFFIX to the branch-name suffix of the agent orchestrating the run (for example -b3d2)")
+    return suffix
+
+
+def run(build_a, build_b, brief_path, engine, out, players=None, models=None, via="auto"):
+    """Two builds: plans on the first call, then lists the jobs waiting, then gives the pick.
+    The brief and engine are not used: players get no description, and every
+    build is played in the browser."""
+    suffix = _fixed_setup(players, models)
+    out = Path(out).resolve()
+    if not _state_path(out).exists():
+        out.mkdir(parents=True, exist_ok=True)
+        write_json(out / "pairs.json", {"pairs": [{"id": "pair", "a": _cli_ref(build_a), "b": _cli_ref(build_b)}]})
+        plan(out / "pairs.json", out, suffix)
+    return _progress(out)
+
+
+def _cli_ref(build):
+    if isinstance(build, dict) or buildref.is_url(str(build)):
+        return build
     return str(Path(build).resolve())
 
 
-def _ref_value(text):
-    return json.loads(text) if text.strip().startswith("{") else text
-
-
-def _ref_in_set(ref, set_dir):
-    if isinstance(ref, dict) or buildref.is_url(str(ref)):
-        return ref
-    return Path(set_dir) / ref
-
-
-def ensure_kit(out, brief_path):
-    kit = Path(out) / "kit"
-    if not (kit / "harness" / "playkit.py").exists():
-        _copy_files(EVALS_ROOT / "harness", kit / "harness")
-        (kit / "requirements.txt").write_text("pyyaml\npillow\nplaywright\nnumpy\n")
-    shutil.copyfile(brief_path, kit / "brief.yaml")
-    return kit
-
-
-def run(build_a, build_b, brief_path, engine, out, players=None, models=None, via="auto", seed=1, builder_model=None):
-    out = Path(out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    players = players or DEFAULT_PLAYERS
-    models = models or DEFAULT_MODELS
-    warnings = P.check_panel_families(models, [p.split(":")[0] for p in players], builder_model)
-    cfg = P.panel_config(models, players)
-    brief = load_brief(brief_path)
-    if via == "auto":
-        via = "api" if all(have_key(m) for m in [p.split(":")[0] for p in players] + models) else "dispatch"
-
-    sessions = []
-    for label, build in (("a", build_a), ("b", build_b)):
-        for i, spec in enumerate(players):
-            model, skill = spec.split(":")
-            sessions.append({"label": label, "model": model, "skill": skill, "build": _ref_text(build),
-                             "rec": out / "records" / f"{label}{i}"})
-    pending = [s for s in sessions if not (s["rec"] / "record.json").exists()]
-    if pending:
-        if via == "api":
-            from .players import Session
-            from .stepper import open_stepper
-
-            for s in pending:
-                stepper = open_stepper(engine, _ref_value(s["build"]), brief, seed, s["rec"] / "screens")
-                play_session(Session(stepper, brief, s["skill"], seed, s["rec"]), s["model"], brief)
-        else:
-            kit = ensure_kit(out, brief.path)
-            tasks = []
-            for s in pending:
-                s["rec"].mkdir(parents=True, exist_ok=True)
-                task = s["rec"] / "TASK.md"
-                task.write_text(PLAYER_TASK.format(
-                    title=brief.title, text=brief.text, controls="\n".join(f"- {c}" for c in brief.controls), kit=kit,
-                    build=shlex.quote(s["build"]), engine=engine, skill=s["skill"], seed=seed, rec=s["rec"], player=s["rec"].name))
-                tasks.append({"model": s["model"], "task": str(task)})
-            write_json(out / "pending.json", {"stage": "players", "tasks": tasks})
-            return {"status": "waiting for players", "tasks": tasks, "config": cfg, "warnings": warnings}
-
-    if not (out / "panel-key.json").exists():
-        recs = {lab: [str(s["rec"]) for s in sessions if s["label"] == lab and (s["rec"] / "record.json").exists()] for lab in "ab"}
-        P.prepare([{"id": "pair", "brief": brief, "x_records": recs["a"], "y_records": recs["b"]}], out, out / "panel-sessions", models)
-    rows, missing = P.collect(out)
-    if missing:
-        if via == "api":
-            key = read_json(out / "panel-key.json")
-            root = Path(read_json(out / "panel-sessions.json")["root"])
-            for sid in missing:
-                model = next(k["model"] for k in key.values() if k["session"] == sid)
-                answers = [panel_item(model, P.instructions(), it) for it in read_json(root / sid / "items.json")]
-                write_json(root / sid / "verdicts.json", answers)
-            rows, missing = P.collect(out)
-        else:
-            key = read_json(out / "panel-key.json")
-            tasks = [{"model": next(k["model"] for k in key.values() if k["session"] == sid),
-                      "task": str(Path(read_json(out / "panel-sessions.json")["root"]) / sid / "INSTRUCTIONS.md")} for sid in missing]
-            write_json(out / "pending.json", {"stage": "panel", "tasks": tasks})
-            return {"status": "waiting for the panel", "tasks": tasks, "config": cfg, "warnings": warnings}
-
-    score = P.x_scores(rows, "prefer").get("pair")
-    fewer = P.x_scores(rows, "failures").get("pair")
-    result = {"status": "done", "pick": "a" if score > 0.5 else "b" if score < 0.5 else "same", "score_a": score,
-              "fewer_failures_a": fewer, "calibration": P.calibration_status(cfg), "config": cfg, "warnings": warnings}
-    write_json(out / "result.json", result)
-    (out / "pending.json").unlink(missing_ok=True)
-    return result
+def _progress(out):
+    st = load_state(out)
+    if any(s["status"] != "done" for s in st["sessions"].values()):
+        return {"status": "waiting for players", "jobs": jobs(out), "next": "start each job as a cloud agent, then started, collect and check"}
+    return {"status": "done", **score(out)}
 
 
 def score_set(set_dir, out, players=None, models=None, via="auto"):
+    """A calibration set: manifest.json {"pairs": [{"id", "build_a", "build_b", "preferred": a|b, "kind": decisive|close}]}."""
+    suffix = _fixed_setup(players, models)
     set_dir, out = Path(set_dir), Path(out)
     man = read_json(set_dir / "manifest.json")
-    picks, human, waiting = {}, {}, []
-    for pair in man["pairs"]:
-        res = run(_ref_in_set(pair["build_a"], set_dir), _ref_in_set(pair["build_b"], set_dir), set_dir / pair["brief"],
-                  pair.get("engine", "browser"),
-                  out / pair["id"], players, models, via)
-        human[pair["id"]] = pair["preferred"]
-        if res["status"] == "done":
-            picks[pair["id"]] = res["score_a"]
-        else:
-            waiting.append({"pair": pair["id"], **res})
-    cfg = P.panel_config(models or DEFAULT_MODELS, players or DEFAULT_PLAYERS)
-    if waiting:
-        write_json(out / "waiting.json", waiting)
-        return {"status": "waiting", "pairs_done": len(picks), "pairs": len(man["pairs"]), "waiting": waiting}
-    return P.score_calibration(picks, human, cfg)
+    if not _state_path(out).exists():
+        out.mkdir(parents=True, exist_ok=True)
+        pairs = [{"id": p["id"], "a": _set_ref(p["build_a"], set_dir), "b": _set_ref(p["build_b"], set_dir)} for p in man["pairs"]]
+        write_json(out / "pairs.json", {"pairs": pairs})
+        plan(out / "pairs.json", out, suffix)
+    prog = _progress(out)
+    if prog["status"] != "done":
+        return prog
+    truth = out / "truth.json"
+    write_json(truth, {p["id"]: {"preferred": p["preferred"], "kind": p.get("kind", "decisive")} for p in man["pairs"]})
+    return score(out, truth, EVALS_ROOT / "calibration" / "heldout-v1.yaml")
+
+
+def _set_ref(ref, set_dir):
+    if isinstance(ref, dict) or buildref.is_url(str(ref)):
+        return ref
+    return str((Path(set_dir) / ref).resolve())
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="harness.panel_cmd")
+    ap.add_argument("op", choices=["plan", "jobs", "started", "collect", "check", "fail", "score", "record", "status", "cleanup", "cost"])
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--pairs")
+    ap.add_argument("--suffix")
+    ap.add_argument("--families", default=",".join(P.FAMILIES))
+    ap.add_argument("--job")
+    ap.add_argument("--agent")
+    ap.add_argument("--why", default="")
+    ap.add_argument("--fetch", action="append", default=[])
+    ap.add_argument("--truth")
+    ap.add_argument("--criteria")
+    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--workers", type=int, default=3)
+    a = ap.parse_args(argv)
+    if a.op == "plan":
+        if not a.pairs or not a.suffix:
+            raise SystemExit("plan needs --pairs and --suffix (the branch-name suffix of the orchestrating agent)")
+        st = plan(a.pairs, a.run, a.suffix, families=tuple(a.families.split(",")), workers=a.workers)
+        res = {"setup": st["setup"]["id"], "pairs": len(st["pairs"]), "sessions": len(st["sessions"]),
+               "load": {bid: b["load_check"]["ok"] for bid, b in st["builds"].items()}}
+    elif a.op == "jobs":
+        res = [{k: v for k, v in j.items() if k != "prompt"} for j in jobs(a.run)]
+    elif a.op == "started":
+        started(a.run, a.job, a.agent)
+        res = {"ok": True}
+    elif a.op == "collect":
+        res = collect(a.run, workers=a.workers)
+    elif a.op == "check":
+        res = check(a.run, a.fetch)
+    elif a.op == "fail":
+        fail(a.run, a.job, a.why)
+        res = {"ok": True}
+    elif a.op == "score":
+        res = score(a.run, a.truth, a.criteria, a.record)
+    elif a.op == "record":
+        res = record(a.run)
+    elif a.op == "status":
+        res = status(a.run)
+    elif a.op == "cost":
+        res = cost(a.run)
+    else:
+        res = cleanup(a.run)
+    print(json.dumps(res, indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()

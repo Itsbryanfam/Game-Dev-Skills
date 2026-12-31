@@ -4,19 +4,20 @@ This folder holds the harness that decides whether a skill in this stack ships. 
 
 1. **Does it fire when it should, and stay quiet when it shouldn't?** (trigger test, run on its own)
 2. **Does it fix the failure it names?** (a validated check on the built game: the main result)
-3. **Do agents that play the game prefer it?** (blind agent players, then a panel; off until the panel is calibrated)
+3. **Do agents that play the game prefer it?** (three blind agent players, one per model family, score each build; their scores count only once their set-up has passed a held-out test on games people rated)
 4. **Does that hold across engines, languages and models?** (every result broken down per brief, engine and model)
 5. **Does it still add something with the rest of the stack loaded, and does it make anything else worse?** (leave-one-out stack test)
 
-Every verdict shows, side by side: the effect on the target failure, placebo against none, the missing rate per arm, guardrails, side effects, the panel's preference with its calibration score once it counts, cost, and what was not tested. What it cannot show: whether people find a game more fun, beyond how well the panel matches existing human ratings.
+Every verdict shows, side by side: the effect on the target failure, placebo against none, the missing rate per arm, guardrails, side effects, the agent players' preference with their match rate, cost, and what was not tested. What it cannot show: whether people find a game more fun, beyond how well agent players match existing human ratings.
 
-The full rule is `rules/ship-rule.yaml` (version 4, after an independent review on Dec 31). One function applies all of it: `harness/verdict.py`, `skill_verdict` for a skill and `control_verdicts` for the controls a batch carries.
+The full rule is `rules/ship-rule.yaml` (version 6: version 4 followed an independent review on Dec 31, version 6 rebuilt agent play from the calibration pilot). One function applies all of it: `harness/verdict.py`, `skill_verdict` for a skill and `control_verdicts` for the controls a batch carries.
 
 ## 1. Preregister
 
-Each skill names the one failure it targets and a check, in `prediction.yaml` next to its `SKILL.md`:
+Each skill names the one failure it targets and a check, in `prediction.yaml` next to its `SKILL.md`, and says which kind of skill it is: `fix` (it removes a failure; agent players can only block it) or `taste` (it adds a quality top-rated games have; agent players must prefer its games, so it can't ship before they are calibrated). A prediction without a kind gets no verdict.
 
 ```yaml
+kind: fix
 target_failure:
   description: a key press takes more than 100 ms to move the player
   check: {metric: input_latency_ms, fails_when: [">", 100]}
@@ -75,7 +76,7 @@ So every builder, labeller, player and judge is sealed by rule and checked after
 - Exclusions are reported per arm. An arm excluded significantly more often than none (one-sided Fisher exact test, p < 0.05) holds the batch, and so does a batch with more than 15% of all its runs excluded.
 - Branches: all first attempts are dispatched together; each hand-in is copied, verified against its branch and the branch deleted at once; replacements start only when every collected branch is gone; the label-set branch is deleted when the labels are in; after the batch, any other branch traced to its agents (their assigned names, the platform's record, their own push commands) is deleted, and never one that can't be traced to them.
 
-**Runners.** Cloud agents are the route (`Experiment.dispatch_sealed`, `collect_sealed`). The CLI runners (`claude_code`, `codex`, `cursor_agent`, `gemini_cli`) and the API players and panel (`harness/api_agents.py`) remain as optional code paths; they are untested and nothing depends on them. `scripted` runs reference fixtures in CI.
+**Runners.** Cloud agents are the route (`Experiment.dispatch_sealed`, `collect_sealed`; for agent players, `harness/panel_cmd.py`). The CLI runners (`claude_code`, `codex`, `cursor_agent`, `gemini_cli`) remain as optional code paths; they are untested and nothing depends on them. `scripted` runs reference fixtures in CI.
 
 ## 4. Stage 1: the main result
 
@@ -88,18 +89,35 @@ Builds expose two telemetry hooks, described to builders as "telemetry hooks for
 
 The main result is the target failure's rate with the skill against none and against the placebo, on paired builds of the briefs where the skill should help (section 7).
 
-## 5. Stage 2: agents play, then a panel picks (off until calibrated)
+## 5. Stage 2: agent players score each build
 
-No agent play runs until the panel set-up has a calibration score: nothing from stage 2 would count before then. When it returns:
+Set from the calibration pilot (`internal/calibration/report.md` and its independent check in the Project store), where the players' own scores tracked people's ratings best and a panel reading their notes added nothing:
 
-- Blind players from at least two model families play on virtual time, with human-like reaction delay and input noise by skill level (`harness/players.py`, `harness/playkit.py`). Deaths within 100 ms of each other count once; a stall is no movement for 1.5 s while a direction is held.
-- Players and judges get copies that can't be matched to an arm: no source, and fresh ids that appear nowhere else. Each build appears once per judging session.
-- The panel (families other than the players') reads play records, both orders, identical instructions for every pair (Denisova and Cairns 2015; source canon C23), and can only veto: it blocks a skill if, calibrated, it significantly prefers the other build.
-- `python -m harness panel --a BUILD_A --b BUILD_B ...` takes two builds, each a folder, a web page URL, or `{"fetch": url, "sha256": ...}` fetched at run time (`harness/buildref.py`). `panel-score --set DIR` scores a calibration set; a set-up counts once it has at least 40 same-brief human-rated pairs, agreement at least 0.70 and a 90% lower bound at least 0.60, keyed on the exact model ids.
+- **Three players,** one per model family: `claude-sonnet-5-6`, `gemini-4-neon`, `grok-4.7`, medium reasoning (`harness/panel.py`). Each plays each build blind and gives it a 1-to-5 score. A pair's pick is the build whose three scores sum higher, and it counts only when the sums differ by 2 or more. There is no panel. A video judge may run on recordings of the playthroughs (`panel_cmd record`); it is reported and never counted.
+- **Nothing about the game.** Players get no title, description, brief, controls or theme. They find out from the game what to do, as a person who has just opened it would. Builds reach them packed under opaque ids on a branch made for one playthrough, so nothing shows which build or arm it is.
+- **One driver** (`harness/stepper.py`, `players.py`, `playkit.py`, the virtual clock in `adapters/browser_probe.js`) for calibration games and harness builds alike, because a calibration carries over only to an identical set-up. Every build plays in headless Chrome; Godot builds are exported to the web first (`harness/webexport.py`). The page loads on the real clock: a fake clock installed before navigation broke one pilot game's loader. Once the page has settled, the harness takes over the clock at a fixed game time and reseeds `Math.random`. From then on the game moves only while a command runs, and network responses land before the next frame, so a replay sees the same game. Each command plays at most 3 s of game time, with real keyboard and mouse input as typed. A frame that runs for a minute marks a game that can't run with its clock paused (seen with a multi-threaded Godot build, whose worker threads keep real time).
+- **Load check first.** Every build runs for 8 s of game time on this driver, with Enter, Space and a click, and its capture goes through `metrics`' launch check. A build that fails is never shown to a player.
+- **Long enough to get past the first levels.** A playthrough has up to 3 parts of 45 commands and at most 480 s of game time. Each part is played by a fresh agent of the same family, so no agent's share outgrows its context. A part starts by replaying every earlier command on the frozen clock and checks that it reached the screen the last player left. The orchestrator replays each playthrough the same way before the next part starts, and a playthrough that doesn't replay ends there. Players can recover their instructions with `play.py rules` instead of searching, and they hand their answers in through `play.py end`. A family's score is the last part's.
+- **Sealed like builders,** plus a rule of their own: a part whose transcript opens, decodes or searches the game's files is excluded and redone (`panel_cmd.game_access`).
+- **What counts.** A fix skill is blocked when calibrated players significantly prefer the builds without it. A taste skill ships only when they significantly prefer the builds with it (one-sided exact binomial on counted picks, p < 0.05). Either way the scores count only for the exact set-up (`panel.setup_config`) that passed the held-out test in `calibration/heldout-v1.yaml`: at least 50 decisive pairs of games people rated, agreement at least 0.70 with a 90% lower bound at least 0.60, and counted picks with an exact one-sided 95% lower bound at least 0.75.
+
+Running it (the harness can't start cloud agents itself, so the orchestrating agent starts each job it lists):
+
+```bash
+python -m harness.panel_cmd plan --pairs PAIRS.json --run RUN --suffix -xxxx   # load checks, playthroughs
+python -m harness.panel_cmd jobs --run RUN          # RUN/jobs.json: model, branch, prompt per part to start
+python -m harness.panel_cmd started --run RUN --job J --agent bc-...
+python -m harness.panel_cmd collect --run RUN       # hand-ins copied and their branches deleted; replay checks
+python -m harness.panel_cmd check --run RUN --fetch FETCH_DIR   # model and exclusion rule on transcripts
+python -m harness.panel_cmd score --run RUN [--truth T.json --criteria calibration/heldout-v1.yaml --record]
+python -m harness.panel_cmd cleanup --run RUN
+```
+
+For a skill, `panel_cmd.pairs_from_experiment(exp, skill, "none", PAIRS)` writes the pairs, and a run in `<out>/agent-play/<skill>-vs-none/` is what `verdict` reads. `python -m harness panel --a BUILD --b BUILD` and `panel-score --set DIR` drive the same steps for one pair or a calibration set.
 
 ## 6. Scale
 
-Skills are tested in batches, and every batch carries the three controls, so a drifting builder, labeller or panel shows up:
+Skills are tested in batches, and every batch carries the three controls, so a drifting builder, labeller or player shows up:
 
 - **A/A:** 12 twin pairs. Every check in the batch and the side-effect family go into one Holm family at family alpha 0.10. Pooled across batches for drift.
 - **Helpful:** a plainly helpful instruction against a failure most no-skill builds show, on a validated check, sized for at least 95% power against none and placebo together.
@@ -123,7 +141,7 @@ A batch whose controls miss their expectation holds every verdict in it and is r
 
 Every verdict prints builder minutes and tokens per arm and the skill's paired difference. Cursor cloud agents expose no token counts, so input is estimated as prompt tokens × model turns and output as visible text plus the code in the build; both are floors, labelled as estimates.
 
-Measured on controls-v4's 92 builds (Sonnet 5.6, medium reasoning): a build's own work took a median 1.2 minutes (3.4 at most; 1.3 and 5.3 in controls-v3, 1.5 in the first batch); starting an agent in the repository environment takes about 16 seconds; the quote follow-up adds a few seconds. Before the panel is calibrated, a one-skill verdict is stage 1 only: about 150 builds (48 signal pairs for skill and placebo, a shared none arm, 6 negative-control pairs), each about 1.7 agent-minutes with its follow-up, or about 4.5 agent-hours, plus a few label-check sessions and the trigger test: roughly 5 agent-hours. Wall time is set by the orchestrator, not the builders. In controls-v4, starting 92 agents took 5 minutes, collecting and checking them 2, playing them 22 on 4 workers and labelling the strips 16, so registration to verdict took 49 minutes.
+Measured on controls-v3's 92 builds (Sonnet 5.6, medium reasoning): a build's own work took a median 1.3 minutes (5.3 at most), against 1.5 in the first batch; starting an agent in the repository environment takes about 0.3 minutes; the quote follow-up adds about 6 seconds. The 6 to 10 minutes first quoted for controls-v3 counted each builder sitting idle until the follow-up was sent. Before agent players are calibrated, a one-skill verdict for a fix skill is stage 1 only: about 150 builds (48 signal pairs for skill and placebo, a shared none arm, 6 negative-control pairs), each about 1.7 agent-minutes with its follow-up, or about 4.5 agent-hours, plus a few label-check sessions and the trigger test: roughly 5 agent-hours. Wall time is set by the orchestrator, not the builders: starting 92 agents took 5.5 minutes, collecting them 2 minutes, and playing them about half an hour on 4 workers, so a verdict's batch takes 1 to 2 hours end to end.
 
 ## Proving runs
 
@@ -165,9 +183,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m harness recompute experiments/<exp>.yaml --out runs/<exp>  # metrics from stored captures
 ```
 
-Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 4.x and Xvfb. Play builds with 3 to 5 workers.
+Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 4.x and Xvfb, and for agent play its web export templates (`webexport.ensure_templates()` fetches them once). Play builds with 3 to 5 workers.
 
-**Adding a skill test:** put `SKILL.md`, `prediction.yaml` (with `target_failure`) and `trigger.yaml` in the skill's folder; validate the check on blind labels and have someone else approve it; copy a spec from `experiments/`, set the arms, briefs (signal and one negative) and sizes; register, run, analyze.
+**Adding a skill test:** put `SKILL.md`, `prediction.yaml` (with `kind` and `target_failure`) and `trigger.yaml` in the skill's folder; validate the check on blind labels and have someone else approve it; copy a spec from `experiments/`, set the arms, briefs (signal and one negative) and sizes; register, run, analyze.
 
 ## 9. Trigger test
 
@@ -181,6 +199,6 @@ Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 
 ## Known limits
 
 - Telemetry and position come from hooks the builder writes. A build that skips one can't be measured by checks that need it, and counts as failing them.
-- Isolation is by rule and audit, not by the platform: test agents could reach the store, the repository and the Project's MCP servers, and only the exclusion rule keeps runs that did out of the results. Hidden-argument calls are checked through their results and the agents' own quotes; code an agent runs in another language is read only for paths, URLs, ref names, command strings and strings with a `.git/` path component, so an evasion built at run time from pieces would get through, such as `os.path.join('.git', 'packed-refs')`.
-- Agent play is on virtual time, but CSS animations, the Web Animations API, workers and audio clocks keep real time; such builds are flagged.
-- The panel's calibration needs a set of games people have rated. Until it exists, no panel pick counts and stage 2 does not run.
+- Isolation is by rule and audit, not by the platform: test agents could reach the store, the repository and the Project's MCP servers, and only the exclusion rule keeps runs that did out of the results. Hidden-argument calls are checked through their results and the agents' own quotes; code an agent runs in another language is read only for paths, URLs, ref names and command strings, so an evasion built at run time from pieces would get through.
+- Agent play is on virtual time, but CSS animations, the Web Animations API, workers and audio clocks keep real time. A game whose logic waits on a worker thread can stall with its clock paused; the driver detects that and the load check fails such a build.
+- Agent players' scores count only once their exact set-up has passed the held-out test (`calibration/heldout-v1.yaml`). That test uses pairs of different games on one theme, so it can't show how well picks between two builds of one brief match people.

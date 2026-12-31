@@ -1,0 +1,49 @@
+# Held-out test of the agent-play set-up: do three agent players' summed
+# scores pick the game people rated higher? Fixed before any player runs. Its
+# result is keyed to one set-up (harness/panel.py, setup_config): the same
+# player models, reasoning, budgets, pick bar, driver files and player
+# instructions. Any change to those is a new set-up that needs a new test.
+id: heldout-v1
+written: 2026-12-31
+
+setup:
+  players: {anthropic: claude-sonnet-5-6, google: gemini-4-neon, xai: grok-4.7}
+  reasoning: medium
+  started_as: "a fresh cloud agent per part, from the harness's jobs (panel_cmd jobs): model named on every start, never a fork; the model each agent ran as is read from its run record and a mismatch is replaced"
+  description_given: none   # no title, description, controls or theme; nothing that says which game of a pair it is
+  driver: "harness/stepper.py, players.py, playkit.py, adapters/browser_probe.js: headless Chrome with SwiftShader, muted; the page loads on the real clock, the clock is taken over at a fixed game time, Math.random reseeded; then the game moves only while a command runs"
+  command: "at most 3,000 ms of game time; real keyboard and mouse input as typed, no reaction delay or noise"
+  playthrough: "up to 3 parts of 45 commands, each part a fresh agent of the same family that replays the earlier commands on the frozen clock; at most 480 s of game time"
+  continue_only_if: "the part used all its commands, the player did not stop, and the playthrough replays on the orchestrator's machine to the screen the player left"
+  score: "the 1-to-5 score given by the last part of the playthrough that stands and was not void"
+  pick: "the build whose three scores sum higher; it counts only when the sums differ by 2 or more"
+  video_judge: "may run on recordings of the Anthropic playthroughs; reported, never counted"
+
+pairs:
+  min_decisive: 50
+  what: "pairs of games people already rated, each within one event, division and genre, defined as in the calibration pilot (internal/calibration/preregistration.md): clear pairs are the decisive ones; close pairs are run and reported"
+  from: "the held-out pairs of the pilot (Ludum Dare 60, js13kGames 2026), topped up with more clear pairs of the same kind if fewer than 50 decisive pairs remain after the load check"
+  kept_from_the_run: "the ratings and which game of a pair people preferred stay with the worker that owns the pairs; the player run gets only the games, and the truth file only after every playthrough is in (panel_cmd score --truth)"
+  load_check: "every game is loaded on the players' driver first (panel_cmd plan) and judged by metrics' launch check; a pair with a game that fails is dropped before any player starts, and listed"
+
+isolation:
+  rule: "harness/sealed.py and harness/exclusion.py as for builders, plus the players' own rule (panel_cmd.game_access): a part whose transcript opens, decodes or searches the game's files is excluded"
+  replacement: "an excluded, wrong-model or never-handed-in part is redone by a fresh agent of the same family from the same point, at most twice; then the playthrough ends at the last part that stands"
+  quotes: "a part whose transcript shows search, browsing or MCP calls is asked sealed.QUOTE_PROMPT and judged on its answer"
+
+criteria:              # read by panel.score_heldout; the set-up passes only if all four hold
+  min_decisive: 50       # decisive pairs left after dropping pairs with a game that failed the load check
+  agreement_min: 0.70    # share of decisive pairs whose higher sum is the game people preferred; equal sums and missing scores count 0.5
+  lower90_min: 0.60      # 90% Wilson lower bound of that share
+  counted_lower95_min: 0.75   # exact one-sided 95% lower bound of the share right among counted picks (sums 2 or more apart)
+
+reported_not_judged:
+  - "share of decisive pairs with a counted pick, and the counted picks' accuracy"
+  - "close pairs: how often a pick fires (people barely separated these games)"
+  - "per family: agreement of its own scores"
+  - "how far players got: parts played, game seconds, their own progress notes; why each playthrough ended"
+  - "cost: agents and agent minutes per game; replay and load-check machine time"
+  - "the video judge's agreement, if it ran"
+  - "the score after the first part alone, against the final score (is the depth worth its cost?)"
+
+what_it_cannot_show: "whether people find a game more fun beyond how well agent players match these ratings; how well picks between two builds of one brief (the harness's use) match people, since these pairs are different games on one theme"

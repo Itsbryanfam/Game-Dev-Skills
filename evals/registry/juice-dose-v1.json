@@ -77,6 +77,12 @@
       "reason": "Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void",
       "file": "ship_rule",
       "sha256": "523ceae0df374ca9af4b709a1fd8480aad1474717c5bf2c18428b8814f1d3094"
+    },
+    {
+      "at": "2026-12-31T15:41:58Z",
+      "reason": "Ship rule v6, written after this batch ran (Dec 31): agent players rebuilt from the calibration pilot. Three players, one per model family, score each build and their summed scores pick (counted when 2 or more apart); no panel; no description given to players; one driver for calibration games and harness builds; segmented playthroughs resumed by replay; prediction.yaml says kind fix or taste. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "03d81ff40e797da3fb4d4095e171e5b1f4cf5e3dd9bc1840062ca69b1c253379"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -100,6 +106,10 @@
     {
       "at": "2026-12-31T13:25:04Z",
       "reason": "changed after the first dispatch: Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void"
+    },
+    {
+      "at": "2026-12-31T15:41:58Z",
+      "reason": "changed after the first dispatch: Ship rule v6, written after this batch ran (Dec 31): agent players rebuilt from the calibration pilot. Three players, one per model family, score each build and their summed scores pick (counted when 2 or more apart); no panel; no description given to players; one driver for calibration games and harness builds; segmented playthroughs resumed by replay; prediction.yaml says kind fix or taste. This registration was already void as a verdict."
     }
   ]
 }

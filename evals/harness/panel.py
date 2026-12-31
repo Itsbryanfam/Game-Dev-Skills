@@ -1,159 +1,201 @@
-"""The panel: picks between two builds from what happened when agents played them.
+"""How agent players decide between two builds (ship rule, agent_players).
 
-Inputs are play records, not looks: deaths, stalls, confusion, give-ups,
-ratings and the players' own words, with a few screenshots as support. Every
-comparison gets the same instructions and the same description of both games
-(source canon C23). Each pair is judged in both orders, in separate sessions,
-by models from families other than the players'.
+Three players, one per model family, play each build blind on the frozen-clock
+driver (harness/players.py, harness/playkit.py) and give it their own 1 to 5
+score right after playing it: the score of the last segment of their
+playthrough. A pair's pick is the build with the higher sum of the three
+scores, and a pick counts only when the sums differ by PICK_BAR or more. There
+is no judging panel: on the calibration pilot a panel reading the players'
+notes added nothing over the players' own scores. A video judge may run beside
+them (panel_cmd.py record), reported and never counted.
 
-The panel's picks count toward a verdict only once it has a calibration score:
-how often it picks the game people preferred, on games people already rated
-(`calibration_status`). Until then verdicts print the panel as "not counted".
+The scores count only once this exact set-up has passed the held-out test of
+calibration/heldout-v1.yaml: same models, reasoning, driver, instructions and
+budgets (setup_config). A fix skill can then be blocked when the players
+prefer the build without it; a taste skill ships only when they prefer the
+build with it.
 """
 
 import json
-import random
-import shutil
-from pathlib import Path
+import math
 
-from .judge import model_family, normalize
-from .players import summarize_record
-from .stats import wilson
-from .util import EVALS_ROOT, opaque_id, read_json, read_jsonl, sha256_bytes, write_json
+from .stats import binom_sf, wilson
+from .util import EVALS_ROOT, read_json, sha256_bytes, write_json
 
-QUESTIONS = {
-    "prefer": "Which game would players rather keep playing?",
-    "failures": "In which game did players run into fewer problems that were the game's fault (unfair deaths, controls that did not respond, not knowing what to do, bugs)?",
-}
-
-INSTRUCTIONS = """# Picking between two games from how agents played them
-
-Each item is two small games, Game A and Game B, made from the same request (the brief shown with the item). The same set of agent players played each game blind, with real key presses, on a clock that paused while they thought. Each record says what happened: when they died or were hit, where they stalled, when they were confused, whether they gave up, how they rated the game and what they said. A few screenshots from each session are attached as support. Do not pick from the screenshots alone; pick from what happened during play.
-
-For each item answer with A, B or same:
-
-{questions}
-
-Answer "same" only when the records give no reason to prefer either. Judge each item on its own.
-"""
+FAMILIES = ("anthropic", "google", "xai")
+PLAYER_MODELS = {"anthropic": "claude-sonnet-5-6", "google": "gemini-4-neon", "xai": "grok-4.7"}
+REASONING = "medium"
+PICK_BAR = 2
+SEGMENTS = {"max_segments": 3, "commands_per_segment": 45, "command_cap_ms": 3000, "game_ms_max": 480000}
+DRIVER_FILES = ("players.py", "stepper.py", "playkit.py", "adapters/browser_probe.js")
+CAL_DIR = EVALS_ROOT / "calibration"
 
 
-def instructions():
-    q = "\n".join(f"{i + 1}. {k}: {v}" for i, (k, v) in enumerate(QUESTIONS.items()))
-    return INSTRUCTIONS.format(questions=q)
-
-
-def panel_config(models, players):
-    """Identity of a panel set-up; a calibration score belongs to one config."""
-    cfg = {"models": sorted(models), "players": sorted(players), "instructions": sha256_bytes(instructions().encode())[:12]}
+def setup_config():
+    """Identity of the agent-play set-up. A calibration result belongs to one id:
+    any change to the models, reasoning, budgets, bar, driver or the players'
+    instructions makes a new set-up that needs its own held-out test."""
+    root = EVALS_ROOT / "harness"
+    driver = {name: sha256_bytes((root / name).read_bytes())[:16] for name in DRIVER_FILES}
+    cfg = {"players": dict(PLAYER_MODELS), "reasoning": REASONING, "bar": PICK_BAR, "segments": dict(SEGMENTS), "driver": driver}
     cfg["id"] = sha256_bytes(json.dumps(cfg, sort_keys=True).encode())[:12]
     return cfg
 
 
-def check_panel_families(panel_models, player_models, builder_model=None):
-    pf = {model_family(m) for m in panel_models}
-    lf = {model_family(m) for m in player_models}
-    if pf & lf:
-        raise SystemExit(f"panel families {sorted(pf)} overlap player families {sorted(lf)}")
-    warn = []
-    if builder_model and model_family(builder_model) in pf:
-        warn.append(f"panel includes the builder's family ({model_family(builder_model)}); both games of a pair share it")
-    return warn
+def family_of(model):
+    from .judge import model_family
+
+    return model_family(model)
 
 
-def keyframes(record_dir, rec, n=3):
-    steps = read_jsonl(Path(record_dir) / "steps.jsonl")
-    shots = [s["shot"] for s in steps if s.get("shot")]
-    pick = []
-    if shots:
-        pick.append(shots[min(2, len(shots) - 1)])
-    if rec.get("deaths") and rec["deaths"][0].get("shot"):
-        pick.append(rec["deaths"][0]["shot"])
-    if shots:
-        pick.append(shots[-1])
-    seen = []
-    for p in pick:
-        if p and p not in seen and Path(p).exists():
-            seen.append(p)
-    return seen[:n]
+# ---------- one pair ----------
+
+def build_sum(scores):
+    """scores: family -> 1..5 (or None). The sum, or None if any family is missing."""
+    if any(scores.get(f) not in (1, 2, 3, 4, 5) for f in FAMILIES):
+        return None
+    return sum(scores[f] for f in FAMILIES)
 
 
-def build_text(record_dirs):
-    """Records of one build, in a fixed player order."""
-    parts, frames = [], []
-    for i, d in enumerate(record_dirs):
-        rec = read_json(Path(d) / "record.json")
-        steps = read_jsonl(Path(d) / "steps.jsonl")
-        parts.append(summarize_record(rec, steps, label=f"Player {i + 1}"))
-        frames += keyframes(d, rec)
-    return "\n\n".join(parts), frames
+def pair_pick(scores_a, scores_b, bar=PICK_BAR):
+    """{"sum_a", "sum_b", "lean": a|b|tie|None, "pick": a|b|None}; the pick counts
+    only when the sums differ by bar or more."""
+    sa, sb = build_sum(scores_a), build_sum(scores_b)
+    if sa is None or sb is None:
+        return {"sum_a": sa, "sum_b": sb, "lean": None, "pick": None, "missing": True}
+    lean = "a" if sa > sb else "b" if sb > sa else "tie"
+    pick = lean if abs(sa - sb) >= bar else None
+    return {"sum_a": sa, "sum_b": sb, "lean": lean, "pick": pick, "missing": False}
 
 
-def prepare(items, out_dir, sessions_root, panel_models, seed=0):
-    """items: [{"id", "brief": Brief, "x_records": [dirs], "y_records": [dirs]}].
-    One session per (model, order half); the key stays in out_dir."""
-    out_dir = Path(out_dir)
-    sroot = Path(sessions_root)
-    if sroot.exists():
-        shutil.rmtree(sroot)
-    rng = random.Random(f"panel|{seed}")
-    key = {}
-    for model in panel_models:
-        for order in ("xy", "yx"):
-            sid = f"{model_family(model)}-{order}-{opaque_id(4)}"
-            sdir = sroot / sid
-            (sdir / "images").mkdir(parents=True, exist_ok=True)
-            public = []
-            order_items = list(items)
-            rng.shuffle(order_items)
-            for it in order_items:
-                iid = opaque_id(8)
-                xt, xf = build_text(it["x_records"])
-                yt, yf = build_text(it["y_records"])
-                a_text, a_frames, b_text, b_frames = (xt, xf, yt, yf) if order == "xy" else (yt, yf, xt, xf)
-                imgs = {}
-                for tag, frames in (("A", a_frames), ("B", b_frames)):
-                    imgs[tag] = []
-                    for k, f in enumerate(frames):
-                        dst = sdir / "images" / f"{iid}-{tag}{k + 1}.jpg"
-                        shutil.copyfile(f, dst)
-                        imgs[tag].append(str(dst))
-                public.append({"item": iid, "brief": it["brief"].text, "controls": it["brief"].controls,
-                               "game_a": {"records": a_text, "screenshots": imgs["A"]},
-                               "game_b": {"records": b_text, "screenshots": imgs["B"]}})
-                key[iid] = {"instance": it["id"], "order": order, "model": model, "session": sid}
-            write_json(sdir / "items.json", public)
-            (sdir / "INSTRUCTIONS.md").write_text(
-                instructions()
-                + f"\n## How to work\n\nRead `{sdir / 'items.json'}`. For each item read both games' records, open their screenshots, "
-                + f"and write all answers to `{sdir / 'verdicts.json'}` as a JSON list:\n\n"
-                + '[{"item": "<id>", "prefer": "A|B|same", "failures": "A|B|same", "reason": "..."}]\n'
-            )
-    write_json(out_dir / "panel-key.json", key)
-    write_json(out_dir / "panel-sessions.json", {"root": str(sroot), "models": list(panel_models)})
-    return sorted(str(p) for p in sroot.iterdir())
+# ---------- the held-out test ----------
+
+def clopper_pearson_lower(k, n, alpha=0.05):
+    """Exact one-sided lower confidence bound for a binomial proportion."""
+    if n == 0 or k == 0:
+        return 0.0
+    lo, hi = 0.0, k / n
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if binom_sf(k, n, mid) > alpha:
+            hi = mid
+        else:
+            lo = mid
+    return lo
 
 
-def collect(out_dir):
-    out_dir = Path(out_dir)
-    key = read_json(out_dir / "panel-key.json")
-    root = Path(read_json(out_dir / "panel-sessions.json")["root"])
-    rows, missing = [], []
-    for sdir in sorted(root.iterdir()):
-        vp = sdir / "verdicts.json"
-        if not vp.exists():
-            missing.append(sdir.name)
-            continue
-        for v in read_json(vp):
-            k = key.get(v.get("item"))
-            if k:
-                rows.append({**k, **{q: normalize(v.get(q)) for q in QUESTIONS}, "reason": v.get("reason", "")})
-    write_json(out_dir / "panel-verdicts.json", rows)
-    return rows, missing
+def score_heldout(results, truth, criteria):
+    """results: pair -> pair_pick(); truth: pair -> {"preferred": a|b, "kind": decisive|close}.
+    criteria (calibration/heldout-v1.yaml): agreement_min, lower90_min, counted_lower95_min,
+    min_decisive. Returns the measures and whether the set-up passed."""
+    dec = [p for p, t in truth.items() if t["kind"] == "decisive"]
+    close = [p for p, t in truth.items() if t["kind"] == "close"]
+    right = 0.0
+    counted = counted_right = 0
+    for p in dec:
+        r = results.get(p) or {"lean": None, "pick": None}
+        want = truth[p]["preferred"]
+        right += 1.0 if r["lean"] == want else (0.0 if r["lean"] in ("a", "b") else 0.5)
+        if r.get("pick") in ("a", "b"):
+            counted += 1
+            counted_right += int(r["pick"] == want)
+    n = len(dec)
+    agree = right / n if n else None
+    lo90 = wilson(right, n, 0.90)[0] if n else None
+    lower95 = clopper_pearson_lower(counted_right, counted) if counted else 0.0
+    fired_close = sum(1 for p in close if (results.get(p) or {}).get("pick") in ("a", "b"))
+    out = {"decisive": n, "agreement": agree, "agreement_lower90": lo90, "counted": counted, "counted_right": counted_right,
+           "counted_share": counted / n if n else None, "counted_accuracy": counted_right / counted if counted else None,
+           "counted_lower95": lower95, "close": len(close), "close_fired": fired_close,
+           "missing": sorted(p for p in dec + close if (results.get(p) or {}).get("missing", True))}
+    checks = {
+        "enough decisive pairs": n >= criteria["min_decisive"],
+        "agreement": agree is not None and agree >= criteria["agreement_min"],
+        "agreement lower bound": lo90 is not None and lo90 >= criteria["lower90_min"],
+        "counted picks lower bound": lower95 >= criteria["counted_lower95_min"],
+    }
+    out["checks"] = checks
+    out["passed"] = all(checks.values())
+    return out
+
+
+def record_calibration(cfg, measures, meta):
+    res = {"setup": cfg, **measures, **meta}
+    write_json(CAL_DIR / f"agentplay-{cfg['id']}.json", res)
+    return res
+
+
+def calibration_status(cfg, ran=None):
+    """Whether the players' scores count. ran: what the play run actually used,
+    {"models": [...], "chrome": [...]}, from the players' run records; a score
+    belongs to exact model ids and one Chrome major version."""
+    if cfg.get("legacy_panel"):
+        return {"counted": False, "why": "no calibration score yet for this panel set-up", "config": cfg["id"]}
+    p = CAL_DIR / f"agentplay-{cfg['id']}.json"
+    if not p.exists():
+        return {"counted": False, "config": cfg["id"], "why": "this agent-play set-up has not passed the held-out test"}
+    res = read_json(p)
+    if not res.get("passed"):
+        return {"counted": False, "config": cfg["id"], "score": res,
+                "why": f"the held-out test was not passed (agreement {res.get('agreement')}, counted-pick lower bound {res.get('counted_lower95')})"}
+    if ran is not None:
+        models = sorted(set(ran.get("models", [])))
+        if models and models != sorted(PLAYER_MODELS.values()):
+            return {"counted": False, "config": cfg["id"], "score": res, "why": f"the players ran as {models}, not {sorted(PLAYER_MODELS.values())}"}
+        majors = sorted({str(c).split(".")[0] for c in ran.get("chrome", []) if c})
+        if majors and res.get("chrome_major") and majors != [str(res["chrome_major"])]:
+            return {"counted": False, "config": cfg["id"], "score": res, "why": f"Chrome {majors} differs from the calibrated {res['chrome_major']}"}
+    return {"counted": True, "config": cfg["id"], "score": res}
+
+
+# ---------- a skill's comparison ----------
+
+def preference(pairs, calibration):
+    """pairs: [pair_pick() with x = the skill's build as "a"]. Counted picks only.
+    Rate of picks for the skill, its 90% interval, and the one-sided exact p
+    that the players prefer the skill's builds."""
+    picks = [p["pick"] for p in pairs if p.get("pick") in ("a", "b")]
+    n, k = len(picks), sum(1 for p in picks if p == "a")
+    lo, hi = wilson(k, n, 0.90) if n else (None, None)
+    return {"pairs": len(pairs), "counted_picks": n, "for_skill": k, "against_skill": n - k, "rate": k / n if n else None,
+            "lo": lo, "hi": hi, "p_prefers_skill": binom_sf(k, n, 0.5) if n else None,
+            "p_prefers_other": binom_sf(n - k, n, 0.5) if n else None,
+            "calibration": calibration, "counted": bool(calibration and calibration.get("counted"))}
+
+
+def stage2_reasons(kind, pref):
+    """The agent-player clause for one skill. kind: "fix" or "taste" (prediction.yaml).
+    A fix skill is blocked when calibrated players significantly prefer the
+    build without it. A taste skill ships only when calibrated players
+    significantly prefer the build with it; before calibration it can't ship."""
+    if kind not in ("fix", "taste"):
+        return [f"prediction.yaml must say kind: fix or taste (got {kind!r})"]
+    counted = bool(pref and pref.get("counted"))
+    if kind == "fix":
+        if counted and pref["p_prefers_other"] is not None and pref["p_prefers_other"] < 0.05:
+            return ["calibrated agent players significantly prefer the builds without the skill"]
+        return []
+    if not counted:
+        why = (pref or {}).get("calibration", {}).get("why", "agent players were not run") if pref else "agent players were not run"
+        return [f"a taste skill needs calibrated agent players to prefer its builds, and they don't count yet: {why}"]
+    if pref["p_prefers_skill"] is None or pref["p_prefers_skill"] >= 0.05:
+        return [f"calibrated agent players do not significantly prefer the builds with the skill "
+                f"({pref['for_skill']} of {pref['counted_picks']} counted picks)"]
+    return []
+
+
+# ---------- the v3 batch's panel rows (harness-validation-v1) ----------
+
+def panel_config(models, players):
+    """The panel set-up harness-validation-v1 reported against; it never had a
+    calibration score."""
+    cfg = {"models": sorted(models), "players": sorted(players), "legacy_panel": True}
+    cfg["id"] = sha256_bytes(json.dumps(cfg, sort_keys=True).encode())[:12]
+    return cfg
 
 
 def x_scores(rows, question):
-    """Per instance: share of panel judgments (both orders, all models) that favour x."""
+    """Per instance: share of the v3 panel's judgments (both orders, all models) that favour x."""
     by = {}
     for r in rows:
         v = r[question]
@@ -162,39 +204,5 @@ def x_scores(rows, question):
     return {k: sum(v) / len(v) for k, v in by.items()}
 
 
-# ---------- calibration ----------
-
-CAL_DIR = EVALS_ROOT / "calibration"
-MIN_PAIRS = 40
-MIN_AGREEMENT = 0.70
-MIN_LOWER = 0.60
-
-
-def score_calibration(picks, human, cfg):
-    """picks: instance -> panel score for 'a' in [0,1]; human: instance -> 'a'|'b'.
-    Ties (0.5) count as half right."""
-    common = [k for k in human if k in picks]
-    if not common:
-        return {"n": 0}
-    right = sum(1.0 if (picks[k] > 0.5) == (human[k] == "a") else (0.5 if picks[k] == 0.5 else 0.0) for k in common)
-    lo, hi = wilson(round(right), len(common))
-    res = {"config": cfg, "n": len(common), "agreement": right / len(common), "lo": lo, "hi": hi}
-    res["earned_vote"] = res["n"] >= MIN_PAIRS and res["agreement"] >= MIN_AGREEMENT and lo >= MIN_LOWER
-    write_json(CAL_DIR / f"panel-{cfg['id']}.json", res)
-    return res
-
-
-def calibration_status(cfg, ran_models=None):
-    """ran_models: the exact model ids the panel agents ran as (from their run
-    records). A score belongs to exact ids: a "-fast" variant is another set-up."""
-    if ran_models is not None and sorted(set(ran_models)) != sorted(set(cfg["models"])):
-        return {"counted": False, "config": cfg["id"],
-                "why": f"the panel ran as {sorted(set(ran_models))} but the set-up is {cfg['models']}"}
-    p = CAL_DIR / f"panel-{cfg['id']}.json"
-    if not p.exists():
-        return {"counted": False, "why": "no calibration score yet for this panel set-up", "config": cfg["id"]}
-    res = read_json(p)
-    if not res.get("earned_vote"):
-        return {"counted": False, "why": f"calibration too weak: {res['agreement']:.2f} agreement on {res['n']} pairs (needs {MIN_AGREEMENT} on {MIN_PAIRS}, lower bound {MIN_LOWER})",
-                "score": res, "config": cfg["id"]}
-    return {"counted": True, "score": res, "config": cfg["id"]}
+def is_finite(x):
+    return x is not None and not (isinstance(x, float) and math.isnan(x))
