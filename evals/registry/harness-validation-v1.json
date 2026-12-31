@@ -140,6 +140,12 @@
       "reason": "Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void.",
       "file": "ship_rule",
       "sha256": "6f388c666b0741ff20a086cd53e0014732a9c6f7640301a2bedb886b7e89b0a0"
+    },
+    {
+      "at": "2026-12-31T19:59:44Z",
+      "reason": "Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "11c13c8924128000ceb86a311562091235bc7f870dc8fec4e955210166917f8c"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -175,6 +181,10 @@
     {
       "at": "2026-12-31T19:58:46Z",
       "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T19:59:44Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void."
     }
   ]
 }

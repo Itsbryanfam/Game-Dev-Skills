@@ -40,7 +40,8 @@ target_check:  # 0. before a check can decide anything
 fixes_its_failure:  # 1. the main result
   against: [none, placebo]  # placebo: generic advice of the same rendered length, same delivery (force-loaded)
   test: "exact McNemar on paired builds, one-sided in the predicted direction, p < 0.05 against each; Newcombe 90% interval reported"
-  signal_pairs: 48          # 2 briefs x 2 engines x 2 model tiers x 6 replicates, on briefs where the skill should help
+  signal_pairs: 48          # 2 briefs x 2 engines x 2 model families x 6 replicates, on briefs where the skill should help
+  builder_model_families: 2  # people install skills on different models; now claude-sonnet-5-6 (medium) and grok-4.7 (high, as the baseline's B games)
   futility_look_at: 24      # stop as a fail if the skill's failure rate is not below none's (difference zero or the wrong way); guardrails are not judged at the look; never stop early for success
   baseline_failure_rate_min: 0.30  # on all no-skill builds of the pilot, twins included
   negative_control:
@@ -102,7 +103,7 @@ registration:
 trigger:  # tested separately from content (R20, working decision 7); cloud agents with the skill installed
   prompts: {should: 12, near_miss: 12, none: 6}
   harnesses_min: 2
-  model_tiers_min: 2
+  model_families_min: 2
   pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
   note: "a leaf skill reached through the router is tested through the router (R12)"
 
