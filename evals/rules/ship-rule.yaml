@@ -94,7 +94,7 @@ agent_players:  # 2. stage 2 (harness/panel.py and panel_cmd.py; the driver is p
   kinds:               # prediction.yaml must say `kind: fix` or `kind: taste`
     fix: "blocked when calibrated players significantly prefer the builds without the skill (one-sided exact binomial on counted picks, p < 0.05)"
     taste: "ships only when calibrated players significantly prefer the builds with the skill (one-sided exact binomial on counted picks, p < 0.05); until the players are calibrated it can look promising but can't ship"
-  calibration: "the scores count only for the exact set-up (panel.setup_config: models, reasoning, budgets, bar, driver files and instructions) that passed calibration/heldout-v1.yaml on at least 50 decisive pairs of games people rated: agreement at least 0.70, 90% lower bound at least 0.60, and an exact one-sided 95% lower bound of at least 0.75 on counted picks; the match rate is printed next to every verdict"
+  calibration: "the scores count only for the exact set-up (panel.setup_config: models, reasoning, budgets, bar, driver files, instructions and play protocol), with every part of a run played on it, that passed calibration/heldout-v1.yaml on at least 50 decisive pairs of games people rated: agreement at least 0.70, 90% lower bound at least 0.60, and an exact one-sided 95% lower bound of at least 0.75 on counted picks; the match rate is printed next to every verdict"
   isolation: "as for builders (isolation below), plus: a part whose transcript opens, decodes or searches the game's own files is excluded and redone"
 
 holds_up_in_the_stack:  # 3. only for skills that pass stage 1

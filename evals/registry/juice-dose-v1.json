@@ -89,6 +89,12 @@
       "reason": "Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "209f1103955c91c6705c8cea58de4d76c51cafc26869f6ab1363cf7e8ad9deeb"
+    },
+    {
+      "at": "2026-12-31T17:18:46Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered: the set-up that a calibration belongs to also covers the play protocol (load check, replacements, exclusion, when a part follows, which score counts), and every part of a run is played on one set-up. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "26dd9950fe730f32c88800c9ffda814a9f68d08abda579f8025e4e29a60f91dd"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -120,6 +126,10 @@
     {
       "at": "2026-12-31T15:51:12Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T17:18:46Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the set-up that a calibration belongs to also covers the play protocol (load check, replacements, exclusion, when a part follows, which score counts), and every part of a run is played on one set-up. This registration was already void as a verdict."
     }
   ]
 }
