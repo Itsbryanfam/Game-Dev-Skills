@@ -174,9 +174,11 @@ def _failure_on(rows, inst, check):
     y_only = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 1)
     neither = sum(1 for a, b in zip(xs, ys) if a == 0 and b == 0)
     eff = stats.newcombe_paired(both, x_only, y_only, neither)
-    eff["missing_x"] = sum(1 for i in inst if rows[i["x"]]["metrics"].get(check["metric"]) is None)
-    eff["missing_y"] = sum(1 for i in inst if rows[i["y"]]["metrics"].get(check["metric"]) is None)
+    eff["missing_x"] = sum(1 for i in inst if analysis.unmeasured(rows[i["x"]]["metrics"], check))
+    eff["missing_y"] = sum(1 for i in inst if analysis.unmeasured(rows[i["y"]]["metrics"], check))
     eff["pairs"] = len(inst)
+    if check.get("probes"):
+        eff["probes"] = {name: _failure_on(rows, inst, p) for name, p in check["probes"].items()}
     return eff
 
 
@@ -241,7 +243,7 @@ def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
             continue
         d = by.setdefault(j["arm"], {"builds": 0, "missing": 0})
         d["builds"] += 1
-        d["missing"] += int(r["metrics"].get(check["metric"]) is None)
+        d["missing"] += int(analysis.unmeasured(r["metrics"], check))
     b = by.get(base, {"builds": 0, "missing": 0})
     out, holds = {}, []
     for arm, d in sorted(by.items()):
@@ -257,8 +259,8 @@ def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
 
 
 def missing_rate(rows, inst, check):
-    xm = [rows[i["x"]]["metrics"].get(check["metric"]) is None for i in inst]
-    ym = [rows[i["y"]]["metrics"].get(check["metric"]) is None for i in inst]
+    xm = [analysis.unmeasured(rows[i["x"]]["metrics"], check) for i in inst]
+    ym = [analysis.unmeasured(rows[i["y"]]["metrics"], check) for i in inst]
     x_only = sum(1 for a, b in zip(xm, ym) if a and not b)
     y_only = sum(1 for a, b in zip(xm, ym) if b and not a)
     n = len(inst) or 1

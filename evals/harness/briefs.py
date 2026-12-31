@@ -1,6 +1,14 @@
-"""Game briefs: the task text, controls, telemetry contract and scripted input plan."""
+"""Game briefs: the task text, controls, telemetry contract and scripted input plan.
 
-from dataclasses import dataclass
+`state` asks the game for a state hook the adapters sample every frame, with
+one entry per field the brief needs. The usual fields are hp, lives, points,
+turn, hostiles (a list of {x, y}), screen (a short name such as "title",
+"play" or "game_over") and paused. `buttons` asks a game that draws its
+buttons itself (on a canvas, or outside Godot's Control nodes) to list them,
+so the input plan can click them by label.
+"""
+
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .util import read_yaml, resolve, sha256_file
@@ -18,6 +26,8 @@ class Brief:
     viewport: tuple[int, int]
     engines: list[str]
     path: Path
+    state: dict = field(default_factory=dict)
+    buttons: str | None = None
 
     def digest(self) -> str:
         return sha256_file(self.path)
@@ -39,4 +49,6 @@ def load_brief(path, base=None) -> Brief:
         viewport=tuple(d.get("viewport", [960, 540])),
         engines=list(d.get("engines", ["browser"])),
         path=p,
+        state=dict(d.get("state") or {}),
+        buttons=d.get("buttons"),
     )
