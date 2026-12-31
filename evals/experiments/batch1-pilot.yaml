@@ -13,9 +13,11 @@ purpose: >
   requests, so every job keeps its cell.
   Then grok-4.7 at medium reasoning, once per request and engine, to see whether
   it is much faster than at high and shows the failures about as often.
-  Last, comet-guard lost "R: play again from the game-over screen": with R named,
+  Then comet-guard lost "R: play again from the game-over screen": with R named,
   no build let the mashed fire key leave the end screen. Its earlier builds stay
-  in retired cells like the first wave's.
+  in retired cells like the first wave's. crypt-steps lost it too and gained an
+  end-screen probe on its wait key, built on the pilot's models at the verdicts'
+  settings, and comet-guard is also built with gemini-4-neon and composer-2.5.
 pilot: true
 cells:
   - {brief: briefs/honey-dash, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
@@ -50,10 +52,10 @@ cells:
   - {brief: briefs/tetris, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
   - {brief: briefs/tetris, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
   - {brief: briefs/tetris, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
-  - {brief: briefs/crypt-steps, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/snake, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
   - {brief: briefs/snake, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
   - {brief: briefs/snake, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
@@ -62,8 +64,8 @@ cells:
   # does it show the failures about as often as at high?
   - {brief: briefs/honey-dash, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/honey-dash, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
-  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
-  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crypt-steps-v2, retired: true, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/comet-guard-v1, retired: true, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/comet-guard-v1, retired: true, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/crate-puzzle, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
@@ -83,12 +85,26 @@ cells:
   - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
   - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  # crypt-steps without R named as the play-again key, with an end-screen probe on its
+  # wait key (the cells above kept R and are retired), on the pilot's models at the
+  # verdicts' settings.
+  - {brief: briefs/crypt-steps, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 3}
+  # fresh-press on two more model families: does its failure stay under 30% there too?
+  - {brief: briefs/comet-guard, engine: browser, model: gemini-4-neon, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: gemini-4-neon, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: browser, model: composer-2.5, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: composer-2.5, role: signal, replicates: 3}
 replicates: 3
 delivery: inject
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
 builder_options:  # passed to CreateAgent as model_options
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: high, speed: default, context: 256k}  # as the baseline's B games; a cell's reasoning overrides reasoning_effort
+  gemini-4-neon: {reasoning_effort: medium, context: 300k}
+  composer-2.5: {speed: default}  # takes no reasoning setting
 arms:
   - {id: none}
 isolation: >

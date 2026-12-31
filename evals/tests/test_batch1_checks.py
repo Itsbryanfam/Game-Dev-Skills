@@ -308,6 +308,21 @@ def test_comet_guard_is_back_at_normal_speed_before_the_round_ends():
     assert speed[1] < b.metrics["end_screen_left_early"]["from"], "and comes before the fire key's window at the round's end"
 
 
+def test_crypt_steps_names_no_play_again_key_and_mashes_its_wait_key_across_the_end():
+    b = load_brief(EVALS_ROOT / "briefs" / "crypt-steps")
+    assert not any("again" in c.lower() for c in b.controls)
+    wait = next(c for c in b.controls if "wait" in c.lower()).split(":")[0].strip()
+    probe = b.metrics["end_screen_left_early"]
+    assert probe["key"] == wait == "Space"
+    mash = [s["every"] for s in b.input_plan["steps"] if "every" in s and s["every"].get("tag") == "mash"]
+    assert mash and all(m["key"] == wait for m in mash)
+    assert probe["from"] <= mash[0]["from"] and mash[-1]["to"] <= probe["to"]
+    tries = [s for s in b.input_plan["steps"] if s.get("tag") == "restart" and s.get("at", 0) > probe["to"]][:4]
+    assert [s.get("tap") or ("button" if "button" in s["click"] else "point") for s in tries] == ["KeyR", "Enter", "button", "point"]
+    away = next(s["away"]["from"] for s in b.input_plan["steps"] if "away" in s)
+    assert tries[-1]["at"] < away - 300
+
+
 def test_comet_guard_names_no_play_again_key_and_the_plan_tries_the_likely_ones():
     b = load_brief(EVALS_ROOT / "briefs" / "comet-guard")
     assert not any("again" in c.lower() for c in b.controls), "with R named, no build let the fire key leave the end screen"
