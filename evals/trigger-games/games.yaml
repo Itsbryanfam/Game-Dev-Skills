@@ -1,6 +1,7 @@
 # Which game each trigger prompt runs on (harness/trigger_cloud.py, README section 9). Each prompt runs on a
 # game that has what it mentions; a prompt this file doesn't list is refused. Written for the first batch's
-# trigger.yaml files at 03c9c12; check a new or changed prompt against the games before adding it.
+# trigger.yaml files at 03c9c12, whose prompts are unchanged at 28973f2, the commit the router's registration
+# pins; check a new or changed prompt against the games before adding it.
 # Each game's branch ends with its last change, dated the day before the run: last-change/<game>/ holds the
 # files it changes as they were before it.
 last_change:

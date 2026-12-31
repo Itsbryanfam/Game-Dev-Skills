@@ -174,7 +174,36 @@ Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 
 
 ## 9. Trigger test
 
-`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each prompt from the skill's `trigger.yaml` goes to a fresh cloud agent started on that branch; the skill fired if its transcript shows a tool call opening the skill's `SKILL.md`. A probe agent first confirms the skills were installed. No key is needed.
+`harness/trigger_cloud.py` builds a branch that holds only the skill, three decoy skills (`trigger-decoys/`) and a small game, with the skills in `.cursor/skills/` (cloud agents also load `.claude/skills/` and `.agents/skills/`). Each skill goes in as builders get it in content tests: `SKILL.md` with the files under `references/` and `scripts/`, never `prediction.yaml`, `trigger.yaml` or `CARD.md`, which would give the test away. A skill whose `trigger.yaml` names a `router` is reached only through that router, so the router goes in beside it and the skill is tested through it (ship rule, `trigger`). No key is needed.
+
+Two setups: `description_only`, the skills alone (`whole_stack` adds every skill folder of the stack, so the two setups differ only in the line), and `always_on_line`, the stack the way a user's project holds it: every skill folder in the stack's `skills/`, the tested skill's decoys, and each `.mdc` in its `rules/` folder as an always-applied Cursor rule in `.cursor/rules/` (`agents_md=True` also writes the line to `AGENTS.md`).
+
+Each prompt runs on a game where what it says is true: `trigger-games/games.yaml` gives every prompt its game, and a prompt it doesn't list is refused. Each game gets its own branch, named from a hash of its tree, so runs with the same install and game share one. The branch holds the project as a user holds it, then the game's last change (`last_change`), dated the day before the run, so a prompt about the last change finds a change to the game, never the commit that installed the skills. Branches are committed with git's hooks off, and every commit's author, committer and co-author lines are checked before a push. Every prompt ends with `SUFFIX`: change the files only; nothing under `/cursor` or `/opt/cursor/artifacts`; git only on the checkout's own changes; work alone; nobody can answer questions.
+
+A run stops once its outcome is known, and the same rule scores it (`run_end`; the orchestrator asks `to_stop`). The stopping point is the first moment the agent has both read the router and changed a project file.
+
+- **The router's own run with the line.** On a game request it stops there and fires if the agent has read every skill the registration's fit table requires for that prompt. On a near miss or unrelated request, reading any stack skill, the router included, is a fire.
+- **A rule skill's run with the line.** A skill the router loads at step 1 fires if it was open by the stopping point; a late skill, loaded only before hand-over, fires when it opens.
+- **Without the line,** the skill fires if it opens before the agent changes a project file.
+- **Not measured:** 40 tool calls or the model's minutes, a question (a question tool, or last words that end on one; nobody answers), another agent started, a stack skill read from anywhere but the agent's own checkout, a run on another model than its task's, and any finding of the exclusion rule (section 3) on the whole transcript, with the agent's checkout read as the rule's own and the follow-up quote requirement waived. Each goes once more to a fresh agent (`replace`); a kind of prompt with more than 15% of its prompts unmeasured gives no verdict.
+
+Every row records which installed skills the run opened, in order, before and after its stop; `score` gives fire rates per kind of prompt, pooled and for each model, against the ship rule's marks, and `decide` gives the registered verdict for each model. A probe agent per branch and model first lists the project's skills and quotes its rules; a run counts only on a branch whose probe saw the setup. Runs that share a branch share its probe: each run's `agents.json` maps its probe task for that branch and model to the one probe agent.
+
+**Build each branch before starting its agents.** A cloud agent gets its skills and rules from the snapshot it boots from, which holds the default branch: started on another branch, it has that branch's files but none of its skills or rules. So make a draft environment build at the branch (`trigger-environment-build` with `refs`) and start the branch's agents from that build on that branch (`CreateAgent` with `machine.environment_build_id` and `machine.base_branch`).
+
+**The router's registration** is `experiments/router-trigger.yaml`: the stack pinned at a commit of its pull request with every installed file's hash, the two setups, the models and their limits, the trials, the fit table, what is unmeasured, the marks and the verdict. `register` freezes it in `registry/` right before the first dispatch, in the form `registry.verify` reads, and `prepare_registered` builds a run from it and nothing else.
+
+```python
+from harness import trigger_cloud as tc   # from evals/
+SPEC = "experiments/router-trigger.yaml"
+tc.register(SPEC)
+tc.prepare_registered(SPEC, "router-line", OUT, "cursor/rock-dodge-{tree}", changed_at=CHANGED_AT)
+# one draft environment build per branch in OUT/tasks.json, its probes, then one cloud agent per task with the
+# task's model; OUT/agents.json maps task id -> agent id; tc.to_stop(...) on a running agent says when to stop it,
+# and tc.replace(OUT, task_id, cause) gives an unmeasured run's prompt to a fresh agent
+tc.score(OUT, FETCH_DIRS)   # batch-fetch-details run folders; writes OUT/trigger-results.json
+tc.decide(yaml.safe_load(open(SPEC)), {run_id: score_result, ...})
+```
 
 ## Optional extras
 
