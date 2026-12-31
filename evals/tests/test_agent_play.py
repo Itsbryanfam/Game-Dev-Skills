@@ -214,6 +214,13 @@ def test_the_setup_id_covers_the_play_protocol(monkeypatch):
     assert P.setup_config()["id"] == before
     monkeypatch.setattr(panel_cmd, "final_score", lambda s: (None, None))
     assert P.setup_config()["id"] != before
+    monkeypatch.undo()
+    import re
+
+    from harness import metrics
+
+    monkeypatch.setattr(metrics, "LOADING_TEXT", re.compile(metrics.LOADING_TEXT.pattern + "|please wait"))
+    assert P.setup_config()["id"] != before  # the load check's own rules are part of the set-up
 
 
 def test_a_calibration_set_records_its_result(tmp_path, monkeypatch):

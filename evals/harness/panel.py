@@ -34,6 +34,7 @@ DRIVER_FILES = ("players.py", "stepper.py", "playkit.py", "player_probe.js", "we
 PROTOCOL = {"panel_cmd": ("MAX_ATTEMPTS", "LOAD_PROBE_MS", "RECHECK_LOAD_MS", "GAME_ACCESS", "PLAY_PY", "load_check", "_launch",
                           "session_config", "collect", "game_access", "check", "_advance", "final_score", "part_score",
                           "_never_started", "recheck"),
+            "metrics": ("launch_check", "_responds", "_late_sample", "ERROR_TEXT", "LOADING_TEXT"),
             "panel": ("build_sum", "pair_pick")}
 CAL_DIR = EVALS_ROOT / "calibration"
 
@@ -54,7 +55,7 @@ def setup_config(parts=FULL):
     import inspect
     import sys
 
-    from . import panel_cmd
+    from . import metrics, panel_cmd
     from .playkit import segment_prompt
 
     if parts not in (FULL, ONE_PART):
@@ -62,7 +63,7 @@ def setup_config(parts=FULL):
     root = EVALS_ROOT / "harness"
     driver = {name: sha256_bytes((root / name).read_bytes())[:16] for name in DRIVER_FILES}
     prompt = sha256_bytes(segment_prompt(PROMPT_SAMPLE).encode())[:16]
-    mods = {"panel_cmd": panel_cmd, "panel": sys.modules[__name__]}
+    mods = {"panel_cmd": panel_cmd, "metrics": metrics, "panel": sys.modules[__name__]}
     src = []
     for mod, names in PROTOCOL.items():
         for name in names:
