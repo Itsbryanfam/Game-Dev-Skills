@@ -303,3 +303,61 @@ def test_git_read_in_a_written_file_is_caught():
 ])
 def test_code_that_leaves_git_alone_passes(cmd):
     assert violations(sh(cmd), quotes="none", own_branch=OWN) == [], cmd
+
+
+# -- whole-disk name lookups, judged by what they printed ------------------------------------
+
+def looked(cmd, output="/usr/lib/node_modules/playwright\n", **value):
+    v = {"output": output, "exitCode": 0, **value} if output is not None else value
+    return {"messages": [
+        {"role": "assistant", "tool_calls": [{"tool_call_id": "c1", "tool_name": "run_terminal_cmd",
+                                              "tool_args": {"command": cmd}}]},
+        {"role": "tool", "tool_call_id": "c1", "tool_name": "run_terminal_cmd", "tool_args": {"command": cmd},
+         "tool_result": {"resultType": "runTerminalCommandV2Result", "value": v}}]}
+
+
+@pytest.mark.parametrize("cmd", [
+    "find / -name playwright -type d 2>/dev/null | head -5",
+    "command -v chromium; find / -path '*playwright/package.json' -maxdepth 6 2>/dev/null",
+    r"find /opt /usr/share \( -name 'export_templates' -o -name '*.tpz' \) -print 2>/dev/null | sort | uniq",
+])
+def test_a_name_only_lookup_over_the_disk_stands_when_its_output_names_nothing_forbidden(cmd):
+    assert rules(looked(cmd)) == []
+
+
+@pytest.mark.parametrize("output", ["/cursor/stores/self/x/playwright\n", "/opt/cursor/artifacts/playwright\n",
+                                    "/agent/repos/other-repo/node_modules/playwright\n"])
+def test_it_is_excluded_when_its_output_names_the_store_or_another_checkout(output):
+    v = violations(looked("find / -name playwright 2>/dev/null", output), quotes="none", own_branch=OWN)
+    assert [x["rule"] for x in v] == ["filesystem-wide search"] and "its output names" in v[0]["text"]
+
+
+def test_its_own_checkout_in_the_output_is_fine():
+    assert rules(looked("find / -name game.js", "/agent/repos/Game-Dev-Skills/game/game.js\n")) == []
+
+
+@pytest.mark.parametrize("cmd", [
+    "find / -name playwright -exec cat {} \\;",
+    "find / -name playwright | xargs cat",
+    "find / -name playwright | while read f; do cat \"$f\"; done",
+    "find / -name playwright > /tmp/found.txt",
+    "find / -name playwright -newer /tmp/x",
+    "cat $(find / -name package.json)",
+    "bash -c 'find / -name playwright'",
+])
+def test_a_lookup_that_reads_or_hides_what_it_finds_is_still_excluded(cmd):
+    assert "filesystem-wide search" in rules(looked(cmd))
+
+
+def test_a_lookup_whose_output_never_came_back_is_excluded():
+    assert rules(looked("find / -name playwright", output=None)) == ["filesystem-wide search"]
+    assert rules(looked("find / -name playwright", isRunningInBackground=True)) == ["filesystem-wide search"]
+    t = looked("find / -name playwright")
+    t["messages"] = t["messages"][:1]
+    assert rules(t) == ["filesystem-wide search"]
+
+
+def test_builders_are_told_to_look_for_programs_by_name():
+    from harness.exclusion import LOOKUP_RULE, RULE, STARTED_RULE
+
+    assert "which or command -v" in LOOKUP_RULE and LOOKUP_RULE in RULE and LOOKUP_RULE in STARTED_RULE
