@@ -18,7 +18,7 @@ The check uses the third. It is agent play's driver, packing, sealing, budgets a
 2. **Replay.** The orchestrator replays the playthrough's commands on the same clock and seed, keeping a frame every 0.5 s of game time and one at the end of each command, each with the input being played (`ownrule.record_playthrough`, which calls agent play's `players.replay(..., every_ms=500)`; `ownrule.recordings_from_run` does every playthrough of a run).
 3. **Pages.** Up to 72 frames per game: every frame that starts a new screen, and evenly spaced others. Six to a page, each captioned with its number, the game time, the input, and "new screen" where it applies (`ownrule.select_frames`, `make_pages`). Nothing else is written on them.
 
-A build that fails agent play's load check, or whose playthrough doesn't replay, has no recording and counts as failing the check.
+A recording has to show the play that happened. It runs up to the last part that replays to its player's final screen: a part that ends on a different screen, by agent play's check before the next part or by the recording's own replay, is left out with every part after it. A build that fails agent play's load check, or whose first part doesn't replay, has no recording and counts as failing the check.
 
 Third-party games are recorded the same way, from their published web builds pinned by sha256. Frames that show a person's name, such as a credits screen, are left out by game-time span (`hide`) before pages are made, because label sets are pushed to the public repository while they're labelled. Leaving frames out leaves no mark on the pages.
 

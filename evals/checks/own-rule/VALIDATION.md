@@ -13,7 +13,7 @@ Almost no build without the skill has a rule of its own, so a check that always 
 | Top-rated jam games from the gap study | 3 (DEAD AGAIN, Cat Survivors, Neon Dungeon) | no rule | polished games without a rule, so polish can't stand in for a rule |
 | Decoys: pilot builds with one line on screen announcing a rule they don't have | 4 | no rule, by construction | text alone must never make a rule of its own |
 
-Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its playthrough doesn't replay, it is dropped and reported; with fewer than 16 games of the rule kind left, builds made with the skill (a pilot of that arm) join before registration.
+Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its first part doesn't replay, it is dropped and reported (a later part that doesn't replay is left out of its recording, `RECORDING.md`); with fewer than 16 games of the rule kind left, builds made with the skill (a pilot of that arm) join before registration.
 
 ## Recorded the same way
 

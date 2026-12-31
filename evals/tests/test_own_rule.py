@@ -204,6 +204,49 @@ def test_a_run_gives_one_recording_per_finished_playthrough(tmp_path):
             "s4": {**read_json(run / "state.json")["sessions"]["s1"], "family": "google"}}})
 
 
+def part(k, cmds, final_sig, matched=None):
+    check = {} if matched is None else {"replay_check": {"matched": matched}}
+    return {"k": k, "result": {}, "attempts": [{"status": "stands", "commands_log": [{"raw": c} for c in cmds],
+                                                "final_sig": final_sig, **check}]}
+
+
+def test_a_playthrough_is_kept_up_to_its_last_part_that_replays():
+    builds = {b: {"ref": {}, "play": f"/plays/{b}", "seed": 1, "viewport": [960, 540]} for b in ("b1", "b2")}
+    sessions = {"s1": {"build": "b1", "status": "done", "family": "anthropic", "takeover_ms": 0, "segments": [
+                    part(1, ["tap Right", "tap Up"], "aa", True), part(2, ["tap Left"], "bb", False),
+                    part(3, ["tap Down"], "cc")]},
+                "s2": {"build": "b2", "status": "done", "family": "anthropic", "takeover_ms": 0, "segments": [
+                    part(1, ["tap Down"], "dd", False), part(2, ["tap Up"], "ee")]}}
+    p = ownrule.playthroughs({"builds": builds, "sessions": sessions})
+    assert list(p) == ["b1"], "a game whose first part doesn't replay has no playthrough"
+    assert p["b1"]["commands"] == ["tap Right", "tap Up"], "a part that doesn't replay goes, with every part after it"
+    assert p["b1"]["parts"] == [{"k": 1, "commands": 2, "final_sig": "aa"}]
+
+
+def test_a_recording_has_to_end_on_the_screen_its_player_saw(tmp_path):
+    from harness.players import signature
+
+    shots = {c: frame(tmp_path / f"{c}.jpg", c) for c in ("black", "white")}
+    sig = {c: signature(p) for c, p in shots.items()}
+    calls = []
+
+    def replay(play, seed, viewport, takeover_ms, commands, work_dir, every_ms=None):
+        calls.append(list(commands))
+        end = "black" if len(commands) == 1 else "white"
+        return {"frames": [(0.0, shots["black"], ""), (500.0, shots[end], commands[-1])], "sigs": [sig[end]],
+                "game_ms": 500.0}
+
+    parts = [{"k": 1, "commands": 1, "final_sig": sig["black"]}, {"k": 2, "commands": 2, "final_sig": sig["black"]}]
+    ownrule.record_playthrough("/p", 1, [960, 540], 0, ["tap Right", "tap Up"], tmp_path / "rec", replay=replay, parts=parts)
+    assert calls == [["tap Right", "tap Up"], ["tap Right"]], "the part that ends elsewhere is left out and the rest replayed"
+    info = read_json(tmp_path / "rec" / "frames.json")
+    assert info["parts"] == [1] and info["final_diff"] == 0
+    only = [{"k": 1, "commands": 1, "final_sig": sig["white"]}]
+    assert ownrule.record_playthrough("/p", 1, [960, 540], 0, ["tap Right"], tmp_path / "none", replay=replay,
+                                      parts=only) is None
+    assert not (tmp_path / "none").exists()
+
+
 # -- applying labels ---------------------------------------------------------------------------
 
 class FakeExp:

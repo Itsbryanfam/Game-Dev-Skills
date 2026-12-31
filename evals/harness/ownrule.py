@@ -79,37 +79,62 @@ def read_recording(rec_dir):
     return [{**f, "path": str(rec / f["file"])} for f in read_json(rec / "frames.json")["frames"]]
 
 
-def record_playthrough(play, seed, viewport, takeover_ms, commands, out_dir, every_ms=EVERY_MS, replay=None):
+def record_playthrough(play, seed, viewport, takeover_ms, commands, out_dir, every_ms=EVERY_MS, replay=None, parts=None):
     """Replays one playthrough on agent play's driver, with its clock, seed and
     commands, into a recording. replay defaults to agent play's own
-    (harness/players.py from the agent-play branch)."""
+    (harness/players.py from the agent-play branch). With parts (playthroughs),
+    the recording must end on its last part's final screen as the player saw
+    it; if it doesn't, that part is left out and the rest replayed again. With
+    no part left there is no recording, and None is returned."""
     if replay is None:
         from .players import replay
-    with tempfile.TemporaryDirectory() as tmp:
-        rp = replay(play, seed, viewport, takeover_ms, commands, tmp, every_ms=every_ms)
-        return write_recording(rp["frames"], out_dir, {"game_ms": rp.get("game_ms"), "errors": (rp.get("errors") or [])[:5]})
+    from .players import SIG_TOLERANCE, sig_diff
+
+    parts = list(parts or [])
+    while True:
+        with tempfile.TemporaryDirectory() as tmp:
+            rp = replay(play, seed, viewport, takeover_ms, commands, tmp, every_ms=every_ms)
+            want = parts[-1].get("final_sig") if parts else None
+            diff = sig_diff(rp["sigs"][-1], want) if want and rp.get("sigs") else None
+            if diff is None or diff <= SIG_TOLERANCE:
+                return write_recording(rp["frames"], out_dir, {
+                    "game_ms": rp.get("game_ms"), "errors": (rp.get("errors") or [])[:5],
+                    "parts": [p["k"] for p in parts], "final_diff": None if diff is None else round(diff, 2)})
+        parts.pop()
+        if not parts:
+            return None
+        commands = commands[:parts[-1]["commands"]]
 
 
 def playthroughs(state, family=None):
     """The finished playthroughs of an agent-play run (harness/panel_cmd.py's
     state.json), one per build: the commands of every part that stands and
-    wasn't void, as panel_cmd.record replays them."""
+    wasn't void, as panel_cmd.record replays them, up to the last part that
+    replays. A part whose replay agent play found ending on a different screen
+    from its player's is left out with every part after it, so a labeller
+    never sees play that didn't happen; a build with no part left has no
+    playthrough. parts lists each part kept, with the number of commands up to
+    its end and its player's final screen, for record_playthrough to check."""
     out = {}
     for s in state["sessions"].values():
         if s.get("status") != "done" or (family and s.get("family") != family):
             continue
-        cmds = []
+        cmds, parts = [], []
         for seg in s["segments"]:
             a = next((a for a in seg["attempts"] if a.get("status") == "stands"), None)
-            if a and not (seg.get("result") or {}).get("void"):
-                cmds += [c["raw"] for c in a.get("commands_log", [])]
+            if not a or (seg.get("result") or {}).get("void"):
+                continue
+            if (a.get("replay_check") or {}).get("matched") is False:
+                break
+            cmds += [c["raw"] for c in a.get("commands_log", [])]
+            parts.append({"k": seg["k"], "commands": len(cmds), "final_sig": a.get("final_sig")})
         if not cmds:
             continue
         if s["build"] in out:
             raise ValueError(f"build {s['build']} has more than one playthrough; name the family to record")
         b = state["builds"][s["build"]]
         out[s["build"]] = {"ref": b.get("ref") or {}, "play": b["play"], "seed": b["seed"], "viewport": b["viewport"],
-                           "takeover_ms": s.get("takeover_ms"), "commands": cmds}
+                           "takeover_ms": s.get("takeover_ms"), "commands": cmds, "parts": parts}
     return out
 
 
@@ -117,13 +142,19 @@ def recordings_from_run(run_dir, out_dir, family=None, every_ms=EVERY_MS, replay
     """A recording of every finished playthrough of a recording run, under
     out_dir/<name>: names[build id] when given (recordplay.record passes the
     ids the run was planned with), else the played folder's own name (an
-    experiment's job id), else the run's build id."""
-    made = {}
+    experiment's job id), else the run's build id. A playthrough whose first
+    part doesn't replay as its player saw it gets none, and is listed in
+    out_dir/dropped.json."""
+    made, dropped = {}, {}
     for bid, p in playthroughs(read_json(Path(run_dir) / "state.json"), family).items():
         name = (names or {}).get(bid) or (Path(p["ref"]["path"]).name if p["ref"].get("path") else bid)
-        record_playthrough(p["play"], p["seed"], p["viewport"], p["takeover_ms"], p["commands"], Path(out_dir) / name,
-                           every_ms, replay)
+        if record_playthrough(p["play"], p["seed"], p["viewport"], p["takeover_ms"], p["commands"], Path(out_dir) / name,
+                              every_ms, replay, parts=p["parts"]) is None:
+            dropped[name] = "no part of the playthrough replays to its player's final screen"
+            continue
         made[name] = str(Path(out_dir) / name)
+    if dropped:
+        write_json(Path(out_dir) / "dropped.json", dropped)
     return made
 
 
