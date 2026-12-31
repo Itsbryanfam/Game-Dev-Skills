@@ -1,6 +1,6 @@
 # controls-v4: the three controls under ship rule v5
 
-**Verdict: the controls pass.** The A/A, the helpful control and the harmful control all pass, and nothing holds the batch. Registered at 14:17:15 UTC by hash only (commit 00f6985), first dispatch 14:17:25, verdict 15:06, full record published at 15:09 in [`registry/controls-v4.json`](../../registry/controls-v4.json). It reruns controls-v3, which was held, and its control results sit next to that batch's pilot below. The two are never pooled.
+**Verdict: the controls pass.** The A/A, the helpful control and the harmful control all pass, and nothing holds the batch. Registered at 14:17:15 UTC by hash only (commit 00f6985, now 9da7b0f; see the last section), first dispatch 14:17:25, verdict 15:06, full record published at 15:09 in [`registry/controls-v4.json`](../../registry/controls-v4.json). It reruns controls-v3, which was held, and its control results sit next to that batch's pilot below. The two are never pooled.
 
 | Check | Pairs | controls-v4 (verdict) | controls-v3 pilot (not a verdict) |
 |---|---|---|---|
@@ -49,10 +49,53 @@ The raw transcripts are not published. They hold agent internals and, in one cas
 
 controls-v4 stays tied to the harness code it was registered with, and it is never judged again with later code. The launch check (`metrics.launch_check`) and the exclusion rule's reading of `.git/` paths in code came after its verdict, so they apply from the next registered batch on.
 
-From `evals/`, at fb3e941, the commit that published this folder (its harness code is the code registered with the batch):
+From `evals/`, at 776c0ec, the commit that published this folder (fb3e941 before the history rewrite in the last section; its harness code is the code registered with the batch):
 
 ```bash
 .venv/bin/python results/recompute.py results/controls-v4 --exclusions
 ```
 
 It rebuilds a run folder from `data/`, derives each build's label from the labeller's answers and the strip key, runs the registered analysis and verdict code, and compares every number with `controls.json`. With `--exclusions` it also reapplies the exclusion rule to every transcript and compares the findings with `data/exclusion-checks.json`. It finds the transcripts in the Project store, or at `--transcripts PATH`, and checks their sha256; without them it says so and reports the published findings. At a later commit it still recomputes the table, as a pilot, and says why.
+
+## Commits named before the history rewrite
+
+On Dec 31, 2026, PR #1's branch was rewritten to remove an email address from the co-author lines of its first four commits. Every commit on the branch got a new SHA. Every tree, author, committer and date stayed the same, so every file and hash recorded here is unchanged, and `recompute.py` gives the same verdict at 776c0ec as it did at fb3e941. The records name these commits by their old SHAs:
+
+| Old | New | Named in |
+|---|---|---|
+| da64564 | 91f67d5 | `registry/controls-v2.json`: `git_commit`, the commit controls-v2 was registered at |
+| ab49433 | 604f582 | `registry/controls-v3.json`: `git_commit` |
+| 00f6985 | 9da7b0f | `registry/controls-v4.json`: `git_commit`, and this README |
+| fb3e941 | 776c0ec | this README: the commit that published controls-v4 |
+| f0f602c | 25c47e2 | PR #1's head before this map: the launch check |
+
+harness-validation-v1 and juice-dose-v1 were registered at ba5c14b on main, which didn't change.
+
+<details><summary>Every commit on the branch, old to new</summary>
+
+| Old | New | Commit |
+|---|---|---|
+| 0c41584 | 7e235f7 | Add game-skill evaluation harness core and pre-register proving experiments |
+| 7fe61f1 | 48eb1cc | Add CLI, report, transcripts, CI and README; frame-time tail metrics |
+| 072005a | 87d725c | Move to ship rule v3: agents do all the testing |
+| da64564 | 91f67d5 | Add proving-run results under ship rule v3 and cost per verdict |
+| 2a3dfa4 | 74f727e | Register controls-v2 before it runs |
+| 72592e7 | ae5f982 | Fix telemetry time overwrite; make dropped pairs loud; recompute first batch |
+| c1325e8 | 940ff34 | Ship rule v4: apply the independent review |
+| bf68efa | e97ef34 | Sealed builds, label checks, URL builds, cheaper players; README for v4 |
+| d10a200 | 7399891 | Exclusion rule: messages to the orchestrator and own-checkout listings are not reads; rg e… |
+| 0f06769 | 125420b | Placebo: fixed stopword list, so only distinctive words of the failure exclude advice; mir… |
+| 3969215 | bb89df2 | Isolation: /opt/cursor/artifacts links into the shared store; the prompt rule and the excl… |
+| 6fe6f01 | 0b90332 | Recheck fixes: exclusion rule gaps, branch deletion, hash-only registration, exclusions ju… |
+| ab49433 | 604f582 | Exclusions: cap the whole batch at 15% instead of each arm; flag patterned listing options… |
+| a621624 | 809e216 | Register controls-v3 (hash only until the batch is in) |
+| 00b5556 | d1b0252 | Ship rule v5: parse-based exclusion rule, MCP calls as hidden calls, and the six held fixe… |
+| 52582e8 | 31147a0 | Pilot fixes: record sealed builds' cost from their build turn, drop the v3 report sections… |
+| 44b6a72 | 50df495 | Codex review fixes: judge scores need both orders and valid answers, failed builds get the… |
+| bba1a70 | 63ec1ef | placebo command runs without --out, as placebo/reviews.yaml and the README tell a reviewer… |
+| 00f6985 | 9da7b0f | Placebo of show-the-moment: the reviewer's exclusions and approval of its exact text (sha2… |
+| 5cd8945 | 8c0c014 | Register controls-v4 (hash only until the batch is in) |
+| fb3e941 | 776c0ec | Publish controls-v4: the controls pass under ship rule v5 |
+| f0f602c | 25c47e2 | Launch check, and .git paths read from code |
+
+</details>
