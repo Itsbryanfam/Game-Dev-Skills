@@ -6,16 +6,21 @@ purpose: >
   and the no-skill side of each check's blind-label set. Five requests where a
   skill should help get three builds per engine and model, three where nothing
   should change get two.
+  After the first wave, review changed two requests: crypt-steps lost "one step
+  per key press", and Snake replaced Tetris, which is house-rule's own example
+  of a remake. Their first-wave builds stay in their retired cells, which are
+  never pooled and never dispatched again; new cells at the end hold the new
+  requests, so every job keeps its cell.
 pilot: true
 cells:
   - {brief: briefs/honey-dash, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
   - {brief: briefs/honey-dash, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/honey-dash, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
   - {brief: briefs/honey-dash, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
-  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v1, retired: true, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v1, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v1, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps-v1, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/comet-guard, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
   - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
   - {brief: briefs/comet-guard, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
@@ -36,10 +41,18 @@ cells:
   - {brief: briefs/rock-dodge-b1, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
   - {brief: briefs/rock-dodge-b1, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
   - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
-  - {brief: briefs/tetris, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
-  - {brief: briefs/tetris, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
-  - {brief: briefs/tetris, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
-  - {brief: briefs/tetris, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/tetris, retired: true, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/tetris, retired: true, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/tetris, retired: true, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/tetris, retired: true, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/crypt-steps, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/snake, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/snake, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/snake, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/snake, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
 replicates: 3
 delivery: inject
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}

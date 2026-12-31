@@ -74,40 +74,48 @@ class Experiment:
         return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16)
 
     # ---------- plan ----------
+    def _cell_jobs(self, ci, cell):
+        jobs = []
+        delivery = self.spec.get("delivery", "inject")
+        adapter = get_adapter(cell["engine"])
+        cell_reps = int(cell.get("replicates", self.spec["replicates"]))
+        arm_reps = {a["id"]: int(a.get("replicates", cell_reps)) for a in self.spec["arms"]}
+        for r in range(cell_reps):
+            for arm_id, arm in self.arms.items():
+                if r >= arm_reps[arm_id]:
+                    continue
+                job = {
+                    "id": opaque_id(8),
+                    "cell": ci,
+                    "brief": cell["brief_id"],
+                    "engine": cell["engine"],
+                    "arm": arm_id,
+                    "replicate": r,
+                    "seed": self.seed_for(cell, r),
+                    "status": "planned",
+                }
+                if self.spec["builder"]["runner"] != "scripted":
+                    prompt = build_prompt(cell["brief_obj"], adapter, arm, delivery)
+                    bad = blinding_violations(prompt)
+                    if bad:
+                        raise SystemExit(f"blinding: builder prompt for arm {arm_id} contains {bad}")
+                    p = self.out / "prompts" / f"{job['id']}.md"
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(prompt)
+                jobs.append(job)
+        return jobs
+
+    @staticmethod
+    def _order(jobs):
+        # Interleave arms within each replicate so drift and load hit all arms alike.
+        jobs.sort(key=lambda j: (j["replicate"], j["cell"], hashlib.md5(j["id"].encode()).hexdigest()))
+        return jobs
+
     def plan(self):
         if self.jobs_path.exists():
             return self.jobs()
-        jobs = []
-        delivery = self.spec.get("delivery", "inject")
-        for ci, cell in enumerate(self.cells):
-            adapter = get_adapter(cell["engine"])
-            cell_reps = int(cell.get("replicates", self.spec["replicates"]))
-            arm_reps = {a["id"]: int(a.get("replicates", cell_reps)) for a in self.spec["arms"]}
-            for r in range(cell_reps):
-                for arm_id, arm in self.arms.items():
-                    if r >= arm_reps[arm_id]:
-                        continue
-                    job = {
-                        "id": opaque_id(8),
-                        "cell": ci,
-                        "brief": cell["brief_id"],
-                        "engine": cell["engine"],
-                        "arm": arm_id,
-                        "replicate": r,
-                        "seed": self.seed_for(cell, r),
-                        "status": "planned",
-                    }
-                    if self.spec["builder"]["runner"] != "scripted":
-                        prompt = build_prompt(cell["brief_obj"], adapter, arm, delivery)
-                        bad = blinding_violations(prompt)
-                        if bad:
-                            raise SystemExit(f"blinding: builder prompt for arm {arm_id} contains {bad}")
-                        p = self.out / "prompts" / f"{job['id']}.md"
-                        p.parent.mkdir(parents=True, exist_ok=True)
-                        p.write_text(prompt)
-                    jobs.append(job)
-        # Interleave arms within each replicate so drift and load hit all arms alike.
-        jobs.sort(key=lambda j: (j["replicate"], j["cell"], hashlib.md5(j["id"].encode()).hexdigest()))
+        jobs = self._order([j for ci, cell in enumerate(self.cells) if not cell.get("retired")
+                            for j in self._cell_jobs(ci, cell)])
         self.save_jobs(jobs)
         write_json(
             self.out / "state" / "experiment.json",
@@ -119,6 +127,35 @@ class Experiment:
             },
         )
         return jobs
+
+    def revise(self):
+        """A pilot's requests can change between waves. A changed request's
+        cells stay where they are, marked `retired`, with the builds they
+        already have; their jobs that were never dispatched are dropped. New
+        cells go at the end of the list, so every job keeps its cell, and each
+        cell without jobs is planned. A registered experiment never changes."""
+        if not self.spec.get("pilot"):
+            raise SystemExit("only a pilot can be revised; a registered experiment never changes")
+        jobs = self.jobs()
+        for j in jobs:
+            cell = self.cells[j["cell"]] if j["cell"] < len(self.cells) else None
+            if cell is None or cell["engine"] != j["engine"] or (not cell.get("retired") and cell["brief_id"] != j["brief"]):
+                raise SystemExit(f"job {j['id']} no longer matches cell {j['cell']}: cells were moved or changed in place")
+        dropped = [j for j in jobs if self.cells[j["cell"]].get("retired") and j["status"] == "planned"]
+        for j in dropped:
+            (self.out / "prompts" / f"{j['id']}.md").unlink(missing_ok=True)
+        kept = [j for j in jobs if j not in dropped]
+        for j in kept:
+            j["brief"] = self.cells[j["cell"]]["brief_id"]
+        have = {j["cell"] for j in kept}
+        added = [j for ci, cell in enumerate(self.cells) if ci not in have and not cell.get("retired")
+                 for j in self._cell_jobs(ci, cell)]
+        self.save_jobs(self._order(kept + added))
+        exp = read_json(self.out / "state" / "experiment.json")
+        exp.setdefault("revisions", []).append({"spec": self.spec, "at": now_iso(), "dropped": [j["id"] for j in dropped],
+                                                "added": [j["id"] for j in added]})
+        write_json(self.out / "state" / "experiment.json", exp)
+        return dropped, added
 
     # ---------- build ----------
     def dispatch_external(self, dispatch_root):
@@ -181,6 +218,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         out = []
         for j in jobs:
             if j["status"] not in ("planned", "replace") or (only is not None and j["id"] not in only):
+                continue
+            if self.cell(j).get("retired"):
                 continue
             branch = sealed.new_branch()
             text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",

@@ -15,6 +15,6 @@ probes:
   end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
   hotkey: {metric: hotkey_after_click, fails_when: [">=", 1]}
 requests:  # candidates; the pilot's rates decide which two the verdict uses
-  signal: [honey-dash, crypt-steps, comet-guard, brick-breaker, rock-dodge-b1, tetris]
+  signal: [honey-dash, crypt-steps, comet-guard, brick-breaker, rock-dodge-b1, snake]
   negative: [slide-tiles]
 validation: "each probe's blind labels, from checks/kept-running and checks/input-after-moment"

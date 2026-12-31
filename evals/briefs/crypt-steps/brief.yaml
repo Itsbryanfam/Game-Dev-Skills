@@ -5,7 +5,7 @@ engines: [browser, godot]
 brief: |
   Make a small turn-based dungeon game called Crypt Steps.
 
-  The player explores a dungeon floor on a grid, one step per key press. Skeletons start a few tiles away. Each time the player moves or waits, every skeleton steps one tile toward the player, and a skeleton next to the player hits for one point of damage instead. The player has 10 HP and attacks a skeleton by moving into it; two hits destroy it. A potion on the floor restores 3 HP. When every skeleton is destroyed, stairs appear and lead to the next floor, which is a little bigger and has one more skeleton. When HP reaches zero, show how many floors were cleared and let the player play again.
+  The player explores a dungeon floor on a grid. Skeletons start a few tiles away. Each time the player moves or waits, every skeleton steps one tile toward the player, and a skeleton next to the player hits for one point of damage instead. The player has 10 HP and attacks a skeleton by moving into it; two hits destroy it. A potion on the floor restores 3 HP. When every skeleton is destroyed, stairs appear and lead to the next floor, which is a little bigger and has one more skeleton. When HP reaches zero, show how many floors were cleared and let the player play again.
 
   The game opens on a title screen. Keep it small: no menus beyond the title and game-over screens.
 controls:

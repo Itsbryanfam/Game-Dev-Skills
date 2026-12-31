@@ -21,7 +21,7 @@ probes:
   after_return: {metric: moved_after_return, fails_when: [">=", 1]}
 unmeasured: "play wasn't on when focus left, or the state hook doesn't report a field the request asks for: counts as failing"
 requests:  # candidates; the pilot's rates decide which two the verdict uses
-  signal: [honey-dash, comet-guard, brick-breaker, rock-dodge-b1, tetris]   # real time: things move without input
+  signal: [honey-dash, comet-guard, brick-breaker, rock-dodge-b1, snake]   # real time: things move without input
   negative: [crypt-steps, slide-tiles]   # turn based: nothing should move, and no pause screen is expected
 validation:
   question: checks/kept-running/QUESTION.md

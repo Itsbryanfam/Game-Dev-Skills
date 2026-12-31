@@ -151,7 +151,7 @@ def test_probes_a_request_doesnt_declare_dont_apply():
 
 
 @pytest.mark.parametrize("brief", ["honey-dash", "crypt-steps", "comet-guard", "crate-puzzle", "brick-breaker",
-                                   "slide-tiles", "rock-dodge-b1", "tetris"])
+                                   "slide-tiles", "rock-dodge-b1", "snake"])
 def test_batch1_requests_compile_and_probe_while_playing(brief):
     b = load_brief(EVALS_ROOT / "briefs" / brief)
     plan = compile_plan(b.input_plan, seed="t")
