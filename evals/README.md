@@ -113,6 +113,8 @@ python -m harness.panel_cmd score --run RUN [--truth T.json --criteria calibrati
 python -m harness.panel_cmd cleanup --run RUN
 ```
 
+Each part is one cloud agent started by the orchestrating agent, so a large run such as the held-out test can be split: each orchestrating agent plans and plays its share of the pairs in its own run folder, and `score --run R1 --run R2 ...` scores them as one, provided they were all planned on the same set-up.
+
 For a skill, `panel_cmd.pairs_from_experiment(exp, skill, "none", PAIRS)` writes the pairs, and a run in `<out>/agent-play/<skill>-vs-none/` is what `verdict` reads. `python -m harness panel --a BUILD --b BUILD` and `panel-score --set DIR` drive the same steps for one pair or a calibration set.
 
 ## 6. Scale

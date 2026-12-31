@@ -173,6 +173,33 @@ def test_a_run_is_played_on_one_setup(tmp_path):
     assert pref["counted"] is False and "changed" in pref["calibration"]["why"]
 
 
+def _done_run(path, setup_id, pair_id, scores_a, scores_b):
+    sessions = {}
+    for side, scores in (("a", scores_a), ("b", scores_b)):
+        for fam, sc in zip(P.FAMILIES, scores):
+            sessions[f"s-{side}-{fam}"] = {"build": f"{pair_id}-{side}", "family": fam, "status": "done",
+                                          "segments": [{"k": 1, "attempts": [], "result": {"score": sc}}]}
+    path.mkdir()
+    panel_cmd.save_state(path, {"setup": dict(P.setup_config(), id=setup_id), "suffix": "-x",
+                                "pairs": [{"id": pair_id, "a": f"{pair_id}-a", "b": f"{pair_id}-b"}],
+                                "builds": {f"{pair_id}-{s}": {"load_check": {"ok": True}} for s in "ab"}, "sessions": sessions})
+
+
+def test_a_split_run_is_scored_as_one(tmp_path):
+    _done_run(tmp_path / "r1", "s1", "p1", (4, 4, 4), (2, 2, 3))
+    _done_run(tmp_path / "r2", "s1", "p2", (2, 3, 3), (4, 4, 3))
+    write_json(tmp_path / "truth.json", {"p1": {"preferred": "a", "kind": "decisive"}, "p2": {"preferred": "b", "kind": "decisive"},
+                                         "p3": {"preferred": "a", "kind": "decisive"}})
+    out = panel_cmd.score([tmp_path / "r1", tmp_path / "r2"], tmp_path / "truth.json",
+                          panel_cmd.EVALS_ROOT / "calibration" / "heldout-v1.yaml")
+    assert out["heldout"]["decisive"] == 2 and out["heldout"]["counted_right"] == 2 and out["not_in_any_run"] == ["p3"]
+    _done_run(tmp_path / "r3", "s2", "p3", (4, 4, 4), (1, 1, 1))
+    with pytest.raises(SystemExit, match="different set-ups"):
+        panel_cmd.score([tmp_path / "r1", tmp_path / "r3"])
+    with pytest.raises(SystemExit, match="more than one run"):
+        panel_cmd.score([tmp_path / "r1", tmp_path / "r1"])
+
+
 def test_the_v3_panel_rows_still_score():
     rows = [{"instance": "i1", "order": "xy", "prefer": "A"}, {"instance": "i1", "order": "yx", "prefer": "B"},
             {"instance": "i2", "order": "xy", "prefer": "same"}]

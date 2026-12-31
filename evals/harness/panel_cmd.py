@@ -619,41 +619,55 @@ def final_score(s):
 # ---------- score ----------
 
 def score(run, truth=None, criteria=None, record=False):
-    run = Path(run)
-    st = load_state(run)
-    finals, depth = {}, {}
-    for sid, s in st["sessions"].items():
-        sc, k = final_score(s)
-        finals[(s["build"], s["family"])] = sc if s["status"] == "done" else None
-        att = [a for seg in s["segments"] for a in seg["attempts"] if a["status"] == "stands"]
-        depth[(s["build"], s["family"])] = {"parts": len([seg for seg in s["segments"] if seg.get("result")]),
-                                            "game_s": round(max([a.get("game_ms_end") or 0 for a in att] or [0]) / 1000, 1),
-                                            "commands": sum(len(a.get("commands_log", [])) for a in att),
-                                            "progress": [a["answers"].get("progress") for a in att], "end": s.get("end"),
-                                            "score": sc, "scored_part": k}
+    """run: one run folder, or several planned on one set-up (a held-out test
+    split between orchestrating agents), scored as one."""
+    runs = [Path(r) for r in (run if isinstance(run, (list, tuple)) else [run])]
+    states = [load_state(r) for r in runs]
+    setups = sorted({st["setup"]["id"] for st in states})
+    if len(setups) > 1:
+        raise SystemExit(f"these runs were planned on different set-ups ({', '.join(setups)}) and can't be scored as one")
     results = {}
-    for p in st["pairs"]:
-        a, b = p["a"], p["b"]
-        r = P.pair_pick({f: finals.get((a, f)) for f in P.FAMILIES}, {f: finals.get((b, f)) for f in P.FAMILIES})
-        r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
-        r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
-        results[p["id"]] = r
+    for st in states:
+        finals, depth = {}, {}
+        for sid, s in st["sessions"].items():
+            sc, k = final_score(s)
+            finals[(s["build"], s["family"])] = sc if s["status"] == "done" else None
+            att = [a for seg in s["segments"] for a in seg["attempts"] if a["status"] == "stands"]
+            depth[(s["build"], s["family"])] = {"parts": len([seg for seg in s["segments"] if seg.get("result")]),
+                                                "game_s": round(max([a.get("game_ms_end") or 0 for a in att] or [0]) / 1000, 1),
+                                                "commands": sum(len(a.get("commands_log", [])) for a in att),
+                                                "progress": [a["answers"].get("progress") for a in att], "end": s.get("end"),
+                                                "score": sc, "scored_part": k}
+        for p in st["pairs"]:
+            if p["id"] in results:
+                raise SystemExit(f"pair {p['id']} is in more than one run")
+            a, b = p["a"], p["b"]
+            r = P.pair_pick({f: finals.get((a, f)) for f in P.FAMILIES}, {f: finals.get((b, f)) for f in P.FAMILIES})
+            r["load"] = {side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")}
+            r["players"] = {side: {f: depth.get((p[side], f)) for f in P.FAMILIES} for side in ("a", "b")}
+            results[p["id"]] = r
+    st = states[0]
     out = {"setup": st["setup"]["id"], "pairs": results}
+    if len(runs) > 1:
+        out["runs"] = [str(r) for r in runs]
     if truth:
         tr = read_json(truth)
         crit = read_yaml(criteria)["criteria"] if criteria else None
         dropped = [p for p in tr if p in results and not all(results[p]["load"].values())]
         kept = {p: t for p, t in tr.items() if p in results and p not in dropped}
         out["dropped_failed_load"] = dropped
+        out["not_in_any_run"] = [p for p in tr if p not in results]
         if crit:
             out["heldout"] = P.score_heldout(results, kept, crit)
-            if record and st.get("setup_changes"):
+            if record and any(s.get("setup_changes") for s in states):
                 out["not_recorded"] = "the set-up changed while the run was played"
             elif record:
-                chrome = sorted({str(s.get("chrome") or "").split(".")[0] for s in st["sessions"].values() if s.get("chrome")})
+                sessions = [s for s_ in states for s in s_["sessions"].values()]
+                chrome = sorted({str(s.get("chrome") or "").split(".")[0] for s in sessions if s.get("chrome")})
                 P.record_calibration(st["setup"], out["heldout"], {"chrome_major": chrome[0] if len(chrome) == 1 else chrome,
-                                                                   "run": str(run), "scored_at": _now(), "criteria_file": str(criteria)})
-    write_json(run / "score.json", out)
+                                                                   "run": out.get("runs") or str(runs[0]), "scored_at": _now(),
+                                                                   "criteria_file": str(criteria)})
+    write_json(runs[0] / "score.json", out)
     return out
 
 
@@ -847,7 +861,7 @@ def _set_ref(ref, set_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="harness.panel_cmd")
     ap.add_argument("op", choices=["plan", "jobs", "started", "collect", "check", "fail", "score", "record", "status", "cleanup", "cost"])
-    ap.add_argument("--run", required=True)
+    ap.add_argument("--run", required=True, action="append", help="the run folder; score takes it more than once for a split run")
     ap.add_argument("--pairs")
     ap.add_argument("--suffix")
     ap.add_argument("--families", default=",".join(P.FAMILIES))
@@ -861,6 +875,10 @@ def main(argv=None):
     ap.add_argument("--allow-setup-change", action="store_true", help="jobs: let a trial run go on after the set-up changed; it then never counts")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
+    if a.op != "score":
+        if len(a.run) > 1:
+            ap.error(f"{a.op} takes one --run")
+        a.run = a.run[0]
     if a.op == "plan":
         if not a.pairs or not a.suffix:
             raise SystemExit("plan needs --pairs and --suffix (the branch-name suffix of the orchestrating agent)")
