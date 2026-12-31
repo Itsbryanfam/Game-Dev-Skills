@@ -418,6 +418,17 @@ def delivery_problems(exp):
     return out
 
 
+def exclusion_decision_problems(exp):
+    """Sealed builders. Every build the verdict counts was held to the
+    exclusion rule (Experiment.check_exclusions): its last attempt carries
+    the rule's decision. Names each build that wasn't; any refuses the
+    verdict."""
+    if (((getattr(exp, "spec", None) or {}).get("builder") or {}).get("runner")) != "sealed":
+        return []
+    return [f"build {j['id']} ({j['arm']}): the exclusion rule never judged it" for j in exp.jobs()
+            if j["status"] in ("built", "played") and "excluded" not in (j.get("attempts") or [{}])[-1]]
+
+
 def exclusion_bound(main, sig_excl, skill_arm):
     """Ship rule v6, isolation: if the skill arm lost k more builds than the
     arm it is compared with, to exclusion or to replacement for any other
@@ -470,19 +481,23 @@ def _hook_check(chk):
     return bool(chk.get("probes")) or chk.get("method") in ("probes", "state")
 
 
-def _arm_label_problems(exp, chk, tc):
+def _arm_label_problems(exp, chk, tc, validation=None):
     """A check the hooks measure decides a batch only if the hooks agree with
     blind labels on 10 to 12 builds of every arm of that batch, labelled the
     way its validation set was; the answers are recomputed from each build's
     capture. Builds are chosen among those the hooks measured (12 an arm in
     batch 1): an unmeasured one drops out of the count, and an arm left with
-    fewer than 10 refuses the verdict."""
-    from .labelcheck import arm_agreement, hook_answer_problems
+    fewer than 10 refuses the verdict. Where the labels come from is checked
+    too: the labelled builds must be labelcheck.pick_arm_builds' seeded pick,
+    recomputed here with the registered seed and per-arm number; the labellers
+    the validation's, each with a recorded standing under the exclusion rule;
+    and each copied capture the play's own under plays/<job>/."""
+    from .labelcheck import ARM_LABEL_SEED, HOOK_CAPTURE, _sha256, arm_agreement, hook_answer_problems, pick_arm_builds
 
     path = Path(exp.out) / "arm-labels" / f"{chk['metric']}.json"
     if not path.exists():
         return [f"no blind labels on builds from every arm of the batch (arm-labels/{path.name})"]
-    lo = tc["arm_builds"][0]
+    lo, per_arm = tc["arm_builds"][0], tc["arm_builds"][1]
     out = []
     for arm, r in arm_agreement(path, list(exp.arms)).items():
         if r["n"] < lo:
@@ -490,6 +505,28 @@ def _arm_label_problems(exp, chk, tc):
         elif r["agreement"] < tc["agreement_min"]:
             out.append(f"arm {arm}: the hooks agree with the blind labels on {r['agreement']:.2f} of its builds, "
                        f"below {tc['agreement_min']}")
+    d = read_json(path)
+    if d.get("seed") != ARM_LABEL_SEED or d.get("per_arm") != per_arm:
+        out.append("the arm labels weren't picked with the registered seed and per-arm number")
+    else:
+        metric = next(iter(chk["probes"].values()))["metric"] if chk.get("probes") else chk["metric"]
+        picked = {job for jobs in pick_arm_builds(exp, metric, per_arm, ARM_LABEL_SEED).values() for job in jobs}
+        labelled = {s["build"]["job"] for s in d["strips"].values()} | set(d.get("unmeasured") or [])
+        if picked != labelled:
+            out.append(f"the labelled builds aren't the seeded pick: {len(labelled - picked)} labelled that weren't "
+                       f"picked, {len(picked - labelled)} picked that weren't labelled")
+    names = sorted(n for n in d.get("labellers") or [] if n != "check")
+    want = (sorted(n for n in read_json(EVALS_ROOT / validation["labels"]).get("labellers") or [] if n != "check")
+            if (validation or {}).get("labels") else None)
+    if names != want:
+        out.append(f"the arm labels' labellers {names} aren't the validation's {want}")
+    for n in names:
+        if ((d.get("labelled_by") or {}).get(n) or {}).get("violations") != []:
+            out.append(f"labeller {n} has no recorded standing under the exclusion rule")
+    for sid, s in sorted(d["strips"].items()):
+        play = Path(exp.out) / "plays" / s["build"]["job"]
+        if any(not (play / f).exists() or _sha256(play / f) != (s["build"].get("sha256") or {}).get(f) for f in HOOK_CAPTURE):
+            out.append(f"strip {sid}: its capture isn't build {s['build']['job']}'s play under plays/")
     return out + hook_answer_problems(path, chk)
 
 
@@ -560,7 +597,8 @@ def control_verdicts(exp, pilot=False):
     from . import registry
 
     ok, why = registry.verdict_allowed(exp.spec_path)
-    if not ok and not pilot:
+    why = list(why) + exclusion_decision_problems(exp)
+    if why and not pilot:
         return {"status": "refused", "reasons": why, "checks": [], "controls": {}, "missing_holds": [], "batch": "refused"}
     rows = analysis.load_outcomes(exp)
     spec = exp.spec
@@ -813,8 +851,9 @@ def skill_verdict(exp, skill_arm, none_arm=None, placebo_arm=None, look="final",
             why.append("the target check is not approved by someone other than the skill's author")
         why += _validation_problems(tf, tc)
         if _hook_check(tf["check"]):
-            why += _arm_label_problems(exp, tf["check"], tc)
+            why += _arm_label_problems(exp, tf["check"], tc, val)
     why += delivery_problems(exp)
+    why += exclusion_decision_problems(exp)
     if why:
         return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
     chk = tf["check"]

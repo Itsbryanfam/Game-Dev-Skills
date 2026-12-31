@@ -4,15 +4,16 @@ A dispatcher is an agent on the orchestrator's machine. It starts a round's
 builders from Experiment.dispatch_sealed's rows, records which agent got which
 job, stops any builder whose prompt didn't arrive exactly when the
 orchestrator's first-message check finds one (Experiment.check_arrivals),
-sends each finished builder the follow-up for its quotes, and reports back.
-Each row carries its own start branch and its own silence limit.
+sends each finished builder the follow-up for its quotes and records when
+(Experiment.record_follow_up), and reports back. Each row carries its own
+start branch and its own silence limit.
 """
 
 from .sealed import QUOTE_PROMPT
 from .util import EVALS_ROOT, write_json
 
 
-def instructions(rows_path, record_cmd, n, name_prefix):
+def instructions(rows_path, record_cmd, n, name_prefix, follow_up_cmd):
     quote = "\n".join("   > " + line for line in QUOTE_PROMPT.splitlines())
     return f"""You start and look after the builder agents of one round. Everything you need is in one file on this machine, `{rows_path}`. Work only through the steps below. Don't run git, and don't edit any file except through the command in step 3. Never ask anyone a question, and never use a tool that asks the user. If you're unsure, decide for yourself and tell me what you chose.
 
@@ -36,6 +37,12 @@ def instructions(rows_path, record_cmd, n, name_prefix):
 
 {quote}
 
+   Right after sending it, record that you did, with `<JOB>` the builder's row's `job`:
+
+   ```bash
+   {follow_up_cmd}
+   ```
+
    Never answer a builder's questions, send it anything else, or stop it except as step 4 says. If one asks you something, tell me instead.
 6. When every builder has answered the follow-up, or has said nothing for longer than its row's `silence_minutes` since it started, send me (SendToAgent to your parent) one message:
    - the job → agent id map;
@@ -55,6 +62,7 @@ def write_round(exp, rows, round_no, spec_arg):
     rows_path = state / f"dispatch-{round_no}.json"
     write_json(rows_path, rows)
     record = f"cd {EVALS_ROOT} && .venv/bin/python -m harness agents {spec_arg} --out {exp.out} --map '<JSON>'"
+    follow_up = f"cd {EVALS_ROOT} && .venv/bin/python -m harness follow-up {spec_arg} --out {exp.out} --job <JOB>"
     md = state / f"dispatcher-{round_no}.md"
-    md.write_text(instructions(rows_path, record, len(rows), f"Game build {round_no}."))
+    md.write_text(instructions(rows_path, record, len(rows), f"Game build {round_no}.", follow_up))
     return {"rows": rows_path, "instructions": md}

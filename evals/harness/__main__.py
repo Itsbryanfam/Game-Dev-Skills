@@ -20,11 +20,13 @@
   agents    EXP --out DIR --map JSON   record which builder agent got which job
   arrivals  EXP --out DIR --fetch DIR [--repo PATH]   the first-message check on started builders
   collect-sealed EXP --out DIR --repo PATH   copy, verify and delete the hand-ins
-  exclusions EXP --out DIR --fetch DIR [--record] [--listed] [--final IDS]   the exclusion rule on
-                                collected builds, with the agents they started
-  arm-labels EXP --out DIR --repo PATH [--map JSON | --replace MODEL --reason TEXT | --collect --fetch DIR]
-                                verdict-time labels on every arm: the label set, its labellers,
-                                a replacement, or the labels the verdict reads
+  follow-up EXP --out DIR --job JOB   record that a builder was sent its quotes follow-up
+  exclusions EXP --out DIR --fetch DIR [--record] [--final IDS]   the exclusion rule on collected
+                                builds, with the agents they started (listings saved in DIR/listings)
+  arm-labels EXP --out DIR --repo PATH [--map JSON | --follow-up MODEL | --replace MODEL --reason TEXT
+                                | --collect --fetch DIR [--final MODELS]]   verdict-time labels on every
+                                arm: the label set, its labellers, a follow-up, a replacement, or the
+                                labels the verdict reads
   recompute EXP --out DIR       recompute every play's metrics from its stored capture
   analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
@@ -74,8 +76,8 @@ def main(argv=None):
     ap.add_argument("--fetch", help="folder of fetched transcripts (<agent>/transcript.json), for `arrivals`")
     ap.add_argument("--map", help="JSON {job: agent id}, for `agents`")
     ap.add_argument("--record", action="store_true", help="`exclusions`: apply each decision")
-    ap.add_argument("--listed", action="store_true",
-                    help="`exclusions`: every agent created while an unnamed start ran has been fetched")
+    ap.add_argument("--job", help="`follow-up`: the job whose builder was sent its follow-up")
+    ap.add_argument("--follow-up", help="`arm-labels`: the model of a labeller sent its follow-up")
     ap.add_argument("--final", help="`exclusions`: jobs (or `arm-labels`: models) judged without quotes, silent past their limit")
     ap.add_argument("--replace", help="`arm-labels`: the model of a labeller the exclusion rule excluded")
     ap.add_argument("--reason", help="`arm-labels --replace`: why")
@@ -222,8 +224,10 @@ def main(argv=None):
         print(json.dumps(exp.check_arrivals(a.fetch, a.repo), indent=2))
     elif cmd == "collect-sealed":
         print(json.dumps({"collected": exp.collect_sealed(a.repo)}, indent=2))
+    elif cmd == "follow-up":
+        print(exp.record_follow_up(a.job))
     elif cmd == "exclusions":
-        res = exp.check_exclusions(a.fetch, record=a.record, listed=a.listed, final=(a.final or "").split(","))
+        res = exp.check_exclusions(a.fetch, record=a.record, final=(a.final or "").split(","))
         print(json.dumps(res, indent=2))
     elif cmd == "arm-labels":
         from . import labelcheck
@@ -234,6 +238,8 @@ def main(argv=None):
         for check_dir, labels in labelcheck.verdict_checks(exp.spec).items():
             if a.map:
                 out[check_dir] = labelcheck.arm_label_agents(exp, check_dir, json.loads(a.map))
+            elif a.follow_up:
+                out[check_dir] = labelcheck.record_labeller_follow_up(exp, check_dir, a.follow_up)
             elif a.replace:
                 out[check_dir] = labelcheck.replace_labeller(exp, check_dir, a.replace, a.reason or "excluded")
             elif a.collect:

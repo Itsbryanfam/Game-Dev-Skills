@@ -50,26 +50,32 @@ class FakeExp:
     def jobs(self):
         return self._jobs
 
+    def cell(self, job):
+        return self.cells[job["cell"]]
 
-def arm_labels(out, arms, n=10):
-    """n builds of every arm, labelled blind; the hooks agree with the labels."""
-    strips = {}
-    for arm in arms:
-        for i in range(n):
-            d = Path(out) / "arm-plays" / f"{arm}-{i}"
-            d.mkdir(parents=True, exist_ok=True)
-            for f in labelcheck.HOOK_CAPTURE:
-                (d / f).write_text(f"{f} of {arm}-{i}\n")
+
+def arm_labels(exp, n=10):
+    """The seeded pick of 12 measured builds of every arm, n of them labelled
+    blind by the validation's labellers, each standing under the exclusion
+    rule, the rest unmeasured; each strip's capture is its build's play, where
+    the hooks agree with the labels."""
+    strips, unmeasured = {}, []
+    for arm, picked in labelcheck.pick_arm_builds(exp, "failure_seen", 12, labelcheck.ARM_LABEL_SEED).items():
+        unmeasured += picked[n:]
+        for i, job in enumerate(picked[:n]):
+            d = exp.out / "plays" / job
             HOOK_SEES[str(d)] = {"failure_seen": float(i % 2)}
-            build = {"job": f"{arm}-{i}", "brief": "briefs/rock-dodge", "capture": str(d),
+            build = {"job": job, "brief": "briefs/rock-dodge", "capture": str(d),
                      "sha256": {f: labelcheck._sha256(d / f) for f in labelcheck.HOOK_CAPTURE}}
             strips[f"{arm}-{i}"] = {"arm": arm, "build": build,
                                     **dict.fromkeys(("check", "ref-a", "ref-b", "ref-c"), "fails" if i % 2 else "passes")}
-    p = Path(out) / "arm-labels" / "failure_seen.json"
+    p = exp.out / "arm-labels" / "failure_seen.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips,
+    p.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips, "unmeasured": unmeasured,
+                             "seed": labelcheck.ARM_LABEL_SEED, "per_arm": 12,
                              "labellers": {"check": {}, "ref-a": {"model": "claude-sonnet-5-6"},
-                                           "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}}}))
+                                           "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}},
+                             "labelled_by": {r: {"violations": []} for r in ("ref-a", "ref-b", "ref-c")}}))
     return p
 
 
@@ -80,13 +86,15 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
     rng = random.Random(seed)
     skill = Skill(name="skill-x", description="d", body="b", prediction={"target_failure": prediction})
     arms = {"none": Arm("none"), "placebo": Arm("placebo"), "skill": Arm("skill", [skill])}
-    cells = [{"brief_id": "rd", "engine": "browser", "role": "signal"}, {"brief_id": "neg", "engine": "browser", "role": "negative"}]
+    cells = [{"brief": "briefs/rd", "brief_id": "rd", "engine": "browser", "role": "signal"},
+             {"brief": "briefs/neg", "brief_id": "neg", "engine": "browser", "role": "negative"}]
     jobs = []
     for cell, count in ((0, n), (1, negative)):
         for r in range(count):
             for arm in arms:
                 jid = f"{arm}-{cell}-{r}"
-                jobs.append({"id": jid, "cell": cell, "replicate": r, "arm": arm})
+                jobs.append({"id": jid, "cell": cell, "replicate": r, "arm": arm, "status": "played",
+                             "attempts": [{"excluded": False}]})
                 p = rates[arm] if cell == 0 else rates.get(f"neg_{arm}", rates["none"])
                 m = {"failure_seen": 1.0 if rng.random() < p else 0.0, "launch_ok": 1.0, "runtime_errors": 0.0,
                      "frame_time_p99_ms": 17 + rng.random(), "time_beyond_50ms_ms": 0.0}
@@ -99,9 +107,12 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
                 d = Path(tmp_path) / "plays" / jid
                 d.mkdir(parents=True, exist_ok=True)
                 (d / "metrics.json").write_text(json.dumps(m))
+                for f in labelcheck.HOOK_CAPTURE:
+                    (d / f).write_text(f"{f} of {jid}\n")
+    exp = FakeExp(tmp_path, {"id": "t"}, cells, arms, jobs)
     if arm_labelled:
-        arm_labels(tmp_path, arms)
-    return FakeExp(tmp_path, {"id": "t"}, cells, arms, jobs)
+        arm_labels(exp)
+    return exp
 
 
 @pytest.fixture(autouse=True)

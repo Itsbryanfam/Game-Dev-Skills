@@ -397,34 +397,61 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             self.record_replacement(s["job"], "prompt not delivered exactly", repo)
         return out
 
-    def check_exclusions(self, fetch_dir, record=False, listed=False, final=()):
-        """The exclusion rule on every collected build: its transcript and its
-        quotes (sealed.quote_text), and those of the agents it started and
-        theirs, found among the agents fetched under fetch_dir
-        (sealed.fetched_agents). A build waits while its quotes haven't come
-        back, unless its job is in `final` (its builder stayed silent past its
-        limit), or while an agent it started hasn't been fetched: one a start
-        call's result names, or, for a start whose result names none, every
-        agent created while it ran (`listed` says those were fetched). With
-        `record`, each decision is applied (record_exclusion), with the starts
-        exclusion.start_reports reports kept beside it.
+    def record_follow_up(self, job_id):
+        """When the dispatcher sent a builder its quotes follow-up, for --final."""
+        jobs = self.jobs()
+        j = next(x for x in jobs if x["id"] == job_id)
+        j["attempts"][-1]["follow_up_at"] = now_iso()
+        self.save_jobs(jobs)
+        return j["attempts"][-1]["follow_up_at"]
+
+    def check_exclusions(self, fetch_dir, record=False, final=()):
+        """The exclusion rule on every collected or played build without a
+        decision: its transcript and its quotes (sealed.quote_text), and those
+        of the agents it started and theirs, found among the agents fetched
+        under fetch_dir (sealed.fetched_agents). A build waits while its
+        transcript or its quotes haven't been fetched, or an agent it started
+        hasn't: one a start call's result names, or, for a start whose result
+        names none, every agent a listing saved for its window names
+        (sealed.unlisted). A build is judged without its quotes only when its
+        job is in `final` and sealed.follow_up_problems finds nothing: its
+        follow-up recorded (record_follow_up), older than its arm's silence
+        limit, shown in its transcript and unanswered; any other job in `final`
+        refuses the whole call. With `record`, each decision is applied
+        (record_exclusion), with the starts exclusion.start_reports reports
+        kept beside it.
         Returns {job: {"arm", "violations", "reported"[, "status"]} or {"waiting": ...}}."""
         from . import exclusion, sealed
 
+        final = {x for x in final if x}
         agents = sealed.fetched_agents(fetch_dir)
-        builders = {a.get("agent") for j in self.jobs() for a in j.get("attempts") or []}
+        jobs = {j["id"]: j for j in self.jobs()}
+        refused = {x: ["no such job"] for x in final if x not in jobs}
+        for x in final & set(jobs):
+            a = (jobs[x].get("attempts") or [{}])[-1]
+            why = sealed.follow_up_problems(a.get("follow_up_at"), self.silence_minutes(jobs[x]["arm"]),
+                                            agents.get(a.get("agent"), {}).get("transcript"))
+            if why:
+                refused[x] = why
+        if refused:
+            raise SystemExit(f"--final refuses {json.dumps(refused)}")
+        builders = {a.get("agent") for j in jobs.values() for a in j.get("attempts") or []}
         candidates = {k: v for k, v in agents.items() if k not in builders}
         out = {}
-        for j in self.jobs():
+        for j in jobs.values():
             a = (j.get("attempts") or [{}])[-1]
-            if j["status"] != "built" or "excluded" in a or a.get("agent") not in agents:
+            if j["status"] not in ("built", "played") or "excluded" in a:
+                continue
+            if a.get("agent") not in agents:
+                out[j["id"]] = {"waiting": {"transcript": False}}
                 continue
             t = agents[a["agent"]]["transcript"]
             quotes = sealed.quote_text(t)
             need, windows = sealed.unfetched(t, candidates)
-            windows = [] if listed else windows
+            windows = sealed.unlisted(windows, fetch_dir, agents)
             if (quotes is None and j["id"] not in final) or need or windows:
-                out[j["id"]] = {"waiting": {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}}
+                out[j["id"]] = {"waiting": {"transcript": True, "quotes": quotes is not None, "fetch": need,
+                                            "list_created_between": windows}}
                 continue
             kids = sealed.children_of(t, candidates)
             found = exclusion.violations(t, quotes=quotes, own_branch=a["branch"],

@@ -114,12 +114,17 @@ dispatch:
     first-message check): a builder whose prompt didn't arrive exactly is
     recorded for replacement, and its dispatcher stops it before it builds.
     (4) The dispatcher sends each finished builder the follow-up for its
-    quotes, and reports any that says nothing for longer than its row's limit.
+    quotes, records when (`python -m harness follow-up`), and reports any
+    that says nothing for longer than its row's limit.
     (5) `python -m harness collect-sealed` copies, verifies and deletes each
     hand-in; `python -m harness exclusions ... --fetch DIR --record` holds
     every collected build to the exclusion rule with its quotes and the
-    agents it started, fetched into DIR, keeping the starts
-    exclusion.start_reports reports beside each decision; and the next wave
+    agents it started, fetched into DIR (with a listing saved in
+    DIR/listings for a start whose result names no agent), keeping the starts
+    exclusion.start_reports reports beside each decision; a builder is judged
+    without its quotes only with `--final`, once its recorded follow-up is
+    older than its arm's silence limit and still unanswered; the verdict
+    refuses any counted build the rule never judged; and the next wave
     or any replacement starts only once every hand-in branch of the round is
     gone. (6) After every build is in and played, `python -m harness
     arm-labels` picks and cuts the verdict-time labels (labels_at_verdict),

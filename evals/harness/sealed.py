@@ -113,15 +113,61 @@ def match_children(starts, candidates):
 
 
 def fetched_agents(fetch_dir):
-    """{agent id: {"transcript", "created_ms"}} for every agent fetched under
-    fetch_dir as cursor-cloud batch-fetch-details writes them: <id>/transcript.json,
-    with each agent's createdAtMs in an index.json beside them."""
-    created = {}
+    """{agent id: {"transcript", "created_ms", "model"}} for every agent fetched
+    under fetch_dir as cursor-cloud batch-fetch-details writes them:
+    <id>/transcript.json, with each agent's createdAtMs and originalModelName in
+    an index.json beside them."""
+    meta = {}
     for idx in Path(fetch_dir).rglob("index.json"):
         for a in json.loads(idx.read_text()).get("agents") or []:
-            created[a.get("bcId")] = a.get("createdAtMs")
-    return {t.parent.name: {"transcript": json.loads(t.read_text()), "created_ms": created.get(t.parent.name)}
+            meta[a.get("bcId")] = a
+    return {t.parent.name: {"transcript": json.loads(t.read_text()),
+                            "created_ms": meta.get(t.parent.name, {}).get("createdAtMs"),
+                            "model": meta.get(t.parent.name, {}).get("originalModelName")}
             for t in sorted(Path(fetch_dir).rglob("transcript.json")) if t.parent.name.startswith("bc-")}
+
+
+def _iso_ms(iso):
+    return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000
+
+
+def unlisted(windows, fetch_dir, fetched):
+    """The windows (child_window) no saved listing settles. A listing is saved
+    under fetch_dir/listings/ as {"created_after", "created_before", "agents"}:
+    every agent the platform lists as created in that window, by id. It
+    settles a window it spans only when every agent in it was fetched."""
+    saved = []
+    for p in sorted((Path(fetch_dir) / "listings").glob("*.json")):
+        d = json.loads(p.read_text())
+        saved.append((_iso_ms(d["created_after"]), _iso_ms(d["created_before"]),
+                      [a if isinstance(a, str) else a.get("bcId") for a in d.get("agents") or []]))
+    out = []
+    for w in windows:
+        ok = None not in w and any(lo <= _iso_ms(w[0]) and hi >= _iso_ms(w[1]) and all(x in fetched for x in ids)
+                                   for lo, hi, ids in saved)
+        if not ok:
+            out.append(w)
+    return out
+
+
+def follow_up_problems(follow_up_at, limit_minutes, transcript, now_ms=None):
+    """Why an agent can't be judged without its quotes: its follow-up must be
+    recorded, at least limit_minutes old, shown in its fetched transcript and
+    still unanswered."""
+    now_ms = now_ms if now_ms is not None else datetime.now(timezone.utc).timestamp() * 1000
+    why = []
+    if not follow_up_at:
+        why.append("its follow-up was never recorded")
+    elif now_ms - _iso_ms(follow_up_at) < limit_minutes * 60000:
+        why.append(f"its follow-up is younger than its silence limit of {limit_minutes} minutes")
+    if transcript is None:
+        why.append("its transcript wasn't fetched")
+    else:
+        if not any(m.get("role") == "user" and QUOTE_MARK in (m.get("text") or "") for m in transcript.get("messages", [])):
+            why.append("its fetched transcript doesn't show the follow-up")
+        if quote_text(transcript) is not None:
+            why.append("it answered the follow-up")
+    return why
 
 
 def children_of(transcript, candidates, depth=3):

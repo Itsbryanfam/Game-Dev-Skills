@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 from .strips import make_label_set
-from .util import EVALS_ROOT, read_json, read_yaml, resolve, write_json
+from .util import EVALS_ROOT, now_iso, read_json, read_yaml, resolve, write_json
 
 
 def make_batch_strips(exp, events_by_brief, key_path, seed):
@@ -349,6 +349,7 @@ def arm_label_set(exp, check_dir, labels_path, repo, per_arm, seed=ARM_LABEL_SEE
     write_json(state / "draft.json", {"check": Path(check_dir).name, "probe": probe, "answers": val["answers"],
                                       "question": val["question"], "labellers": [], "labelled_by": {},
                                       "strips": strips, "label_set": branch, "unmeasured": unmeasured,
+                                      "seed": seed, "per_arm": per_arm,
                                       "builds": f"verdict-time labels: up to {per_arm} measured builds of every arm"})
     rows = [labeller_row(m, branch) for m in val["labellers"]]
     write_json(state / "labellers.json", rows)
@@ -367,51 +368,100 @@ def arm_label_agents(exp, check_dir, mapping):
     return rows
 
 
-def replace_labeller(exp, check_dir, model, reason):
-    """A labeller the exclusion rule excluded gets a fresh agent with a new
-    hand-in branch; the excluded one's labels are never collected."""
+def record_labeller_follow_up(exp, check_dir, model):
+    """When a current reference labeller was sent its quotes follow-up."""
     _, state = _arm_state(exp, check_dir)
     rows = read_json(state / "labellers.json")
     cur = next(r for r in rows if r["model"] == model and "replaced" not in r)
+    cur["follow_up_at"] = now_iso()
+    write_json(state / "labellers.json", rows)
+    return cur["follow_up_at"]
+
+
+def replace_labeller(exp, check_dir, model, reason):
+    """A labeller collect_arm_labels found excluded under the exclusion rule,
+    whose prompt didn't arrive word for word, or that ran on another model,
+    gets a fresh agent with a new hand-in branch; its labels are never
+    collected. Refuses a labeller with none of those recorded."""
+    _, state = _arm_state(exp, check_dir)
+    rows = read_json(state / "labellers.json")
+    cur = next(r for r in rows if r["model"] == model and "replaced" not in r)
+    if not (cur.get("violations") or cur.get("not_arrived") or cur.get("wrong_model")):
+        raise SystemExit(f"labeller {model} has no recorded exclusion, missed prompt or other model to replace it for")
     cur["replaced"] = reason
     rows.append(labeller_row(model, cur["base_branch"], replaces=reason))
     write_json(state / "labellers.json", rows)
     return rows[-1]
 
 
+def _same_model(seen, model):
+    return seen == model or seen.startswith(model + "-")
+
+
 def collect_arm_labels(exp, check_dir, repo, fetch_dir, final=()):
-    """Holds every current reference labeller to the exclusion rule, with its
-    quotes and the agents it started, fetched under fetch_dir, as builders are
-    held (Experiment.check_exclusions). Only when each one stands are their
-    labels copied, verified and their hand-in branches deleted, and
-    <out>/arm-labels/<metric>.json written, the file the verdict reads; the
-    label set's branch goes last. Returns {"written": path} or what stopped it:
-    {"waiting": {model: ...}} or {"excluded": {model: violations}}, after
-    which the excluded are replaced (replace_labeller) and collected again."""
+    """Holds every current reference labeller to what a builder is held to,
+    from the agents fetched under fetch_dir: its first message must be its
+    prompt word for word, its model the one asked for where the fetched index
+    names it, and it must stand under the exclusion rule, with its quotes and
+    the agents it started (as Experiment.check_exclusions). Every finding is
+    recorded in labellers.json, a standing included. A labeller is judged
+    without its quotes only when its model is in `final` and
+    sealed.follow_up_problems finds nothing (record_labeller_follow_up, the
+    plan's silence limit); any other model in `final` refuses the call. Only
+    when every one stands are their labels copied, verified and their hand-in
+    branches deleted, and <out>/arm-labels/<metric>.json written, the file the
+    verdict reads; the label set's branch goes last. Returns {"written": path}
+    or what stopped it, after which a labeller with a recorded finding is
+    replaced (replace_labeller) and collection runs again."""
     from . import exclusion, sealed
 
     check, state = _arm_state(exp, check_dir)
-    rows = [r for r in read_json(state / "labellers.json") if "replaced" not in r]
+    every = read_json(state / "labellers.json")
+    rows = [r for r in every if "replaced" not in r]
+    final = {x for x in final if x}
     agents = sealed.fetched_agents(fetch_dir)
-    starters = {r.get("agent") for r in read_json(state / "labellers.json")}
-    candidates = {k: v for k, v in agents.items() if k not in starters}
-    waiting, excluded = {}, {}
+    limit = (exp.spec.get("dispatch") or {}).get("silence_minutes", 60)
+    refused = {m: ["no current labeller"] for m in final if m not in {r["model"] for r in rows}}
+    for r in rows:
+        if r["model"] in final:
+            why = sealed.follow_up_problems(r.get("follow_up_at"), limit, agents.get(r.get("agent"), {}).get("transcript"))
+            if why:
+                refused[r["model"]] = why
+    if refused:
+        raise SystemExit(f"--final refuses {json.dumps(refused)}")
+    candidates = {k: v for k, v in agents.items() if k not in {r.get("agent") for r in every}}
+    stopped = {"waiting": {}, "not_arrived": [], "wrong_model": {}, "excluded": {}}
     for r in rows:
         if r.get("agent") not in agents:
-            waiting[r["model"]] = "no agent recorded or fetched"
+            stopped["waiting"][r["model"]] = "no agent recorded or fetched"
             continue
-        t = agents[r["agent"]]["transcript"]
+        ag = agents[r["agent"]]
+        t = ag["transcript"]
+        if not sealed.first_message(t):
+            stopped["waiting"][r["model"]] = "its first message isn't fetched yet"
+            continue
+        if not sealed.prompt_arrived(t, r["prompt"]):
+            r["not_arrived"] = True
+            stopped["not_arrived"].append(r["model"])
+            continue
+        if ag.get("model") and not _same_model(ag["model"], r["model"]):
+            r["wrong_model"] = ag["model"]
+            stopped["wrong_model"][r["model"]] = ag["model"]
+            continue
         quotes = sealed.quote_text(t)
         need, windows = sealed.unfetched(t, candidates)
+        windows = sealed.unlisted(windows, fetch_dir, agents)
         if (quotes is None and r["model"] not in final) or need or windows:
-            waiting[r["model"]] = {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}
+            stopped["waiting"][r["model"]] = {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}
             continue
-        found = exclusion.violations(t, quotes=quotes, own_branch=r["handin"], start_branch=r["base_branch"],
-                                     children=sealed.children_of(t, candidates))
-        if found:
-            excluded[r["model"]] = found
-    if waiting or excluded:
-        return {"waiting": waiting, "excluded": excluded}
+        r["violations"] = exclusion.violations(t, quotes=quotes, own_branch=r["handin"], start_branch=r["base_branch"],
+                                               children=sealed.children_of(t, candidates))
+        r["model_seen"] = ag.get("model")
+        if r["violations"]:
+            stopped["excluded"][r["model"]] = r["violations"]
+    write_json(state / "labellers.json", every)
+    if any(stopped.values()):
+        return stopped
     d = read_json(state / "draft.json")
     for r in rows:
         labels = collect_labels(r["handin"], state / "hand-ins" / r["model"], repo)
@@ -420,9 +470,10 @@ def collect_arm_labels(exp, check_dir, repo, fetch_dir, final=()):
             x[r["model"]] = got.get("answer") if got.get("answer") in d["answers"] else None
             x.setdefault("notes", {})[r["model"]] = got.get("away")
         d["labellers"].append(r["model"])
-        d["labelled_by"][r["model"]] = {k: r[k] for k in ("agent", "handin", "replaces") if r.get(k)}
+        d["labelled_by"][r["model"]] = {"agent": r["agent"], "handin": r["handin"], "arrived": True,
+                                        "model_seen": r.get("model_seen"), "violations": r["violations"],
+                                        **({"replaces": r["replaces"]} if r.get("replaces") else {})}
     out = state.parent / f"{check['metric']}.json"
     write_json(out, d)
     close_label_set(d["label_set"], repo)
     return {"written": str(out)}
-

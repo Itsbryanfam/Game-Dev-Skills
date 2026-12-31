@@ -107,23 +107,29 @@ def batch(tmp_path, case, labelled=12):
 
 
 def arm_labels(exp, labelled):
-    """12 builds of every arm labelled blind, the hooks agreeing with the
-    labels; placebo-playtest gets `labelled` of them."""
+    """The seeded pick of 12 builds of every arm labelled blind by the
+    validation's three labellers, each standing under the exclusion rule, the
+    hooks agreeing with the labels; placebo-playtest gets `labelled` of them,
+    the rest of its pick left unmeasured as strips that couldn't be cut."""
     chk = read_yaml(EVALS_ROOT / "checks" / "kept-running" / "check.yaml")
-    strips = {}
-    for arm in exp.arms:
+    refs = read_json(EVALS_ROOT / "checks" / "kept-running" / "labels" / "while-away.json")["labellers"]
+    picks = labelcheck.pick_arm_builds(exp, "moved_while_away", 12, labelcheck.ARM_LABEL_SEED)
+    jobs = {j["id"]: j for j in exp.jobs()}
+    strips, unmeasured = {}, []
+    for arm, picked in picks.items():
         n = labelled if arm == "placebo-playtest" else 12
-        for j in [j for j in exp.jobs() if j["arm"] == arm][:n]:
-            d = exp.out / "plays" / j["id"]
+        unmeasured += picked[n:]
+        for job in picked[:n]:
+            d = exp.out / "plays" / job
             ans = labelcheck.hook_answer(chk, read_json(d / "metrics.json"), ANSWERS, "while_away")
-            build = {"job": j["id"], "brief": f"briefs/{exp.cells[j['cell']]['brief_id']}", "capture": str(d),
+            build = {"job": job, "brief": f"briefs/{exp.cells[jobs[job]['cell']]['brief_id']}", "capture": str(d),
                      "sha256": {f: hashlib.sha256((d / f).read_bytes()).hexdigest() for f in labelcheck.HOOK_CAPTURE}}
-            strips[j["id"]] = {"build": build, "check": ans, "probe": "while_away", "arm": arm,
-                               **dict.fromkeys(("gemini-4-neon", "grok-4.7", "muse-wonder-1.0"), ans)}
+            strips[job] = {"build": build, "check": ans, "probe": "while_away", "arm": arm, **dict.fromkeys(refs, ans)}
     p = exp.out / "arm-labels" / f"{chk['metric']}.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({"check": "kept-running", "probe": "while_away", "answers": ANSWERS, "strips": strips,
-                             "labellers": {"check": {}, "gemini-4-neon": {}, "grok-4.7": {}, "muse-wonder-1.0": {}}}))
+                             "unmeasured": unmeasured, "seed": labelcheck.ARM_LABEL_SEED, "per_arm": 12,
+                             "labellers": refs, "labelled_by": {r: {"violations": []} for r in refs}}))
 
 
 @pytest.fixture(autouse=True)
