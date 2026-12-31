@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which game do you prefer?</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="intro" class="card">
+    <h1>Which game do you prefer?</h1>
+    <p>You will play pairs of small games. In each pair, both games were made from the same short description. Play the first, then the second, then pick the one you enjoyed more.</p>
+    <ul>
+      <li>Each game runs in this page. Click inside the game first so it receives your keys.</li>
+      <li>About a minute per game is plenty. You can move on after 20 seconds.</li>
+      <li>There are no right answers. Go with your own preference.</li>
+    </ul>
+    <label>Your initials <input id="rater" maxlength="12" autocomplete="off" placeholder="e.g. BR"></label>
+    <button id="begin" class="primary">Start</button>
+    <p id="resume" class="muted"></p>
+  </section>
+
+  <section id="pair" class="card hidden">
+    <header class="pairhead">
+      <span id="progress"></span>
+      <span id="saved" class="muted"></span>
+    </header>
+    <h2 id="title"></h2>
+    <p id="brief" class="brief"></p>
+    <ul id="controls" class="controls"></ul>
+    <nav class="tabs">
+      <button id="tab1" class="tab">Game 1</button>
+      <button id="tab2" class="tab">Game 2</button>
+      <span id="timer" class="muted"></span>
+    </nav>
+    <div class="stage">
+      <iframe id="game" title="game" allow="autoplay; fullscreen; gamepad"></iframe>
+      <button id="focus" class="focus hidden">Click to play</button>
+    </div>
+    <div class="actions">
+      <button id="next" class="primary" disabled>Next game</button>
+    </div>
+    <div id="choose" class="choose hidden">
+      <p><strong>Which did you enjoy more?</strong></p>
+      <div class="row">
+        <button id="pick1" class="pick">Game 1</button>
+        <button id="pick2" class="pick">Game 2</button>
+      </div>
+      <label class="close"><input id="close" type="checkbox"> It was close</label>
+      <label>Anything that decided it? (optional) <input id="note" maxlength="300" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section id="done" class="card hidden">
+    <h1>Thank you</h1>
+    <p id="donemsg"></p>
+    <button id="download">Download my picks</button>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
