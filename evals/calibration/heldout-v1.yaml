@@ -19,6 +19,7 @@ setup:
   reasoning: medium
   started_as: "a fresh cloud agent per part, from the harness's jobs (panel_cmd jobs): model named on every start, never a fork; the model each agent ran as is read from its run record and a mismatch is replaced"
   description_given: none   # no title, description, controls or theme; nothing that says which game of a pair it is
+  questions: "the prompt says nobody can answer questions while they play, so players decide for themselves"
   driver: "the players' own driver, apart from the stage-1 adapter: harness/stepper.py, players.py, playkit.py, player_probe.js and webexport.py. Headless Chrome with SwiftShader, muted; the page loads on the real clock, the clock is taken over at a fixed game time, Math.random reseeded; then the game moves only while a command runs"
   command: "at most 3,000 ms of game time; real keyboard and mouse input as typed, no reaction delay or noise"
   playthrough: "up to 3 parts of 45 commands, each part a fresh agent of the same family that replays the earlier commands on the frozen clock; at most 480 s of game time. A part's prompt says which part it is, not how many there are"

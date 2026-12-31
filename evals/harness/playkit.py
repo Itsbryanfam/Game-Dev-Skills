@@ -63,6 +63,7 @@ The score is your own rating of the game as a whole, so far:
 - Look at the screenshots yourself, the way a person looks at a screen; don't measure or analyse them with code.
 - Don't use web search, web fetch or a browser, don't look the game up, and don't call MCP tools or start other agents.
 - Don't run git yourself: `end` hands your answers in.
+- Nobody can answer questions while you play, so don't ask any or wait for a reply: decide for yourself and go on.
 - If you lose track of these instructions, run `python3 play.py rules`. If a command fails, run `python3 play.py status` and go on.
 """
 

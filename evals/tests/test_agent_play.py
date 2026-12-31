@@ -299,6 +299,7 @@ def test_the_prompt_says_nothing_about_the_game():
     assert "part 1 of one playthrough" in text and "of at most" not in text  # part 1 is the same whether more parts follow
     assert "quit within a minute" in text and "a typical small game of its kind" in text and "best small games" in text
     assert "--never-started" in text and "nothing you tried changed the screen" in text
+    assert "Nobody can answer questions" in text
     assert "original" not in text.lower()  # the originality question comes only after the score
     later = playkit.segment_prompt(_cfg(segment=2, notes=[{"segment": 1, "progress": "level 2", "notes": "fun", "handoff": "jump with Up"}]))
     assert "part 2 of one playthrough" in later and "jump with Up" in later and "level 2" in later
