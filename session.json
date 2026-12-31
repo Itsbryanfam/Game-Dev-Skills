@@ -1,0 +1,19 @@
+{
+ "kit": "0b370ebcdf73",
+ "token": "t489f4c22",
+ "segment": 1,
+ "segments_max": 3,
+ "commands": 45,
+ "game_ms_max": 480000,
+ "handin": "cursor/hand-t489f4c22-1a-6faa",
+ "game": "HEYGXxxOW1lFDAdZAB9bVkgUH0wJQgsKVlcYShEBBApJBxxAXwkZFkhGXw1SDw0QBA9RF1A3WU5WSFMZRVs8BA==",
+ "seed": 2445017934,
+ "viewport": [
+  960,
+  540
+ ],
+ "takeover_ms": null,
+ "history": [],
+ "expect_sig": null,
+ "notes": []
+}
