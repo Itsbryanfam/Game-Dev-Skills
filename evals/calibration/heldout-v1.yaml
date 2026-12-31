@@ -14,7 +14,7 @@ setup:
   driver: "harness/stepper.py, players.py, playkit.py, adapters/browser_probe.js: headless Chrome with SwiftShader, muted; the page loads on the real clock, the clock is taken over at a fixed game time, Math.random reseeded; then the game moves only while a command runs"
   command: "at most 3,000 ms of game time; real keyboard and mouse input as typed, no reaction delay or noise"
   playthrough: "up to 3 parts of 45 commands, each part a fresh agent of the same family that replays the earlier commands on the frozen clock; at most 480 s of game time"
-  continue_only_if: "the part used all its commands, the player did not stop, and the playthrough replays on the orchestrator's machine to the screen the player left"
+  continue_only_if: "the player did not stop (`--stop`: would stop playing, or the game is finished), and the playthrough replays on the orchestrator's machine to the screen the player left"
   score: "the 1-to-5 score given by the last part of the playthrough that stands and was not void"
   pick: "the build whose three scores sum higher; it counts only when the sums differ by 2 or more"
   video_judge: "may run on recordings of the Anthropic playthroughs; reported, never counted"

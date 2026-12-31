@@ -85,7 +85,7 @@ agent_players:  # 2. stage 2 (harness/panel.py and panel_cmd.py; the driver is p
   sees: "the game alone: no description, controls, brief or theme, and nothing that shows which build or arm it is (builds packed, ids opaque)"
   driver: "one browser driver for calibration games and harness builds, Godot builds as web exports: the page loads on the real clock, then the clock is taken over at a fixed game time; real keyboard and mouse input as typed; at most 3 s of game time per command and nothing moves between commands"
   load_check: "every build first runs on the driver through metrics' launch check; a build that fails is not played and counts as a failure"
-  playthrough: "up to 3 parts of 45 commands, each by a fresh agent of the same family that resumes by replaying the earlier commands on the frozen clock; at most 480 s of game time; a part goes on only if the playthrough replays to the screen its player left"
+  playthrough: "up to 3 parts of 45 commands, each by a fresh agent of the same family that resumes by replaying the earlier commands on the frozen clock; at most 480 s of game time; the next part starts unless the player stopped (would stop playing, or the game is finished), and only if the playthrough replays to the screen its player left"
   score: "a family's 1-to-5 score of a build is the score of the last part of its playthrough that stands"
   pick: "the build whose three scores sum higher, counted only when the sums differ by 2 or more"
   panel: none          # on the calibration pilot a panel reading players' notes added nothing over their own scores

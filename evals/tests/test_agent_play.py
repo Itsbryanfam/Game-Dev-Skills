@@ -292,8 +292,8 @@ def test_a_playthrough_ends_when_it_should():
         return s
 
     assert run_one(seg(1))["status"] == "active"
+    assert run_one(seg(1, n=20))["status"] == "active"  # ending a part early without --stop hands over to the next part
     assert "stopped" in run_one(seg(1, stop="boring"))["end"]
-    assert "before its commands ran out" in run_one(seg(1, n=20))["end"]
     assert "does not replay" in run_one(seg(1, replay=False))["end"]
     assert "every part" in run_one(seg(3), k=3)["end"]
     assert "time limit" in run_one(seg(1, end_ms=P.SEGMENTS["game_ms_max"]))["end"]

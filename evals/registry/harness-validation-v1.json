@@ -128,6 +128,12 @@
       "reason": "Ship rule v6, written after this batch ran (Dec 31): agent players rebuilt from the calibration pilot. Three players, one per model family, score each build and their summed scores pick (counted when 2 or more apart); no panel; no description given to players; one driver for calibration games and harness builds; segmented playthroughs resumed by replay; prediction.yaml says kind fix or taste. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "03d81ff40e797da3fb4d4095e171e5b1f4cf5e3dd9bc1840062ca69b1c253379"
+    },
+    {
+      "at": "2026-12-31T15:51:12Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "209f1103955c91c6705c8cea58de4d76c51cafc26869f6ab1363cf7e8ad9deeb"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -155,6 +161,10 @@
     {
       "at": "2026-12-31T15:41:58Z",
       "reason": "changed after the first dispatch: Ship rule v6, written after this batch ran (Dec 31): agent players rebuilt from the calibration pilot. Three players, one per model family, score each build and their summed scores pick (counted when 2 or more apart); no panel; no description given to players; one driver for calibration games and harness builds; segmented playthroughs resumed by replay; prediction.yaml says kind fix or taste. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T15:51:12Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict."
     }
   ]
 }

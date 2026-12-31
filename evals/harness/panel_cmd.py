@@ -601,8 +601,6 @@ def _advance(s, seg, a):
         return _end_session(s, "every part was played")
     if (a.get("game_ms_end") or 0) >= P.SEGMENTS["game_ms_max"]:
         return _end_session(s, "the playthrough reached its time limit")
-    if len(a.get("commands_log", [])) < P.SEGMENTS["commands_per_segment"]:
-        return _end_session(s, f"the player ended part {k} before its commands ran out")
     rc = a.get("replay_check") or {}
     if not rc.get("matched"):
         return _end_session(s, f"the playthrough does not replay after part {k} ({rc.get('diff', rc.get('error'))})")
