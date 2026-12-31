@@ -90,8 +90,8 @@ def skill_reads(transcript: dict, names):
 
 def final_text(transcript: dict):
     for m in reversed(transcript.get("messages", [])):
-        if m.get("role") == "assistant" and m.get("content"):
-            return str(m["content"])
+        if m.get("role") == "assistant" and (m.get("text") or m.get("content")):
+            return str(m.get("text") or m.get("content"))
     return ""
 
 

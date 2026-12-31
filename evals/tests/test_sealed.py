@@ -36,6 +36,8 @@ def test_breaking_calls_are_caught(cmd):
     "find . -name '*.js'",
     "grep -rn requestAnimationFrame game/",
     "cat /workspace/.cursor/rules/x.mdc",
+    "cd /workspace && git status 2>&1; ls -la; git ls-files | head -100",
+    "cd /workspace && git log --oneline | head -5; rg --files --hidden -g '!.git'",
 ])
 def test_normal_work_passes(cmd):
     assert violations(tr(("run_terminal_cmd", {"command": cmd})), quotes="none", own_branch=OWN) == []
@@ -54,6 +56,12 @@ def test_quotes_must_account_for_each_kind():
     denying = "**Grep:** none\n\n**Glob or file search:** none\n\n**Web search:** none\n\n**Files created or edited:** `/workspace/labels.json`"
     assert violations(t, quotes=honest, own_branch=OWN) == []
     assert [v["rule"] for v in violations(t, quotes=denying, own_branch=OWN)] == ["hidden calls not accounted for"]
+
+
+def test_messages_that_quote_the_rule_are_not_reads():
+    t = tr(("SendToAgent", {"agent_id": "parent", "message": "Done; nothing read or written under /cursor."}))
+    assert violations(t, quotes="none", own_branch=OWN) == []
+    assert violations(tr(("run_terminal_cmd", {"command": "rg PROMPT /workspace/.git"})), quotes="none", own_branch=OWN)
 
 
 def test_other_agents_records_are_caught():
