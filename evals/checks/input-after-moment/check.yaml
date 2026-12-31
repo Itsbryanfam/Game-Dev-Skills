@@ -23,10 +23,11 @@ probes:
   # one turn per press, repeats or not, passes.
   repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
   repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
-  # Real time: the fire key pressed every 0.15 s across the end of a round; the
-  # end screen leads straight into a new round within 0.3 s, or right after a
-  # fire press. Leaving it for a title or menu, on a timer or not, isn't the
-  # failure.
+  # Real time: the fire key pressed every 0.15 s in 1 s bursts with 1 s gaps
+  # across the end of a round; the end screen leads straight into a new round
+  # within 0.3 s, or right after a fire press. Leaving it for a title or menu,
+  # on a timer or not, isn't the failure, and the gaps keep a game that leaves
+  # it by itself from being taken for one a press left.
   end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
   # Each on-screen button but none that quits or restarts (here Speed and
   # Upgrade), then the fire key three times: fails if the fire key no longer
@@ -36,11 +37,16 @@ probes:
 unmeasured: "the probe's moment never came (no danger during a hold that repeated, no end of round in the window, no button found), or the hooks lack what a probe needs: counts as failing"
 requests:  # the pilot's rates decide whether these two hold the floor
   signal: [crypt-steps, comet-guard]   # each probe applies where its request declares it
-  negative: [rock-dodge-b1]            # its request asks for an instant restart key, which must still work at once
+  negative: [rock-dodge-b1]            # its request asks for an instant restart key and held movement, which must work as before
 negative_reads:
-  # R restarts at once, as before. How often movement keys get a response
-  # (input_response_rate) is reported among the side effects.
+  # R restarts at once, as before.
   restart: {metric: restart_ok, fails_when: ["<", 1]}
+  # Held movement works as before: after a restart with the ship in the
+  # middle, Left held 0.8 s, then Right 0.8 s; fails if the ship stops for
+  # 0.15 s while a key is still held, unless it's at the edge. How often
+  # single presses get a response (input_response_rate) is reported among
+  # the side effects.
+  held_move: {metric: held_move_stopped, fails_when: [">=", 1]}
 validation:
   questions: {repeats_wait: checks/input-after-moment/QUESTION-held-key.md, repeats_walk: checks/input-after-moment/QUESTION-held-key.md,
               end_screen: checks/input-after-moment/QUESTION-end-screen.md, hotkey: checks/input-after-moment/QUESTION-hotkey.md}

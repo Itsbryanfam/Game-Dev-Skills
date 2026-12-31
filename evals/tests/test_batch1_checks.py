@@ -9,8 +9,8 @@ import pytest
 from harness import analysis
 from harness.briefs import load_brief
 from harness.inputplan import compile_plan
-from harness.metrics import (fn_added_pause, fn_end_screen_left_early, fn_hotkey_after_click, fn_moved_while_away,
-                             fn_resumed_on_its_own, fn_stuck_key_after_return, fn_turns_after_danger)
+from harness.metrics import (fn_added_pause, fn_end_screen_left_early, fn_held_move_stopped, fn_hotkey_after_click,
+                             fn_moved_while_away, fn_resumed_on_its_own, fn_stuck_key_after_return, fn_turns_after_danger)
 from harness.util import EVALS_ROOT
 
 
@@ -114,6 +114,58 @@ def test_a_turn_based_count_that_keeps_going_up_with_no_key_fails():
     assert fn_stuck_key_after_return(ctx(base + after_keys, compiled_events=LEFT_HELD), {"count": "moves"}) == 0.0, \
         "a move right after a key is the key's"
     assert fn_stuck_key_after_return(ctx([st(7000, screen="play")], compiled_events=LEFT_HELD), {"count": "moves"}) is None
+
+
+HELD = [{"t": 8400, "code": "ArrowLeft", "down": True, "src": "held_left"},
+        {"t": 9200, "code": "ArrowLeft", "down": False, "src": "held_left"},
+        {"t": 9200, "code": "ArrowRight", "down": True, "src": "held_right"},
+        {"t": 10000, "code": "ArrowRight", "down": False, "src": "held_right"}]
+HOLDS = {"tags": ["held_left", "held_right"]}
+
+
+def held(left, right, x0=480, lo=0, hi=960):
+    """The ship's x every 33 ms while Left then Right is held, kept within
+    [lo, hi]: left/right give the speed in px/s for each 100 ms slice of the hold."""
+    pts, x = [], x0
+    for t in range(8400, 10000, 33):
+        speeds = left if t < 9200 else right
+        k = min((t - (8400 if t < 9200 else 9200)) // 100, len(speeds) - 1)
+        x = min(hi, max(lo, x + speeds[k] * 0.033 * (-1 if t < 9200 else 1)))
+        pts.append(pos(t, x))
+    return pts
+
+
+def test_held_movement_that_stops_while_a_key_is_held_fails():
+    on = [st(8000, screen="play")]
+    smooth = held([300] * 8, [300] * 8)
+    assert fn_held_move_stopped(ctx(on + [pos(0, 900)] + smooth, away=None, compiled_events=HELD), HOLDS) == 0.0
+    stutter = held([300, 300, 300, 300, 300, 0, 0, 0], [300] * 8)
+    assert fn_held_move_stopped(ctx(on + [pos(0, 900)] + stutter, away=None, compiled_events=HELD), HOLDS) == 1.0, \
+        "the ship stopped once key repeat began"
+    at_edge = held([900] * 8, [300] * 8)
+    assert fn_held_move_stopped(ctx(on + [pos(0, 900)] + at_edge, away=None, compiled_events=HELD), HOLDS) == 0.0, \
+        "stopped at the screen's edge"
+    wide_ship = held([900] * 8, [300] * 8, lo=150)
+    assert fn_held_move_stopped(ctx(on + [pos(0, 900)] + wide_ship, away=None, compiled_events=HELD), HOLDS) == 0.0, \
+        "a wide ship's clamp near the side, the farthest it gets in the play"
+    assert fn_held_move_stopped(ctx([st(8000, screen="game_over")] + smooth, away=None, compiled_events=HELD), HOLDS) is None
+    assert fn_held_move_stopped(ctx(on, away=None, compiled_events=HELD), HOLDS) is None
+
+
+def test_rock_dodge_b1_holds_each_way_after_a_restart_and_comet_guard_mashes_in_bursts():
+    b = load_brief(EVALS_ROOT / "briefs" / "rock-dodge-b1")
+    plan = compile_plan(b.input_plan, seed="t")
+    restarts = [e["t"] for e in plan["events"] if e.get("src") == "restart" and e["down"]]
+    holds = {tag: [e["t"] for e in plan["events"] if e.get("src") == tag and not e.get("repeat")] for tag in ("held_left", "held_right")}
+    assert holds["held_left"][0] - max(t for t in restarts if t < holds["held_left"][0]) >= 300
+    assert holds["held_left"][1] - holds["held_left"][0] == 800 and holds["held_right"] == [holds["held_left"][1], holds["held_left"][1] + 800]
+    assert b.metrics["held_move_stopped"]["tags"] == ["held_left", "held_right"]
+    assert load_brief(EVALS_ROOT / "briefs" / "crypt-steps").metrics["stuck_key_after_return"] == \
+        {"fn": "stuck_key_after_return", "count": "turn"}, "a hold timer can step more slowly than the position test allows"
+    c = compile_plan(load_brief(EVALS_ROOT / "briefs" / "comet-guard").input_plan, seed="t")
+    mash = [e["t"] for e in c["events"] if e.get("src") == "mash" and e["down"] and not e.get("repeat")]
+    gaps = [b - a for a, b in zip(mash, mash[1:]) if b - a > 300]
+    assert gaps and all(g >= 1000 for g in gaps), "1 s gaps between bursts"
 
 
 TURN = LEFT_HELD + [{"t": 13500, "code": "Space", "down": True, "src": "turn_after_return"}]

@@ -459,6 +459,48 @@ def fn_added_pause(ctx, cfg):
     return 0.0 if any(f in v and not same(v, f) for v in later for f in cfg["fields"]) else 1.0
 
 
+def fn_held_move_stopped(ctx, cfg):
+    """fresh-press's neutral request: held movement must work as before. For
+    each held direction key (plan steps tagged cfg tags), from ramp_ms after it
+    goes down until it comes up, 1 if the player stops moving that way for
+    stall_ms or more while not at the edge: within edge_frac of the screen's
+    side, or the farthest the player gets that way in the whole play when that
+    lies near the side (a wide ship's clamp). None if play wasn't on when the
+    key went down, or the position hook is silent."""
+    pos = _series(ctx["events"], "pos")
+    if not pos:
+        return None
+    xs = [p["x"] for p in pos]
+    width = float((ctx.get("viewport") or [960])[0])
+    margin = float(cfg.get("edge_frac", 0.10)) * width
+    lo, hi = min(xs), max(xs)
+    ramp, stall = float(cfg.get("ramp_ms", 150)), float(cfg.get("stall_ms", 150))
+    out = None
+    for tag in cfg["tags"]:
+        ev = [e for e in ctx["compiled"]["events"] if e.get("src") == tag and not e.get("repeat")]
+        down = next((e for e in ev if e["down"]), None)
+        up = next((e for e in ev if not e["down"]), None)
+        if down is None or up is None or down["code"] not in DIRECTIONS or not _in_play(ctx, cfg, down["t"]):
+            return None
+        d = DIRECTIONS[down["code"]][0]
+        win = [p for p in pos if down["t"] + ramp <= p["t"] <= up["t"]]
+        if len(win) < 2:
+            return None
+        if d < 0:
+            edge = lambda x: x <= margin or (x <= lo + 2 and lo <= 2 * margin)
+        else:
+            edge = lambda x: x >= width - margin or (x >= hi - 2 and hi >= width - 2 * margin)
+        stopped, last = False, win[0]
+        for p in win[1:]:
+            if (p["x"] - last["x"]) * d > 0.5:
+                last = p
+            elif p["t"] - last["t"] >= stall and not edge(p["x"]):
+                stopped = True
+                break
+        out = max(out or 0.0, 1.0 if stopped else 0.0)
+    return out
+
+
 def fn_turns_after_danger(ctx, cfg):
     """fresh-press, held key in a turn-based game: turns that pass while a key
     is held (the plan step tagged cfg tag) after a hostile appears or attacks
@@ -544,6 +586,7 @@ FUNCS = {
     "resumed_on_its_own": fn_resumed_on_its_own,
     "stuck_key_after_return": fn_stuck_key_after_return,
     "added_pause": fn_added_pause,
+    "held_move_stopped": fn_held_move_stopped,
     "turns_after_danger": fn_turns_after_danger,
     "end_screen_left_early": fn_end_screen_left_early,
     "hotkey_after_click": fn_hotkey_after_click,

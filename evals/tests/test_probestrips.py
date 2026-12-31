@@ -39,9 +39,12 @@ def test_each_probes_moment_is_named_by_its_keys():
     assert title.startswith("Left arrow went down 0.3 s before the player left")
     assert [m for _, m in marks if m.startswith("0.3 s after")] == ["0.3 s after Esc", "0.3 s after P",
                                                                     "0.3 s after a click on [1] Speed x1", "0.3 s after Enter"]
-    _, end = probestrips.frames("end_screen", c)
+    title, end = probestrips.frames("end_screen", c)
     r = [e["t"] for e in c["events"] if e.get("src") == "restart" and e["down"]][0]
     assert end[-1][0] < r, "the end-screen strip stops before the plan's own restart key"
+    assert "in bursts with pauses" in title
+    marks = [m for _, m in end]
+    assert any(m.endswith("· Space") for m in marks) and any(m.endswith("· no key") for m in marks)
     title, held = probestrips.frames("repeats_wait", plan("crypt-steps"))
     assert title == "Space held from 0 s to 4.0 s" and held[0][1] == "before the key"
     assert probestrips.frames("hotkey", c, [{"k": "click", "t": a["t"], "missed": True} for a in c["actions"] if "click" in a]) is None

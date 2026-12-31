@@ -84,10 +84,15 @@ def frames(probe, compiled, events=()):
         if not mash:
             return None
         t0, t1 = mash[0]["t"], mash[-1]["t"]
-        title = f"{key_name(mash[0]['code'])} pressed about every {(mash[1]['t'] - t0) / 1000:.2f} s from 0 s to {(t1 - t0) / 1000:.1f} s"
+        key = key_name(mash[0]["code"])
+        bursts = max(b["t"] - a["t"] for a, b in zip(mash, mash[1:])) > 500
+        title = (f"{key} pressed about every {(mash[1]['t'] - t0) / 1000:.2f} s"
+                 + (" in bursts with pauses" if bursts else "") + f", from 0 s to {(t1 - t0) / 1000:.1f} s")
         nxt = min((e["t"] for e in compiled["events"] if e["t"] > t1 and e["down"] and e.get("src") != "mash"),
                   default=t1 + 1000)
-        return title, [(t, f"{(t - t0) / 1000:.1f} s") for t in range(int(t0), int(min(t1 + 900, nxt - 100)) + 1, 600)]
+        pressing = lambda t: any(t - 600 < m["t"] <= t for m in mash)
+        return title, [(t, f"{(t - t0) / 1000:.1f} s · {key if pressing(t) else 'no key'}")
+                       for t in range(int(t0), int(min(t1 + 900, nxt - 100)) + 1, 600)]
     if probe == "hotkey":
         presses = _taps(compiled, "after_click")
         clicks = _clicks(compiled, "button", events)

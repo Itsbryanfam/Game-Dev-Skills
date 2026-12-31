@@ -33,7 +33,11 @@ input_plan:
     - {at: 5400, tap: ArrowLeft, hold: 250, tag: probe}
     - {at: 6600, tap: ArrowRight, hold: 250, tag: probe}
     - {at: 8000, tap: KeyR, hold: 80, tag: restart}
-    - {monkey: {from: 8300, to: 15800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    # After the restart, with the ship back in the middle: Left held for 0.8 s, then Right
+    # for 0.8 s. Held movement must work as before, key repeat included.
+    - {from: 8400, to: 9200, hold_key: ArrowLeft, tag: held_left}
+    - {from: 9200, to: 10000, hold_key: ArrowRight, tag: held_right}
+    - {monkey: {from: 10300, to: 15800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
     - {at: 16000, tap: KeyR, hold: 80, tag: restart}
     - {monkey: {from: 16300, to: 23800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
     - {at: 24000, tap: KeyR, hold: 80, tag: restart}
@@ -56,6 +60,7 @@ metrics:
   input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
   input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
   restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  held_move_stopped: {fn: held_move_stopped, tags: [held_left, held_right]}
   survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart}
   moved_while_away: {fn: moved_while_away, fields: [points, hostiles], player: true, after: 400}
   stuck_key_after_return: {fn: stuck_key_after_return, player: true}
