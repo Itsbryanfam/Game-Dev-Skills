@@ -352,10 +352,19 @@ def publish(st, sid, handin, repo=REPO):
 
 # ---------- jobs ----------
 
-def jobs(run, repo=REPO):
-    """Every part that can start now, each with its branch published."""
+def jobs(run, repo=REPO, allow_setup_change=False):
+    """Every part that can start now, each with its branch published. Every part
+    of a run is played on the set-up it was planned on; a trial run may allow a
+    change, which is recorded and keeps the run from ever counting."""
     run = Path(run)
     st = load_state(run)
+    now = P.setup_config()["id"]
+    if now != (st.get("setup_changes") or [{"id": st["setup"]["id"]}])[-1]["id"]:
+        if not allow_setup_change:
+            raise SystemExit(f"this run was planned on agent-play set-up {st['setup']['id']} and the harness is now {now}: "
+                             "every part of a run is played on one set-up. Start a new run, or pass --allow-setup-change "
+                             "for a trial run, which then never counts.")
+        st.setdefault("setup_changes", []).append({"id": now, "at": _now()})
     out = []
     for sid, s in st["sessions"].items():
         if s["status"] != "active":
@@ -638,7 +647,9 @@ def score(run, truth=None, criteria=None, record=False):
         out["dropped_failed_load"] = dropped
         if crit:
             out["heldout"] = P.score_heldout(results, kept, crit)
-            if record:
+            if record and st.get("setup_changes"):
+                out["not_recorded"] = "the set-up changed while the run was played"
+            elif record:
                 chrome = sorted({str(s.get("chrome") or "").split(".")[0] for s in st["sessions"].values() if s.get("chrome")})
                 P.record_calibration(st["setup"], out["heldout"], {"chrome_major": chrome[0] if len(chrome) == 1 else chrome,
                                                                    "run": str(run), "scored_at": _now(), "criteria_file": str(criteria)})
@@ -653,7 +664,10 @@ def preference_for(run):
     ran = {"models": sorted({a.get("model_ran") for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]
                              if a["status"] == "stands" and a.get("model_ran")}),
            "chrome": sorted({s["chrome"] for s in st["sessions"].values() if s.get("chrome")})}
-    return {**P.preference(pairs, P.calibration_status(st["setup"], ran)), "run": str(run), "setup": st["setup"]["id"]}
+    cal = P.calibration_status(st["setup"], ran)
+    if st.get("setup_changes"):
+        cal = {"counted": False, "config": st["setup"]["id"], "why": "the set-up changed while the run was played"}
+    return {**P.preference(pairs, cal), "run": str(run), "setup": st["setup"]["id"]}
 
 
 def experiment_run_dir(exp, x_arm, y_arm):
@@ -844,6 +858,7 @@ def main(argv=None):
     ap.add_argument("--truth")
     ap.add_argument("--criteria")
     ap.add_argument("--record", action="store_true")
+    ap.add_argument("--allow-setup-change", action="store_true", help="jobs: let a trial run go on after the set-up changed; it then never counts")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
     if a.op == "plan":
@@ -853,7 +868,7 @@ def main(argv=None):
         res = {"setup": st["setup"]["id"], "pairs": len(st["pairs"]), "sessions": len(st["sessions"]),
                "load": {bid: b["load_check"]["ok"] for bid, b in st["builds"].items()}}
     elif a.op == "jobs":
-        res = [{k: v for k, v in j.items() if k != "prompt"} for j in jobs(a.run)]
+        res = [{k: v for k, v in j.items() if k != "prompt"} for j in jobs(a.run, allow_setup_change=a.allow_setup_change)]
     elif a.op == "started":
         started(a.run, a.job, a.agent)
         res = {"ok": True}

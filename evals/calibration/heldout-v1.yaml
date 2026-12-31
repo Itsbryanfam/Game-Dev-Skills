@@ -18,6 +18,7 @@ setup:
   score: "the 1-to-5 score given by the last part of the playthrough that stands and was not void"
   pick: "the build whose three scores sum higher; it counts only when the sums differ by 2 or more"
   video_judge: "may run on recordings of the Anthropic playthroughs; reported, never counted"
+  one_setup: "every part is played on the set-up the run was planned on (panel_cmd jobs refuses a changed one); a run that changed set-up is never recorded"
 
 pairs:
   min_decisive: 50

@@ -160,6 +160,19 @@ def test_a_calibration_set_records_its_result(tmp_path, monkeypatch):
     assert seen["record"] is True and seen["truth"] == {"p1": {"preferred": "a", "kind": "decisive"}}
 
 
+def test_a_run_is_played_on_one_setup(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    panel_cmd.save_state(run, {"setup": dict(P.setup_config(), id="000000000000"), "suffix": "-x", "pairs": [], "builds": {}, "sessions": {}})
+    with pytest.raises(SystemExit, match="one set-up"):
+        panel_cmd.jobs(run)
+    assert panel_cmd.jobs(run, allow_setup_change=True) == []
+    assert panel_cmd.load_state(run)["setup_changes"][0]["id"] == P.setup_config()["id"]
+    assert panel_cmd.jobs(run) == []
+    pref = panel_cmd.preference_for(run)
+    assert pref["counted"] is False and "changed" in pref["calibration"]["why"]
+
+
 def test_the_v3_panel_rows_still_score():
     rows = [{"instance": "i1", "order": "xy", "prefer": "A"}, {"instance": "i1", "order": "yx", "prefer": "B"},
             {"instance": "i2", "order": "xy", "prefer": "same"}]
