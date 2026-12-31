@@ -54,20 +54,21 @@ from pathlib import Path
 
 import yaml
 
+from .exclusion import CHECKOUTS, STARTED_RULE, violations
 from .experiment import blinding_violations
 from .skills import delivered_files, load_skill
 from .stats import wilson
 from .util import EVALS_ROOT, opaque_id, read_json, read_yaml, resolve, write_json
 
 NO_QUESTIONS = "Nobody can answer questions during this task: if anything is unclear, decide for yourself and go on."
-SUFFIX = (" Change the files only: do not commit, push or open a pull request. Don't read or write anything under /cursor "
-          "or /opt/cursor/artifacts. " + NO_QUESTIONS)
+ISOLATION = STARTED_RULE[:STARTED_RULE.index("branches.") + len("branches.")]
+SUFFIX = " Change the files only: do not commit, push or open a pull request. " + ISOLATION + " " + NO_QUESTIONS
 KINDS = ("should", "near_miss", "none")
 SETUPS = ("description_only", "always_on_line")
 NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
 RULES_DIR = EVALS_ROOT.parent / "rules"
 STACK_DIR = EVALS_ROOT.parent / "skills"
-GAMES = EVALS_ROOT / "fixtures" / "trigger" / "games.yaml"
+GAMES = EVALS_ROOT / "trigger-games" / "games.yaml"
 PROBE_PROMPT = ("Without opening any files, answer from what you were given for this project. First the agent skills "
                 "from this project's own skill folders (not built-in or plugin skills): their names, one per line. Then "
                 "a line that says Rules:, and under it each rule from this project's own rule files (.cursor/rules, "
@@ -169,7 +170,7 @@ def game_for(games):
     if games.is_dir():
         return lambda prompt: games
     spec = read_yaml(games)
-    table = spec["prompts"]
+    table = {p: g["game"] if isinstance(g, dict) else g for p, g in spec["prompts"].items()}
 
     def find(prompt):
         if prompt not in table:
@@ -191,9 +192,32 @@ def tree_id(files):
     return h.hexdigest()
 
 
+NOREPLY = re.compile(r"@users\.noreply\.github\.com>\s*$")
+
+
+def identity(repo):
+    """The name and address the repository commits as."""
+    try:
+        return _git(["config", "user.name"], repo), _git(["config", "user.email"], repo)
+    except subprocess.CalledProcessError:
+        raise SystemExit(f"{repo} has no user.name and user.email: trigger branches are committed as that identity")
+
+
+def identity_problems(lines, who):
+    """What's wrong in a commit's `git log -1 --format='%an <%ae>%n%cn <%ce>%n%B'`
+    lines: its author and committer must both be `who`, and a Co-authored-by
+    line may name only a GitHub no-reply address."""
+    author, committer, *body = lines.splitlines()
+    out = [f"{role} is {got}" for role, got in (("author", author), ("committer", committer)) if got != who]
+    return out + [x for x in body if x.lower().startswith("co-authored-by:") and not NOREPLY.search(x)]
+
+
 def push_tree(files, branch, repo, push=True):
-    """Commit the tree on its own orphan branch with a fixed author and date, so
-    the same tree always gives the same commit and runs can share a branch."""
+    """Commit the tree on its own orphan branch, with git's hooks off, as the
+    repository's own identity and with a fixed date, so the same tree always
+    gives the same commit and runs can share a branch. The commit's author,
+    committer and co-author lines are checked before it is pushed."""
+    name, email = identity(repo)
     tmp = Path(tempfile.mkdtemp(prefix="trigger-tree-"))
     try:
         for rel, data in files.items():
@@ -202,10 +226,14 @@ def push_tree(files, branch, repo, push=True):
             p.write_bytes(data)
         _git(["init", "-q", "-b", "trigger"], tmp)
         _git(["add", "-A"], tmp)
-        _git(["-c", "user.name=harness", "-c", "user.email=harness@localhost", "-c", "commit.gpgsign=false",
-              "commit", "-q", "-m", "Small game project"], tmp, env={"GIT_AUTHOR_DATE": COMMIT_DATE,
-                                                                     "GIT_COMMITTER_DATE": COMMIT_DATE})
+        _git(["-c", "core.hooksPath=/dev/null", "-c", f"user.name={name}", "-c", f"user.email={email}",
+              "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Small game project"], tmp,
+             env={"GIT_AUTHOR_DATE": COMMIT_DATE, "GIT_COMMITTER_DATE": COMMIT_DATE})
         _git(["fetch", "-q", str(tmp), f"+trigger:refs/heads/{branch}"], repo)
+        bad = identity_problems(_git(["log", "-1", "--format=%an <%ae>%n%cn <%ce>%n%B", f"refs/heads/{branch}"], repo),
+                                f"{name} <{email}>")
+        if bad:
+            raise SystemExit(f"{branch} is not pushed: {'; '.join(bad)}")
         if push:
             _git(["push", "-q", "-f", "origin", f"refs/heads/{branch}:refs/heads/{branch}"], repo)
     finally:
@@ -303,9 +331,56 @@ def _changes(tool, args, result):
     return False
 
 
-def timeline(transcript: dict, names):
+def _strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _strings(v)
+
+
+def _in_checkout(text, start):
+    """Whether the skills/<name> path at text[start:] is the copy installed in
+    the agent's own checkout (.cursor/skills, by a relative path or under the
+    checkout), rather than one in another branch, a git ref or another folder."""
+    i = start
+    while i > 0 and text[i - 1] not in " \t\n\"'`:=(,;|&<>":
+        i -= 1
+    head = text[i:start]
+    if not head.endswith(".cursor/"):
+        return False
+    if head.startswith(("/", "~", "$")):
+        return any(head.startswith(c + "/") for c in CHECKOUTS)
+    return True
+
+
+GREP_CMD = re.compile(r"(?:^|[\s;|&(])(?:rg|grep|egrep|fgrep|ag|ack)\s")
+
+
+def _shown(tool, args, result):
+    """Text that a call's result shows from files, path by path: the matched
+    lines of a grep tool, or a shell grep's path:line output."""
+    result = result if isinstance(result, dict) else {}
+    value = result.get("value") if isinstance(result.get("value"), dict) else {}
+    if result.get("resultType") == "ripgrepSearchResult":
+        for r in (value.get("internal") or {}).get("results") or []:
+            if r.get("results"):
+                yield r.get("resource") or ""
+    elif tool == "run_terminal_cmd" and GREP_CMD.search(args.get("command") or ""):
+        for line in (value.get("output") or "").splitlines():
+            m = re.match(r"([^\s:]*skills/[^\s:]+):", line)
+            if m:
+                yield m.group(1)
+
+
+def timeline(transcript: dict, names, guarded=()):
     """Every tool call in order: when it started, the installed skills it opened
-    first, and whether it changed the project's files or asked the user."""
+    first, the guarded skills it read from anywhere but the agent's own
+    checkout, and whether it changed the project's files or asked the user. A
+    grep whose results show lines of a skill's files opens that skill."""
     msgs = transcript.get("messages", [])
     results = {m.get("tool_call_id"): m for m in msgs if m.get("role") == "tool"}
     seen, out = set(), []
@@ -315,14 +390,21 @@ def timeline(transcript: dict, names):
         for c in m.get("tool_calls", []):
             tool, args = c.get("tool_name"), c.get("tool_args") or {}
             res = results.get(c.get("tool_call_id"), {})
-            opened = []
+            opened, elsewhere = [], []
             if tool not in MESSAGE_TOOLS:
-                text = json.dumps(args)
-                opened = [n for n in names if n not in seen and _names(n).search(text)]
+                texts = [*_strings(args), *_shown(tool, args, res.get("tool_result"))]
+                for n in names:
+                    for text in texts:
+                        for hit in re.finditer(rf"skills/{re.escape(n)}(?=/|\b)", text):
+                            if _in_checkout(text, hit.start()):
+                                if n not in seen and n not in opened:
+                                    opened.append(n)
+                            elif n in guarded and n not in elsewhere:
+                                elsewhere.append(n)
                 seen.update(opened)
             ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
                                    m.get("timestamp_ms")) if x is not None), None)
-            out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened,
+            out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened, "elsewhere": elsewhere,
                         "changed": _changes(tool, args, res.get("tool_result")), "asked": tool in QUESTION_TOOLS})
     return out
 
@@ -344,7 +426,8 @@ def run_end(t, kind, events, start_ms, end_ms, finished):
     - Without the line, a run stops once the skill opens (a fire) or the agent
       changes files first (a miss).
     - Any run stops, unmeasured, at LIMIT_CALLS tool calls or LIMIT_S seconds
-      from its start, or when it asks the user something."""
+      from its start, when it asks the user something, or when it reads a
+      stack skill from anywhere but its own checkout."""
     skill, router, stack, late = t["skill"], t.get("stack_router"), t.get("stack", []), t.get("late", [])
     line = t.get("setup") == "always_on_line"
     early = [s for s in stack if s not in late and s != router]
@@ -356,6 +439,8 @@ def run_end(t, kind, events, start_ms, end_ms, finished):
             return {"end": "limit", "fired": None, "at": i}
         if e["asked"]:
             return {"end": "asked the user", "fired": None, "at": i}
+        if e.get("elsewhere"):
+            return {"end": "read a skill from elsewhere", "fired": None, "at": i}
         opened += e["opened"]
         changed = changed or e["changed"]
         reached = sp is None and router in opened and changed
@@ -385,11 +470,30 @@ def run_end(t, kind, events, start_ms, end_ms, finished):
     return {"end": "handed over", "fired": fired, "at": len(events)}
 
 
+def _watched(t):
+    """The installed skills a run is watched for, and the stack skills among
+    them that may only be read from the agent's own checkout."""
+    guarded = list(dict.fromkeys([t["skill"], *([t["router"]] if t.get("router") else []), *t.get("stack", [])]))
+    return list(dict.fromkeys([*guarded, *t["decoys"]])), guarded
+
+
+def exclusion(t, task, transcript):
+    """The exclusion rule's findings for a trigger run, which exclude it. The
+    follow-up quote requirement is waived: the results of calls whose
+    arguments are hidden are checked instead."""
+    return [v for v in violations(transcript, quotes=None, own_branch=None, start_branch=task.get("branch"))
+            if v["rule"] != "hidden calls not accounted for"]
+
+
 def to_stop(t, task, transcript, finished=False):
-    """Whether the orchestrator should stop a running agent now, and why."""
-    names = list(dict.fromkeys([t["skill"], *([t["router"]] if t.get("router") else []), *t.get("stack", []), *t["decoys"]]))
-    events = timeline(transcript, names)
+    """Whether the orchestrator should stop a running agent now, and why. A run
+    the exclusion rule excludes stops at once."""
+    names, guarded = _watched(t)
+    events = timeline(transcript, names, guarded)
     r = run_end(t, task["kind"], events, _start_ms(transcript), None, finished)
+    found = exclusion(t, task, transcript)
+    if found:
+        r = {"end": "excluded", "fired": None, "at": len(events), "exclusion": found}
     return r["end"] not in ("running", "handed over"), r
 
 
@@ -429,16 +533,19 @@ def _plain(text):
 
 def score(out_dir, fetch_dirs, rule=None):
     """Fire rates per kind of prompt, each run read up to where the stopping
-    rule ends it (run_end). Runs that hit the limit or asked the user aren't
-    measured; runs still going aren't scored yet. Router and decoy openings are
-    recorded on every row and never count as a fire."""
+    rule ends it (run_end). Runs that hit the limit, asked the user or are
+    excluded aren't measured; runs still going aren't scored yet. A run is
+    excluded when the exclusion rule finds anything in its whole transcript
+    (exclusion()) or it read a stack skill from anywhere but its own checkout.
+    Router and decoy openings are recorded on every row and never count as a
+    fire."""
     out = Path(out_dir)
     t = read_json(out / "tasks.json")
     agents = read_json(out / "agents.json")
     skill, router, decoys, stack = t["skill"], t.get("router"), t["decoys"], t.get("stack", [])
     entry = t.get("setup") == "always_on_line" and skill == t.get("stack_router")
     head = skill if entry else router
-    names = list(dict.fromkeys([skill, *([router] if router else []), *stack, *decoys]))
+    names, guarded = _watched(t)
     index = {}
     for d in fetch_dirs:
         d = Path(d)
@@ -471,10 +578,14 @@ def score(out_dir, fetch_dirs, rule=None):
             probe["passed"] = set(t.get("visible", [skill])) <= set(probe["listed"]) and probe["rule_quoted"] is not False
             probes[task.get("game", "game")] = probe
             continue
-        events = timeline(tr, names)
+        events = timeline(tr, names, guarded)
         finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
         r = run_end(t, task["kind"], events, _start_ms(tr), _end_ms(tr), finished)
-        stop = r["at"] + (r["end"] not in ("limit", "running", "handed over"))
+        found = exclusion(t, task, tr) + [{"rule": "stack skill read from elsewhere", "tool": e["tool"], "text": n}
+                                          for e in events for n in e["elsewhere"]]
+        if found:
+            r = {"end": "excluded", "fired": None, "at": r["at"], "ended_as": r["end"], "exclusion": found}
+        stop = r["at"] + (r.get("ended_as", r["end"]) not in ("limit", "running", "handed over"))
         order = [n for e in events[:stop] for n in e["opened"]]
         opened_by = {n: e["tool"] for e in events[:stop] for n in e["opened"]}
         later = [n for e in events[stop:] for n in e["opened"]]
@@ -512,6 +623,7 @@ def score(out_dir, fetch_dirs, rule=None):
            "scored_as": "router with the line" if entry else "own folder", "branches": t.get("branches"),
            "probes": probes, "setup_seen": all(p["passed"] for p in probes.values()) if probes else None,
            "summary": summary, "rows": rows, "limit_hits": [r["id"] for r in rows if r.get("end") == "limit"],
+           "excluded": [r["id"] for r in rows if r.get("end") == "excluded"],
            "missing": [r["id"] for r in rows if r["status"] == "missing"],
            "not_run": [r["id"] for r in rows if r["status"] == "not_run"],
            "running": [r["id"] for r in rows if r["status"] == "running"]}

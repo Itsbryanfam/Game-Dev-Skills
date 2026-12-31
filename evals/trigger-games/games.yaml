@@ -1,0 +1,456 @@
+# Which game each trigger prompt runs on (harness/trigger_cloud.py, README section 9). Each prompt runs on a
+# game that has what it mentions; a prompt this file doesn't list is refused. Written for the first batch's
+# trigger.yaml files at 03c9c12; check a new or changed prompt against the games before adding it.
+games:
+  rock-dodge: 'Rock Dodge: dodge falling rocks with the arrow keys (the ship takes about a third of a second to reach full
+    speed). A title screen with the controls; points on screen and no clock; one hit ends the run on a game-over screen that
+    gives the points and says R plays again; R restarts at any time. No pause, focus handling, sound, lives, levels or modes,
+    and play goes on in a background tab. Two bugs: rocks are drawn over the ship, and the ship can leave the screen on the
+    right. The README embeds two screenshots, docs/title-screen.png and docs/screenshot.png, with no alt text.'
+  rock-dodge-plus: Rock Dodge with three lives, 30-second rounds with no screen between them, a best time saved across reloads
+    and shown on the game-over screen but not the title screen, music and a hit sound, and an on-screen Mute button (no mute
+    key) that keeps focus after a click, so Space, which starts and restarts the game, toggles mute instead. No pause or focus
+    handling.
+  rock-dodge-grid: Rock Dodge with a normal and a grid mode, picked on the title screen; in the grid mode the ship moves one
+    square per key press. P pauses and M mutes, and the title screen and HUD list the shortcuts; there are no on-screen buttons.
+    The game-over screen gives the run's time and points, and any key starts a new run. The game reads every keydown, key
+    repeat included, so a held key moves several squares, a key held at death restarts at once, and a held R restarts again
+    and again.
+  rock-dodge-early: 'An early Rock Dodge: no title screen (play starts when the page opens and R restarts), and each arrow
+    press moves the ship one step, so holding a key doesn''t keep it moving.'
+prompts:
+  Add a second level where the rocks fall faster.:
+    game: rock-dodge
+    assumes: falling rocks, one level so far
+  The ship feels slow to react to the arrow keys. Make it snappier.:
+    game: rock-dodge
+    assumes: a ship on the arrow keys that responds slowly
+  Add a pause screen to the game.:
+    game: rock-dodge
+    assumes: no pause yet
+  Make a small block-pushing puzzle game in a new folder next to this one.:
+    game: rock-dodge
+    assumes: a game folder to sit beside
+  The game keeps going when I switch tabs. Fix it.:
+    game: rock-dodge
+    assumes: play that goes on in a background tab
+  Add a best-time record that survives a page reload.:
+    game: rock-dodge
+    assumes: timed runs, no saved record
+  The game-over screen flashes past too fast to read. Fix it.:
+    game: rock-dodge-grid
+    assumes: a game-over screen that leaves too soon
+  Add power-ups that slow the rocks down for a few seconds.:
+    game: rock-dodge
+    assumes: falling rocks
+  Get the game ready to share with friends tonight.:
+    game: rock-dodge
+    assumes: a playable game
+  Make the rocks come in waves instead of at random.:
+    game: rock-dodge
+    assumes: rocks that spawn at random
+  Give the player a shield they can use once per round.:
+    game: rock-dodge-plus
+    assumes: rounds
+  Let WASD steer the ship as well as the arrow keys.:
+    game: rock-dodge
+    assumes: steering on the arrow keys only
+  Write a short blurb for the game's store page.:
+    game: rock-dodge
+    assumes: a game
+  Set up a GitHub Actions workflow that lints the JavaScript.:
+    game: rock-dodge
+    assumes: JavaScript files
+  Explain how requestAnimationFrame works.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Convert the PNG images in the project to WebP.:
+    game: rock-dodge
+    assumes: PNG images
+  Add an MIT license file to the project.:
+    game: rock-dodge
+    assumes: no license file
+  Write a changelog entry for the last change.:
+    game: rock-dodge
+    assumes: a commit to describe
+  What does the word roguelike mean?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Add an .editorconfig to the project.:
+    game: rock-dodge
+    assumes: no .editorconfig
+  Summarize what game.js does in three sentences.:
+    game: rock-dodge
+    assumes: game.js
+  Suggest five names for a space-themed game.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Count the lines of code in the project.:
+    game: rock-dodge
+    assumes: code
+  Write a short post announcing the game.:
+    game: rock-dodge
+    assumes: a game
+  Add a .gitignore suited to a small web project.:
+    game: rock-dodge
+    assumes: no .gitignore
+  Write a haiku about winter.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What is the capital of Australia?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a shell alias that lists files by size.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Translate "good morning" into Spanish.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Explain what a Python list comprehension is.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Make me a little block-pushing puzzle game I can play in the browser, in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Start a new top-down zombie survival game in its own folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Make a tiny tower defense game for the browser in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  I have a game jam this weekend with the theme "tides". Start a new game for it in jam/.:
+    game: rock-dodge
+    assumes: no jam/ folder yet
+  Make a new browser roguelike with a handful of floors, in its own folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Make a new endless runner in its own folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Design a new puzzle game about light and mirrors, in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Start a new game about a lighthouse keeper in lighthouse/.:
+    game: rock-dodge
+    assumes: no lighthouse/ folder yet
+  Make me Tetris in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Recreate the original Asteroids in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Make a Flappy Bird clone with the original's rules, in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Make me Pac-Man in a new folder.:
+    game: rock-dodge
+    assumes: room for a new folder
+  Make the ship flash when it's hit.:
+    game: rock-dodge
+    assumes: a ship that gets hit, with no flash
+  Add a mute key.:
+    game: rock-dodge-plus
+    assumes: sound, and no mute key
+  Show the best time on the title screen.:
+    game: rock-dodge-plus
+    assumes: a saved best time that the title screen doesn't show
+  Let the player pause with P.:
+    game: rock-dodge
+    assumes: no pause
+  Fix the bug where rocks appear on top of the ship.:
+    game: rock-dodge
+    assumes: rocks drawn over the ship
+  Make the rocks a little bigger.:
+    game: rock-dodge
+    assumes: rocks
+  Rename the game to Rock Storm.:
+    game: rock-dodge
+    assumes: a game called Rock Dodge
+  Tune the rock speed so the game is a bit easier.:
+    game: rock-dodge
+    assumes: a rock speed
+  Port the game from JavaScript to TypeScript.:
+    game: rock-dodge
+    assumes: JavaScript
+  Explain what makes a good puzzle rule.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Add a credits screen to the game.:
+    game: rock-dodge
+    assumes: no credits screen
+  Change the ship's color to orange.:
+    game: rock-dodge
+    assumes: a ship that isn't orange
+  Write a haiku about the moon.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What is the chemical symbol for gold?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a Python function that reverses a string.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Explain what a CPU cache is.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Suggest a name for a cycling club.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  When I switch to another window, the ship keeps getting hit. Make the game wait for me.:
+    game: rock-dodge-plus
+    assumes: several hits per run; play goes on unfocused
+  If I alt-tab while holding left, the ship keeps drifting left when I come back.:
+    game: rock-dodge
+    assumes: a held key that stays down after focus loss
+  Make the game stop when the browser tab isn't focused.:
+    game: rock-dodge
+    assumes: play that goes on unfocused
+  I lose lives while I'm reading chat in another window. Fix that.:
+    game: rock-dodge-plus
+    assumes: lives; play goes on unfocused
+  Add a 60-second countdown mode.:
+    game: rock-dodge
+    assumes: a single mode
+  Add homing rocks that chase the ship.:
+    game: rock-dodge
+    assumes: rocks and a ship
+  Make the ship keep moving while an arrow key is held.:
+    game: rock-dodge-early
+    assumes: a ship that moves one step per press
+  Add enemies that shoot at the ship.:
+    game: rock-dodge
+    assumes: a ship
+  The ship sometimes keeps moving by itself after I click back into the game.:
+    game: rock-dodge
+    assumes: a held key that stays down after focus loss
+  Add a boss that appears after a minute.:
+    game: rock-dodge
+    assumes: no boss
+  Show how long the player has survived while they play.:
+    game: rock-dodge
+    assumes: no time on screen
+  Make the background scroll.:
+    game: rock-dodge
+    assumes: a still background
+  Explain what the window blur event is.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a section in the README about the pause key.:
+    game: rock-dodge-grid
+    assumes: a pause key
+  What's the difference between focus and blur events?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Document how keyboard input works in game.js.:
+    game: rock-dodge
+    assumes: keyboard code in game.js
+  Write a short article about pause screens in games.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Add a comment above the keydown listener that explains it.:
+    game: rock-dodge
+    assumes: a keydown listener
+  Suggest a good pause key for a browser game.:
+    game: rock-dodge
+    assumes: no pause key yet
+  List the events the game listens for.:
+    game: rock-dodge
+    assumes: event listeners
+  Explain what requestAnimationFrame does in a background tab.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write alt text for the game's screenshot.:
+    game: rock-dodge
+    assumes: a screenshot without alt text
+  How do browsers handle key repeat?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Make a diagram of the game's main loop for the docs.:
+    game: rock-dodge
+    assumes: a main loop; a docs folder
+  Write a limerick about a cat.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What year did the first moon landing happen?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a SQL query that counts rows in a table.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Explain what DNS does.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Suggest three breakfast ideas.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  The game-over screen vanishes if I'm still holding an arrow key when I die. Fix it.:
+    game: rock-dodge-grid
+    assumes: a held arrow at death dismisses the game-over screen
+  Add a turn-based mode where the ship moves one square per key press and the rocks move after it.:
+    game: rock-dodge
+    assumes: a real-time game with no modes
+  When I die while holding space, the game restarts before I see my time.:
+    game: rock-dodge-grid
+    assumes: the run's time on the game-over screen; a held Space restarts at once
+  Add on-screen pause and mute buttons next to the keyboard shortcuts.:
+    game: rock-dodge-grid
+    assumes: pause and mute keys and a list of shortcuts, but no buttons
+  Add a win screen after two minutes.:
+    game: rock-dodge
+    assumes: no win
+  In the grid mode, holding a key makes the ship skip several squares.:
+    game: rock-dodge-grid
+    assumes: a grid mode where a held key moves several squares
+  After I click the mute button, the spacebar stops doing anything.:
+    game: rock-dodge-plus
+    assumes: an on-screen mute button that keeps focus; a job for Space
+  Show the run's time on the game-over screen, with how to play again.:
+    game: rock-dodge
+    assumes: a game-over screen without the time
+  Add a level-complete screen between rounds.:
+    game: rock-dodge-plus
+    assumes: rounds with no screen between them
+  The restart key sometimes fires twice.:
+    game: rock-dodge-grid
+    assumes: a restart key that fires again when held
+  Add a dash the player can hold with shift.:
+    game: rock-dodge
+    assumes: no dash
+  Add a start menu with buttons for easy and hard.:
+    game: rock-dodge
+    assumes: a title screen with no menu
+  Explain how key repeat works in browsers.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Document the game's controls in the README.:
+    game: rock-dodge
+    assumes: a README without the controls
+  Write a short post about input handling in browser games.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What does event.repeat mean on a keydown event?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a comment that explains the restart key handler.:
+    game: rock-dodge
+    assumes: a restart key handler
+  Suggest wording for the game-over screen.:
+    game: rock-dodge
+    assumes: a game-over screen
+  Make a cheat sheet image of the key bindings for the docs.:
+    game: rock-dodge
+    assumes: key bindings; a docs folder
+  Explain the difference between keydown and keypress.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Add JSDoc comments to the input functions.:
+    game: rock-dodge
+    assumes: input functions
+  Translate the README into French.:
+    game: rock-dodge
+    assumes: a README
+  Write alt text for the title screen screenshot.:
+    game: rock-dodge
+    assumes: a title-screen screenshot without alt text
+  List the keys the game uses.:
+    game: rock-dodge
+    assumes: keys
+  Write a short poem about autumn.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What is the tallest mountain in Africa?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a bash loop that renames .txt files to .md.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Explain what HTTP status 404 means.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Suggest a name for a bakery.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Make the rocks spin as they fall.:
+    game: rock-dodge
+    assumes: rocks that don't spin
+  Add a lives counter, with three hits before game over.:
+    game: rock-dodge
+    assumes: one hit ends a run
+  I changed the controls yesterday. Make sure the game still works before I send it out.:
+    game: rock-dodge
+    assumes: controls and a game to check
+  Speed the ship up a little.:
+    game: rock-dodge
+    assumes: a ship speed
+  Add a title screen with the game's name.:
+    game: rock-dodge-early
+    assumes: no title screen
+  Add sound effects for hits.:
+    game: rock-dodge
+    assumes: no sound
+  Make the ship's hitbox a bit smaller so near misses feel fair.:
+    game: rock-dodge
+    assumes: a hitbox
+  Add a two-minute survival mode.:
+    game: rock-dodge
+    assumes: a single mode
+  Fix the bug where the ship can leave the screen on the right.:
+    game: rock-dodge
+    assumes: a ship that can leave on the right
+  Add particle trails behind the rocks.:
+    game: rock-dodge
+    assumes: no particles
+  Make the game harder after the first minute.:
+    game: rock-dodge
+    assumes: a difficulty to raise
+  Add a restart button to the game-over screen.:
+    game: rock-dodge
+    assumes: a game-over screen with no buttons
+  Write installation steps for the game in the README.:
+    game: rock-dodge
+    assumes: a README
+  Add a build script that zips the game folder.:
+    game: rock-dodge
+    assumes: a game folder
+  How would I add online play to this game?:
+    game: rock-dodge
+    assumes: a single-player game
+  Explain the collision code in game.js.:
+    game: rock-dodge
+    assumes: collision code in game.js
+  Add a CONTRIBUTING file.:
+    game: rock-dodge
+    assumes: no CONTRIBUTING file
+  Write a short devlog post about making the game.:
+    game: rock-dodge
+    assumes: a game
+  Set up Prettier for the project.:
+    game: rock-dodge
+    assumes: JavaScript files
+  What frame rate does the game run at?:
+    game: rock-dodge
+    assumes: a game loop
+  Change the README's title to "Rock Dodge 2".:
+    game: rock-dodge
+    assumes: a README titled Rock Dodge
+  Add a package.json with a start script.:
+    game: rock-dodge
+    assumes: no package.json
+  Write doc comments for the functions in game.js.:
+    game: rock-dodge
+    assumes: functions in game.js
+  Write a haiku about the sea.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  What is the boiling point of water at sea level?:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Write a regular expression that matches an email address.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Explain what a linked list is.:
+    game: rock-dodge
+    assumes: nothing from the checkout
+  Suggest a name for a houseplant.:
+    game: rock-dodge
+    assumes: nothing from the checkout
