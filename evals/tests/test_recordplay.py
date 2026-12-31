@@ -65,19 +65,20 @@ def builds_file(tmp_path, ids=("job1", "job2")):
 
 
 def test_plan_gives_each_build_one_playthrough_by_the_recording_family(tmp_path, agent_play):
-    st = recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx")
+    st = recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx", "31e4aed")
     assert agent_play["plan"]["families"] == ("anthropic",) and agent_play["plan"]["suffix"] == "-xxxx"
     assert agent_play["plan"]["pairs"] == [{"id": "job1", "a": "games/job1", "b": "games/job1"},
                                            {"id": "job2", "a": "games/job2", "b": "games/job2"}]
     assert Path(agent_play["plan"]["pairs_path"]).parent == tmp_path, "relative folders resolve beside BUILDS.json"
     assert st["recording"]["instructions_sha256"] == recordplay.instructions_sha256()
-    assert read_json(tmp_path / "run" / "state.json")["recording"]["family"] == "anthropic"
+    rec = read_json(tmp_path / "run" / "state.json")["recording"]
+    assert rec["family"] == "anthropic" and rec["agent_play_commit"] == "31e4aed"
     with pytest.raises(SystemExit):
-        recordplay.plan(builds_file(tmp_path, ("same", "same")), tmp_path / "run2", "-xxxx")
+        recordplay.plan(builds_file(tmp_path, ("same", "same")), tmp_path / "run2", "-xxxx", "31e4aed")
 
 
 def test_jobs_swap_only_the_rules_in_agent_plays_prompt(tmp_path, agent_play):
-    recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx")
+    recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx", "31e4aed")
     out = recordplay.jobs(tmp_path / "run")
     want = f"RULE\n\nHand in on cursor/hand-t1-1a-xxxx.\n\n{recordplay.rules_text()}\nNotes."
     assert out[0]["prompt"] == want and agent_play["jobs"] == "/repo"
@@ -88,7 +89,7 @@ def test_jobs_swap_only_the_rules_in_agent_plays_prompt(tmp_path, agent_play):
 
 
 def test_a_run_keeps_the_instructions_it_was_planned_with(tmp_path, agent_play, monkeypatch):
-    recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx")
+    recordplay.plan(builds_file(tmp_path), tmp_path / "run", "-xxxx", "31e4aed")
     monkeypatch.setattr(recordplay, "RULES", recordplay.RULES.replace("about 10 commands", "about 20 commands"))
     with pytest.raises(SystemExit, match="instructions changed"):
         recordplay.jobs(tmp_path / "run")

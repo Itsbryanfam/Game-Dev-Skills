@@ -51,7 +51,7 @@ Checked by the approver from `ownrule.summarize` (validity: does the question fi
 
 ## The grouping step
 
-`GROUPING.md`, `sameness.make_grouping_sets`. Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store (an earlier judge's largest group ran from 2 to 6 of 12, so sets on both sides of a quarter), and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which two pairs share a rule). The check's grouper and the three references each group all 12 sets in one session.
+`GROUPING.md`, `sameness.make_grouping_sets`. Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store (an earlier judge's largest group ran from 2 to 6 of 12, so sets on both sides of a quarter), and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which two pairs share a rule). The check's grouper and the three references group the 10 plan sets first, and the two sample sets once the check labeller has written their sentences: two short sessions each.
 
 - A pair of sentences is "same" when at least two references group it together. The check agrees with that on at least 85% of same pairs and of different pairs, counted apart (`sameness.pair_agreement`), and at least two references reach 80% on both.
 - On the 10 sets of 12, the check's grouping and the references' majority give the same answer to "is the most common rule in more than a quarter?" on at least 9.
@@ -75,6 +75,6 @@ Waiting:
 1. The pilot's no-skill builds, collected and played.
 2. Skill harness validity's review of the check, then the coordinator's go-ahead before any recording player, labeller or grouper starts.
 
-Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); one recording run for the 56 games (`python -m harness.recordplay`); names hidden; label sets made and pushed; 24 labelling sessions and 4 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
+Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); one recording run for the 56 games (`python -m harness.recordplay`); names hidden; label sets made and pushed; 24 labelling sessions and 8 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
 
-Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 4 short sessions.
+Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 8 short sessions.

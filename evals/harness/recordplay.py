@@ -4,7 +4,7 @@ told to see as much of the game as it can, on agent play's driver and run
 steps, unchanged: harness/panel_cmd.py, playkit.py, players.py and panel.py of
 the agent-play branch, as of its commit 30499ac.
 
-  plan     --builds BUILDS.json --run RUN --suffix=-xxxx   load-check every build; one playthrough each
+  plan     --builds BUILDS.json --run RUN --suffix=-xxxx --agent-play-commit SHA   load-check every build; one playthrough each
   jobs     --run RUN              the parts ready to start, with the recording player's prompt
   record   --run RUN --out DIR    a recording of each finished playthrough (harness/ownrule.py)
 
@@ -94,9 +94,18 @@ def prompt(cfg):
     return theirs.replace(ours, rules_text())
 
 
-def plan(builds_path, run, suffix, family=FAMILY, workers=3):
+def _head(repo):
+    import subprocess
+
+    r = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
+def plan(builds_path, run, suffix, agent_play_commit, family=FAMILY, workers=3):
     """Agent play's plan, for one family, on BUILDS.json's builds each paired
-    with itself (written beside BUILDS.json, so relative folders resolve)."""
+    with itself (written beside BUILDS.json, so relative folders resolve). The
+    run's state records the agent-play commit its code came from and the
+    commit the harness ran from."""
     from . import panel_cmd as pc
 
     builds_path = Path(builds_path).resolve()
@@ -107,7 +116,8 @@ def plan(builds_path, run, suffix, family=FAMILY, workers=3):
     pairs = builds_path.with_name(builds_path.stem + ".pairs.json")
     write_json(pairs, {"pairs": [{"id": b["id"], "a": b["build"], "b": b["build"]} for b in builds]})
     st = pc.plan(pairs, run, suffix, families=(family,), workers=workers)
-    st["recording"] = {"family": family, "instructions_sha256": instructions_sha256(), "builds": str(builds_path)}
+    st["recording"] = {"family": family, "instructions_sha256": instructions_sha256(), "builds": str(builds_path),
+                       "agent_play_commit": agent_play_commit, "harness_commit": _head(pc.REPO)}
     pc.save_state(run, st)
     return st
 
@@ -154,6 +164,7 @@ def main(argv=None):
     p.add_argument("--builds", required=True)
     p.add_argument("--run", required=True)
     p.add_argument("--suffix", required=True)
+    p.add_argument("--agent-play-commit", required=True, help="the agent-play commit this branch's agent-play code came from")
     p.add_argument("--workers", type=int, default=3)
     p = sub.add_parser("jobs")
     p.add_argument("--run", required=True)
@@ -162,7 +173,7 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     if a.op == "plan":
-        st = plan(a.builds, a.run, a.suffix, workers=a.workers)
+        st = plan(a.builds, a.run, a.suffix, a.agent_play_commit, workers=a.workers)
         print(f"{len(st['sessions'])} playthroughs planned; {sum(1 for b in st['builds'].values() if not b['load_check']['ok'])} "
               "builds failed the load check")
     elif a.op == "jobs":
