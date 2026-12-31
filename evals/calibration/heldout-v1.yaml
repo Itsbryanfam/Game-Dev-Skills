@@ -1,8 +1,10 @@
 # Held-out test of the agent-play set-up: do three agent players' summed
 # scores pick the game people rated higher? Fixed before any player runs. Its
 # result is keyed to one set-up (harness/panel.py, setup_config): the same
-# player models, reasoning, budgets, pick bar, driver files and player
-# instructions. Any change to those is a new set-up that needs a new test.
+# player models, reasoning, budgets, pick bar, driver files, player
+# instructions and play protocol (load check, replacements, exclusion, when a
+# part follows, which score counts). Any change to those is a new set-up that
+# needs a new test.
 id: heldout-v1
 written: 2026-12-31
 

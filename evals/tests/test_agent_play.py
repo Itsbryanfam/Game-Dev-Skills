@@ -147,6 +147,16 @@ def test_the_setup_id_covers_the_whole_player_prompt(monkeypatch):
     assert P.setup_config()["id"] != before
 
 
+def test_the_setup_id_covers_the_play_protocol(monkeypatch):
+    before = P.setup_config()["id"]
+    monkeypatch.setattr(panel_cmd, "MAX_ATTEMPTS", panel_cmd.MAX_ATTEMPTS + 1)
+    assert P.setup_config()["id"] != before
+    monkeypatch.undo()
+    assert P.setup_config()["id"] == before
+    monkeypatch.setattr(panel_cmd, "final_score", lambda s: (None, None))
+    assert P.setup_config()["id"] != before
+
+
 def test_a_calibration_set_records_its_result(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setenv("HARNESS_BRANCH_SUFFIX", "-b3d2")
