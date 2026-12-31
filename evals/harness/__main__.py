@@ -11,6 +11,7 @@
   judge-api EXP --out DIR --backend B --model M   run the judge through an API
   judge-collect EXP --out DIR   map verdicts back to comparisons
   human     EXP --out DIR --comparisons a,b [--serve]   human A/B session
+  recompute EXP --out DIR       recompute every play's metrics from its stored capture
   analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
   panel     --a BUILD --b BUILD --brief BRIEF --engine E --out DIR [--players ...] [--models ...] [--via api|dispatch]
@@ -151,6 +152,17 @@ def main(argv=None):
         print(f"session {sid}: {n} pairs; skipped {len(skipped)}")
         if a.serve:
             human.serve(exp, sid, port=a.port)
+    elif cmd == "recompute":
+        from concurrent.futures import ProcessPoolExecutor
+
+        jobs = [j for j in exp.jobs() if (exp.out / "plays" / j["id"] / "events.jsonl").exists()]
+        with ProcessPoolExecutor(max_workers=a.workers) as pool:
+            res = list(pool.map(_recompute_one, [(str(exp.spec_path), str(exp.out), j) for j in jobs]))
+        changed = [r for r in res if r["diffs"]]
+        for r in changed:
+            print(r["job"], r["arm"], json.dumps(r["diffs"]))
+        print(f"recomputed {len(res)} plays from their stored captures; {len(changed)} changed "
+              f"(previous values kept in metrics.before-recompute.json)")
     elif cmd == "analyze":
         from . import verdict
 
@@ -166,6 +178,24 @@ def main(argv=None):
         print(md)
     else:
         sys.exit(f"unknown command {cmd}")
+
+
+def _recompute_one(args):
+    from . import metrics as metrics_mod
+    from .util import read_json, write_json
+
+    spec_path, out, job = args
+    exp = Experiment(spec_path, out)
+    pd = exp.out / "plays" / job["id"]
+    old = read_json(pd / "metrics.json") if (pd / "metrics.json").exists() else {}
+    keep = pd / "metrics.before-recompute.json"
+    if old and not keep.exists():
+        write_json(keep, old)
+    before = read_json(keep) if keep.exists() else old
+    new = metrics_mod.compute(pd, exp.cell(job)["brief_obj"], read_json(pd / "compiled_plan.json"))
+    diffs = {k: [before.get(k), new.get(k)] for k in sorted(set(before) | set(new))
+             if not k.startswith("_") and before.get(k) != new.get(k)}
+    return {"job": job["id"], "arm": job["arm"], "diffs": diffs}
 
 
 if __name__ == "__main__":

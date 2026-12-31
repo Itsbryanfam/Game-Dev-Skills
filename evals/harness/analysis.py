@@ -6,6 +6,7 @@ still shown to judges.
 """
 
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -147,7 +148,19 @@ def failure_effect(exp, comp, rows, check, conf=0.90):
     only_x = sum(1 for a, b in pairs if a == 1 and b == 0)
     only_y = sum(1 for a, b in pairs if a == 0 and b == 1)
     eff = stats.newcombe_paired(both, only_x, only_y, len(pairs) - both - only_x - only_y, conf=conf)
-    eff["unobserved"] = sum(1 for a, b in zip(xs, ys) if a is None or b is None)
+    dropped = []
+    for i, a, b in zip(inst, xs, ys):
+        if a is None or b is None:
+            which = [j for j, v in ((i["x"], a), (i["y"], b)) if v is None]
+            dropped.append({"x": i["x"], "y": i["y"], "unobserved_in": which,
+                            "launch_ok": {j: rows[j]["metrics"].get("launch_ok") for j in which}})
+    eff["unobserved"] = len(dropped)
+    eff["dropped"] = dropped
+    eff["pairs_planned"] = len(inst)
+    if dropped:
+        print(f"WARNING: {comp.get('id', comp)}: {len(dropped)} of {len(inst)} pairs left out of the {check['metric']} check "
+              f"because it could not be computed for {', '.join(j for d in dropped for j in d['unobserved_in'])}",
+              file=sys.stderr)
     return eff
 
 

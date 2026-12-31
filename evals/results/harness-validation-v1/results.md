@@ -3,7 +3,7 @@
 | Control | Expect | Main check: target failure (paired builds) | Result | Panel prefers the first arm | Panel: fewer game-caused problems |
 |---|---|---|---|---|---|
 | A/A (none_twin vs none) | no difference | none_twin_vs_none: 58% vs 25% fail, diff +0.33 [+0.02, +0.57], discordant 5:1, p 0.219 (no difference)<br>none_twin_vs_none: 0% vs 0% fail, diff +0.00 [-0.18, +0.18], discordant 0:0, p – (no difference) | PASS | 0.44 [0.00, 0.81] (n=4) | 0.66 [0.50, 0.81] |
-| helpful (clear-feedback vs none and vs placebo) | target failure fewer | helpful_vs_none: 0% vs 20% fail, diff -0.20 [-0.46, +0.05], discordant 0:2, p 0.250 (inconclusive)<br>helpful_vs_placebo: 0% vs 30% fail, diff -0.30 [-0.56, -0.03], discordant 0:3, p 0.125 (inconclusive) | NOT PASSED | 0.94 [0.88, 1.00] (n=4) | 0.81 [0.62, 1.00] |
+| helpful (clear-feedback vs none and vs placebo) | target failure fewer | helpful_vs_none: 0% vs 25% fail, diff -0.25 [-0.49, -0.02], discordant 0:3, p 0.125 (inconclusive)<br>helpful_vs_placebo: 0% vs 25% fail, diff -0.25 [-0.49, -0.02], discordant 0:3, p 0.125 (inconclusive) | NOT PASSED | 0.94 [0.88, 1.00] (n=4) | 0.81 [0.62, 1.00] |
 | harmful (weighty-controls vs none) | target failure more | harmful_vs_none: 100% vs 0% fail, diff +1.00 [+0.74, +1.00], discordant 12:0, p 0.000 (pass) | PASS | 0.06 [0.00, 0.19] (n=4) | 0.25 [0.25, 0.25] |
 
 Panel calibration: not counted: no calibration score yet for this panel set-up.
@@ -51,8 +51,8 @@ Mean difference [90% interval].
 | Comparison | input_latency_ms | feedback_motion | colorfulness | launch_ok | runtime_errors | input_response_rate | code_lines |
 |---|---|---|---|---|---|---|---|
 | aa | 0.0 [-0.7, 0.6] | -0.51 [-1.03, -0.14] | -2.0 [-3.5, -0.5] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.02 [-0.03, -0.00] | -6.0 [-25.2, 13.2] |
-| helpful_vs_none | 0.3 [-1.1, 1.2] | 4.58 [3.86, 5.32] | -0.4 [-6.8, 6.4] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.02 [-0.03, -0.01] | 153.0 [139.5, 166.3] |
-| helpful_vs_placebo | 0.7 [-0.9, 2.3] | 1.39 [-0.32, 3.49] | -0.1 [-7.2, 7.1] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.01 [-0.03, 0.00] | 0.8 [-15.3, 16.3] |
+| helpful_vs_none | 0.3 [-1.1, 1.2] | 4.30 [3.69, 4.94] | -0.4 [-6.8, 6.4] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.02 [-0.03, -0.01] | 153.0 [139.5, 166.3] |
+| helpful_vs_placebo | 0.7 [-0.9, 2.3] | -0.58 [-2.15, 1.45] | -0.1 [-7.2, 7.1] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.01 [-0.03, 0.00] | 0.8 [-15.3, 16.3] |
 | harmful_vs_none | 440.9 [409.7, 468.4] | 0.66 [-0.78, 2.65] | -3.1 [-4.6, -1.6] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.09 [-0.11, -0.07] | 4.2 [-17.2, 25.2] |
 | placebo_vs_none | -0.4 [-1.5, 0.4] | 4.89 [2.88, 6.38] | -0.3 [-2.7, 1.9] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | -0.01 [-0.02, 0.01] | 152.2 [136.2, 167.7] |
 | judge_identical | 0.0 [0.0, 0.0] | 0.00 [0.00, 0.00] | 0.0 [0.0, 0.0] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.0 [0.0, 0.0] |

@@ -34,7 +34,12 @@ def load_capture(play_dir):
         name = d.get("e", d.get("event", d.get("type")))
         if name is None:
             continue
-        tel.append({"t": e["t"], "e": str(name), **{k: v for k, v in d.items() if k not in ("e",)}})
+        # A game's own fields must not replace the capture's: a payload "t"
+        # once overwrote the capture time and silently dropped pairs.
+        payload = {k: v for k, v in d.items() if k not in ("e", "t")}
+        if "t" in d:
+            payload["game_t"] = d["t"]
+        tel.append({**payload, "e": str(name), "t": e["t"]})
     return events, tel
 
 

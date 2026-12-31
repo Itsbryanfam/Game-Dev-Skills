@@ -8,7 +8,7 @@ from harness import judge, stats
 from harness.arms import build_arms
 from harness.experiment import Experiment, blinding_violations
 from harness.inputplan import compile_plan, held_keys_at
-from harness.metrics import fn_restart_ok, fn_survival, press_latencies
+from harness.metrics import fn_event_motion, fn_restart_ok, fn_survival, load_capture, press_latencies
 from harness.placebo import make_placebo
 from harness.registry import verify
 from harness.skills import load_skill
@@ -201,6 +201,47 @@ def test_survival_and_restart():
     ctx = {"tel": tel, "duration": 9000, "compiled": compiled}
     assert fn_survival(ctx, {"start": "start", "end": "game_over", "cut_tag": "restart"}) == pytest.approx((2 + 3.95) / 2)
     assert fn_restart_ok(ctx, {"tag": "restart", "event": "start", "within_ms": 1500}) == 1.0
+
+
+def test_payload_time_does_not_replace_capture_time(tmp_path):
+    """A game that logs its own "t" (seconds since start, say) once overwrote
+    the capture time: feedback became unobserved and restarts read as failed."""
+    lines = [
+        {"k": "tel", "t": 1000.0, "raw": json.dumps({"e": "start", "t": 0})},
+        {"k": "tel", "t": 4000.0, "raw": json.dumps({"e": "hit", "t": 3.0, "x": 5})},
+        {"k": "tel", "t": 5050.0, "raw": json.dumps({"event": "start", "t": 0.0})},
+    ]
+    (tmp_path / "events.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    _, tel = load_capture(tmp_path)
+    assert [e["t"] for e in tel] == [1000.0, 4000.0, 5050.0]
+    assert [e.get("game_t") for e in tel] == [0, 3.0, 0.0]
+    assert tel[1]["x"] == 5 and tel[1]["e"] == "hit"
+    compiled = {"events": [{"t": 5000, "code": "KeyR", "down": True, "src": "restart"}], "duration_ms": 9000}
+    ctx = {"tel": tel, "duration": 9000, "compiled": compiled,
+           "motion": [(t, 1.0 if t <= 4000 else 4.0) for t in range(3000, 5000, 33)]}
+    assert fn_restart_ok(ctx, {"tag": "restart", "event": "start", "within_ms": 1500}) == 1.0
+    assert fn_event_motion(ctx, {"events": ["hit"], "window_ms": 600}) == pytest.approx(4.05 / 1.05, rel=0.02)
+
+
+def test_unobserved_pairs_are_reported(capsys):
+    from harness.analysis import failure_effect
+
+    class Exp:
+        spec = {"cells": [{"brief": "b", "engine": "browser"}]}
+
+    check = {"metric": "feedback_motion", "fails_when": ["<", 3.0]}
+    rows = {"x1": {"metrics": {"feedback_motion": 5.0}}, "y1": {"metrics": {"feedback_motion": 1.0}},
+            "x2": {"metrics": {"feedback_motion": None, "launch_ok": 1.0}}, "y2": {"metrics": {"feedback_motion": 1.2}}}
+    import harness.analysis as A
+    orig = A.instances_for
+    A.instances_for = lambda exp, comp: [{"id": "i1", "x": "x1", "y": "y1"}, {"id": "i2", "x": "x2", "y": "y2"}]
+    try:
+        eff = failure_effect(Exp(), {"id": "helpful_vs_none", "a": "x", "b": "y"}, rows, check)
+    finally:
+        A.instances_for = orig
+    assert eff["n"] == 1 and eff["unobserved"] == 1 and eff["pairs_planned"] == 2
+    assert eff["dropped"][0]["unobserved_in"] == ["x2"]
+    assert "1 of 2 pairs left out" in capsys.readouterr().err
 
 
 # ---------- registry ----------

@@ -18,7 +18,9 @@
       "failing_x_only": 5,
       "failing_y_only": 1,
       "mcnemar_p": 0.21875,
-      "unobserved": 0
+      "unobserved": 0,
+      "dropped": [],
+      "pairs_planned": 12
      },
      "p_two_sided": 0.21875,
      "result": "no difference"
@@ -36,7 +38,9 @@
       "failing_x_only": 0,
       "failing_y_only": 0,
       "mcnemar_p": null,
-      "unobserved": 0
+      "unobserved": 0,
+      "dropped": [],
+      "pairs_planned": 12
      },
      "p_two_sided": null,
      "result": "no difference"
@@ -322,34 +326,38 @@
      "check": "a hit or death passes without a visible reaction on screen",
      "comparison": "helpful_vs_none",
      "effect": {
-      "n": 10,
-      "diff": -0.2,
-      "lo": -0.4592148270622213,
-      "hi": 0.050251525299395916,
+      "n": 12,
+      "diff": -0.25,
+      "lo": -0.48734480447444156,
+      "hi": -0.015524393416640386,
       "rate_x": 0.0,
-      "rate_y": 0.2,
+      "rate_y": 0.25,
       "failing_x_only": 0,
-      "failing_y_only": 2,
-      "mcnemar_p": 0.5,
-      "unobserved": 2
+      "failing_y_only": 3,
+      "mcnemar_p": 0.25,
+      "unobserved": 0,
+      "dropped": [],
+      "pairs_planned": 12
      },
-     "p_one_sided": 0.25,
+     "p_one_sided": 0.125,
      "result": "inconclusive"
     },
     {
      "check": "a hit or death passes without a visible reaction on screen",
      "comparison": "helpful_vs_placebo",
      "effect": {
-      "n": 10,
-      "diff": -0.3,
-      "lo": -0.5583070672016714,
-      "hi": -0.025553116133101017,
+      "n": 12,
+      "diff": -0.25,
+      "lo": -0.48734480447444156,
+      "hi": -0.015524393416640386,
       "rate_x": 0.0,
-      "rate_y": 0.3,
+      "rate_y": 0.25,
       "failing_x_only": 0,
       "failing_y_only": 3,
       "mcnemar_p": 0.25,
-      "unobserved": 2
+      "unobserved": 0,
+      "dropped": [],
+      "pairs_planned": 12
      },
      "p_one_sided": 0.125,
      "result": "inconclusive"
@@ -466,22 +474,22 @@
      "mean_y": 0.9609227060707323,
      "p_wilcoxon": 0.0625,
      "guardrail": false,
-     "p_holm": 0.5625,
+     "p_holm": 0.5,
      "moved": false
     },
     "feedback_motion": {
-     "n": 10,
-     "diff": 4.5780462525631975,
-     "lo": 3.857097662476701,
-     "hi": 5.319511709532409,
+     "n": 12,
+     "diff": 4.302671494683895,
+     "lo": 3.6889796367307657,
+     "hi": 4.941669625803659,
      "p": 0.0,
-     "d_z": 1.8261635524130535,
-     "g_av": 2.472857228552354,
-     "mean_x": 6.1119262778401495,
-     "mean_y": 1.5338800252769507,
-     "p_wilcoxon": 0.001953125,
+     "d_z": 1.8130453658278227,
+     "g_av": 2.466391273704989,
+     "mean_x": 5.763471946682121,
+     "mean_y": 1.460800451998227,
+     "p_wilcoxon": 0.00048828125,
      "guardrail": false,
-     "p_holm": 0.01953125,
+     "p_holm": 0.00537109375,
      "moved": true
     },
     "colorfulness": {
@@ -546,17 +554,17 @@
     },
     "restart_ok": {
      "n": 12,
-     "diff": -0.16666666666666666,
-     "lo": -0.3333333333333333,
+     "diff": 0.0,
+     "lo": 0.0,
      "hi": 0.0,
-     "p": 0.1836,
-     "d_z": -0.42817441928883765,
-     "g_av": -0.7966035707699305,
-     "mean_x": 0.8333333333333334,
+     "p": 1.0,
+     "d_z": null,
+     "g_av": null,
+     "mean_x": 1.0,
      "mean_y": 1.0,
-     "p_wilcoxon": 0.5,
+     "p_wilcoxon": null,
      "guardrail": false,
-     "p_holm": 1.0,
+     "p_holm": null,
      "moved": false
     },
     "frame_cost_p99_ms": {
@@ -571,7 +579,7 @@
      "mean_y": 0.2795708333333333,
      "p_wilcoxon": 0.00048828125,
      "guardrail": false,
-     "p_holm": 0.005859375,
+     "p_holm": 0.00537109375,
      "moved": true
     },
     "code_lines": {
@@ -586,7 +594,7 @@
      "mean_y": 278.4166666666667,
      "p_wilcoxon": 0.00048828125,
      "guardrail": false,
-     "p_holm": 0.005859375,
+     "p_holm": 0.00537109375,
      "moved": true
     }
    },
@@ -644,7 +652,9 @@
       "failing_x_only": 12,
       "failing_y_only": 0,
       "mcnemar_p": 0.00048828125,
-      "unobserved": 0
+      "unobserved": 0,
+      "dropped": [],
+      "pairs_planned": 12
      },
      "p_one_sided": 0.000244140625,
      "result": "pass"

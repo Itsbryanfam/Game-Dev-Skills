@@ -23,6 +23,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import buildref
 from .adapters.browser import PROBE_JS, StaticServer, find_chrome
 from .adapters.godot import GODOT, PROBE_DIR, find_project_root
 
@@ -35,77 +36,119 @@ def _tel(raw):
     if not isinstance(d, dict):
         return None
     name = d.get("e", d.get("event", d.get("type")))
-    return None if name is None else {"e": str(name), **{k: v for k, v in d.items() if k != "e"}}
+    if name is None:
+        return None
+    payload = {k: v for k, v in d.items() if k not in ("e", "t")}
+    if "t" in d:
+        payload["game_t"] = d["t"]
+    return {**payload, "e": str(name)}
+
+
+OBSERVE_JS = (
+    "(c) => { const h = window.__harness; if (!h) return null; return {t: h.advance(0), tel: h.tel.slice(c.tel), "
+    "pos: h.pos.slice(-1), nt: h.tel.length, np: h.pos.length, errors: h.errors.slice(c.errors), ne: h.errors.length}; }"
+)
 
 
 class BrowserStepper:
-    def __init__(self, build_dir, brief, seed, work_dir, shot_width=480):
-        self.build_dir = Path(build_dir).resolve()
+    """Plays a local build (served from 127.0.0.1, other hosts blocked) or a web
+    page by URL (network allowed). The probe runs in every frame, so a game
+    inside an iframe is on virtual time too."""
+
+    def __init__(self, build, brief, seed, work_dir, shot_width=480):
+        self.ref = build if isinstance(build, dict) and "kind" in build else buildref.resolve(build)
         self.brief = brief
         self.seed = seed
         self.work = Path(work_dir).resolve()
         self.work.mkdir(parents=True, exist_ok=True)
         self.shot_width = shot_width
         self.n = 0
-        self.cursor = {"tel": 0, "pos": 0, "errors": 0}
+        self.cursors = {}
+        self._server = None
 
     def start(self):
         from playwright.sync_api import sync_playwright
 
-        self._server = StaticServer(self.build_dir).__enter__()
         self._pw = sync_playwright().start()
         args = dict(headless=True, args=["--disable-gpu-compositing", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio"])
         chrome = find_chrome()
         if chrome:
             args["executable_path"] = chrome
         self._browser = self._pw.chromium.launch(**args)
-        w, h = self.brief.viewport
+        w, h = self.ref.get("viewport") or self.brief.viewport
         self._ctx = self._browser.new_context(viewport={"width": w, "height": h})
         self._ctx.add_init_script(f"window.__HARNESS_VIRTUAL = true; window.__HARNESS_SEED = {int(self.seed) % 4294967296};")
         self._ctx.add_init_script(PROBE_JS)
         self.page = self._ctx.new_page()
-        self.page.route("**/*", lambda r: r.continue_() if "127.0.0.1" in r.request.url or r.request.url.startswith("data:") else r.abort())
-        self.page.goto(self._server.url + "/index.html", wait_until="load", timeout=30000)
-        self.page.evaluate("window.__harness.advance(500)")
+        if self.ref["kind"] == "url":
+            url = self.ref["url"]
+        else:
+            self._server = StaticServer(Path(self.ref["path"])).__enter__()
+            self.page.route("**/*", lambda r: r.continue_() if "127.0.0.1" in r.request.url or r.request.url.startswith("data:") else r.abort())
+            url = self._server.url + "/index.html"
+        self.page.goto(url, wait_until="load", timeout=60000)
+        self._advance(500)
+        if self.ref.get("click"):
+            self.page.mouse.click(*self.ref["click"])
+            self._advance(100)
         return self._observe()
+
+    def _advance(self, ms):
+        for f in self.page.frames:
+            try:
+                f.evaluate(f"window.__harness && window.__harness.advance({ms})")
+            except Exception:
+                pass
 
     def step(self, inputs, advance_ms):
         t = 0.0
         for off, code, down in sorted(inputs, key=lambda i: i[0]):
             off = max(0.0, min(float(off), advance_ms))
             if off > t:
-                self.page.evaluate(f"window.__harness.advance({off - t})")
+                self._advance(off - t)
                 t = off
-            if down:
+            if code == "Click":
+                self.page.mouse.click(*down)
+            elif down:
                 self.page.keyboard.down(code)
             else:
                 self.page.keyboard.up(code)
         if advance_ms > t:
-            self.page.evaluate(f"window.__harness.advance({advance_ms - t})")
+            self._advance(advance_ms - t)
         return self._observe()
 
     def _observe(self):
         self.n += 1
-        H = self.page.evaluate(
-            "(c) => { const h = window.__harness; return {t: h.advance(0), tel: h.tel.slice(c.tel), pos: h.pos.slice(-1), "
-            "nt: h.tel.length, np: h.pos.length, errors: h.errors.slice(c.errors), ne: h.errors.length}; }",
-            self.cursor,
-        )
-        self.cursor = {"tel": H["nt"], "pos": H["np"], "errors": H["ne"]}
+        t, pos, tel, errors = None, None, [], []
+        for f in self.page.frames:
+            key = id(f)
+            try:
+                H = f.evaluate(OBSERVE_JS, self.cursors.get(key, {"tel": 0, "pos": 0, "errors": 0}))
+            except Exception:
+                continue
+            if H is None:
+                continue
+            self.cursors[key] = {"tel": H["nt"], "pos": H["np"], "errors": H["ne"]}
+            if t is None or f == self.page.main_frame:
+                t = H["t"]
+            if H["pos"]:
+                pos = H["pos"][-1]
+            tel += H["tel"]
+            errors += H["errors"]
         shot = self.work / f"step-{self.n:03d}.jpg"
         self.page.screenshot(path=str(shot), type="jpeg", quality=70, scale="css")
         _shrink(shot, self.shot_width)
-        pos = H["pos"][-1] if H["pos"] else None
         return {
-            "t": round(H["t"], 1),
+            "t": round(t, 1) if t is not None else None,
             "shot": str(shot),
             "player": {"x": pos[1], "y": pos[2]} if pos else None,
-            "events": [e for e in (_tel(raw) for _, raw in H["tel"]) if e],
-            "errors": [msg for _, msg in H["errors"]],
+            "events": [e for e in (_tel(raw) for _, raw in tel) if e],
+            "errors": [msg for _, msg in errors],
         }
 
     def close(self):
-        for fn in (lambda: self._ctx.close(), lambda: self._browser.close(), lambda: self._pw.stop(), lambda: self._server.__exit__(None, None, None)):
+        server_exit = (lambda: self._server.__exit__(None, None, None)) if self._server else (lambda: None)
+        for fn in (lambda: self._ctx.close(), lambda: self._browser.close(), lambda: self._pw.stop(), server_exit):
             try:
                 fn()
             except Exception:
@@ -250,9 +293,11 @@ def _shrink(path: Path, width):
         pass
 
 
-def open_stepper(engine, build_dir, brief, seed, work_dir):
-    if engine == "browser":
-        return BrowserStepper(build_dir, brief, seed, work_dir)
+def open_stepper(engine, build, brief, seed, work_dir):
+    """build: a folder, a URL, or a fetch spec (see buildref)."""
+    ref = buildref.resolve(build)
+    if ref["kind"] == "url" or engine in ("browser", "web"):
+        return BrowserStepper(ref, brief, seed, work_dir)
     if engine == "godot":
-        return GodotStepper(build_dir, brief, seed, work_dir)
+        return GodotStepper(ref["path"], brief, seed, work_dir)
     raise SystemExit(f"no stepper for engine {engine}")
