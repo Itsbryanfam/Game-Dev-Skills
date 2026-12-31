@@ -1,0 +1,183 @@
+{
+ "setup": "f2e2adad5278",
+ "pairs": {
+  "rock-dodge-none-vs-harmful-r0": {
+   "scores": {
+    "a": {
+     "anthropic": 2,
+     "google": 3,
+     "xai": 4
+    },
+    "b": {
+     "anthropic": 2,
+     "google": 2,
+     "xai": 4
+    }
+   },
+   "sum_a": 9,
+   "sum_b": 8,
+   "pick": null
+  },
+  "flag-hop-none-vs-harmful-r0": {
+   "scores": {
+    "a": {
+     "anthropic": 3,
+     "google": 3,
+     "xai": 4
+    },
+    "b": {
+     "anthropic": 3,
+     "google": 2,
+     "xai": 4
+    }
+   },
+   "sum_a": 10,
+   "sum_b": 9,
+   "pick": null
+  },
+  "depth-jam-a-vs-jam-b": {
+   "scores": {
+    "a": {
+     "anthropic": 3,
+     "google": 4,
+     "xai": 4
+    },
+    "b": {
+     "anthropic": 4,
+     "google": 4,
+     "xai": 4
+    }
+   },
+   "sum_a": 11,
+   "sum_b": 12,
+   "pick": null
+  }
+ },
+ "per_build": {
+  "rock-dodge-none-vs-harmful-r0:a": {
+   "agent_min": 34.7,
+   "parts": 6,
+   "playthroughs": 3
+  },
+  "rock-dodge-none-vs-harmful-r0:b": {
+   "agent_min": 34.0,
+   "parts": 5,
+   "playthroughs": 3
+  },
+  "flag-hop-none-vs-harmful-r0:a": {
+   "agent_min": 10.2,
+   "parts": 3,
+   "playthroughs": 3
+  },
+  "flag-hop-none-vs-harmful-r0:b": {
+   "agent_min": 11.8,
+   "parts": 3,
+   "playthroughs": 3
+  },
+  "depth-jam-a-vs-jam-b:a": {
+   "agent_min": 48.7,
+   "parts": 8,
+   "playthroughs": 3
+  },
+  "depth-jam-a-vs-jam-b:b": {
+   "agent_min": 302.8,
+   "parts": 9,
+   "playthroughs": 3
+  }
+ },
+ "load_check": {
+  "bdce668e7": true,
+  "b100f61b8": true,
+  "bf4b2c28a": true,
+  "bec9edc28": true,
+  "b2e01f8cc": true,
+  "b3eae8d2a": true
+ },
+ "parts": 34,
+ "stands": 34,
+ "excluded": 0,
+ "restores": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.04,
+  0.0,
+  0.01,
+  0.03,
+  0.01,
+  0.12
+ ],
+ "replays": [
+  [
+   true,
+   14.7
+  ],
+  [
+   true,
+   13.5
+  ],
+  [
+   true,
+   16.1
+  ],
+  [
+   true,
+   13.0
+  ],
+  [
+   true,
+   15.5
+  ],
+  [
+   true,
+   14.4
+  ],
+  [
+   true,
+   16.7
+  ],
+  [
+   true,
+   19.8
+  ],
+  [
+   true,
+   14.6
+  ],
+  [
+   true,
+   18.3
+  ],
+  [
+   true,
+   120.1
+  ],
+  [
+   true,
+   206.4
+  ],
+  [
+   true,
+   133.5
+  ],
+  [
+   true,
+   375.3
+  ],
+  [
+   true,
+   84.9
+  ],
+  [
+   true,
+   162.4
+  ]
+ ]
+}

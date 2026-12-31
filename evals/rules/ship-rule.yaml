@@ -21,7 +21,17 @@
 #       labels; control verdicts need an untouched registration; the placebo's
 #       text is hashed and reviewed by meaning; latency decides a skill only once
 #       the position hook agrees with the video.
-version: 5
+#   v6: agent players rebuilt from the calibration pilot (Dec 31). Three
+#       players, one per model family, each play both builds of a pair in one
+#       session and say which one players would rate higher, by a little or a
+#       lot; the pair's summed preference decides, and the panel is gone.
+#       Players get no description of the games; calibration games and
+#       harness builds go through one driver; a player who writes or runs code
+#       of its own is excluded. A skill's prediction says whether it fixes a
+#       failure (players can only block it) or adds taste (players must
+#       prefer it); either way their answers count only after the held-out
+#       test (calibration/heldout-v1.yaml).
+version: 6
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
 target_check:  # 0. before a check can decide anything
@@ -73,21 +83,27 @@ guardrails:  # side effects that can block
 
 side_effects: "every other metric, exact Wilcoxon with Holm across the family; reported, never blocking"
 
-agents_prefer_it:  # 2. stage 2
-  status: "off until the panel set-up has a calibration score"
-  players:
-    families_min: 2
-    skill_levels: [novice, average]
-    virtual_time: true
-    copies: "players and judges get copies that can't be matched to an arm: no source, fresh ids that appear nowhere else"
-  panel:
-    families_min: 2
-    may_not_share_a_family_with: players
-    orders: 2
-    each_build_once_per_session: true
+agent_players:  # 2. stage 2 (harness/panel.py and panel_cmd.py; the driver is players.py, playkit.py, stepper.py)
+  players: {anthropic: claude-sonnet-5-6, google: gemini-4-neon, xai: grok-4.7}  # medium reasoning, one per family, model and its options named at every start; grok-4.7 at its 500k context
+  sees: "two small games that may be alike: no description, controls, brief or theme, nothing about versions or which is better, and nothing that shows which build or arm a game is (builds packed under slot names, ids opaque)"
+  driver: "one browser driver for calibration games and harness builds, Godot builds as web exports, with its own files apart from the stage-1 adapter (stepper.py, players.py, playkit.py, player_probe.js, webexport.py): each page loads on the real clock, then the clock is taken over at a fixed game time; real keyboard and mouse input as typed; at most 3 s of game time per command and nothing moves between commands"
+  load_check: "every build first runs on the driver through metrics' launch check without its response test: it fails when it doesn't load, stays blank, shows an error or loading text, asks for WebGPU, or can't run on the frozen clock, and when its screen never changes after the first keys while the page throws an uncaught error; a screen that only doesn't react to the first keys is played, and marked. A build that fails is not played and counts as a failure"
+  scan: "before play, a pair whose builds' own files name the skill or an arm (panel_cmd.arm_words) is held for the experiment's owner"
+  session: "one fresh agent per pair and family plays Game 1 then Game 2, 45 commands each, one game open at a time; which build is Game 1 is seeded and balanced (two families one way, the third the other, alternating by pair), never set by the arm; each game's process hashes what it loaded, and a session whose slots don't hold their builds is redone"
+  answers: "once both games are closed, with its own notes and each game's last screen in front of it, the player says how players would rate each game overall, 1 (poor) to 5 (excellent), and which game players would rate higher overall, forced, by a little or by a lot; a pick of the lower-rated game is asked back once, naming each game by the player's notes, and both answers are kept, the second counting"
+  pair_result: "each family's preference toward one build is 1 for a little and 2 for a lot; the pair's result is the three summed, and the score sums are reported beside it"
+  never_started: "a session whose player says a game never started or froze has no answer. If one or two families' players say so, their sessions are played again once with a 60 s load on the real clock for that game; if all three do, the game is loaded again with that load and, if it passes, played again; a game that every player still can't start fails"
+  originality: "asked after the pick, in a question the prompt never mentions: which game is more original; reported next to the verdict, never counted"
+  panel: none          # on the calibration pilot a panel reading players' notes added nothing over their own scores
+  video_judge: none    # sessions have no recording path
   pairs_per_comparison: 24
-  role: "veto only: blocks if a calibrated panel significantly prefers the other build (90% upper bound below 0.5)"
-  calibration: "at least 40 same-brief human-rated pairs, agreement at least 0.70, 90% lower bound at least 0.60; keyed on the exact model ids and player set-up"
+  test: "an exact one-sided sign-flip test on each pair's summed preference toward the skill's build (plus or minus 1 or 2 per family; a pair whose preferences cancel to 0 adds nothing), p < 0.05; the score sums are reported beside it. Each batch's controls show whether the players can tell builds apart"
+  kinds:               # prediction.yaml must say `kind: fix` or `kind: taste`
+    fix: "blocked when calibrated players significantly prefer the builds without the skill (reported with the verdict until the players are calibrated)"
+    taste: "ships only when calibrated players significantly prefer the builds with the skill; until the players are calibrated it can look promising but can't ship"
+  fallback: "the single-build set-ups (each build played on its own and scored 1 to 5, over up to three parts that resume by replay, or one part) stay in the harness and its tests; they would need their own held-out test to count"
+  calibration: "the answers count only for the exact set-up (panel.setup_config: models and their options, budgets, driver files, instructions and play protocol), with every session of a run played on it, that passed calibration/heldout-v1.yaml under its sequential rule, on 25 to 50 decisive pairs of games people rated (looks after 25, 30, 35, 40 and 45 pairs, and at 50); the match rate and the look at which the set-up passed are printed next to every verdict"
+  isolation: "as for builders (isolation below), plus: a session whose transcript opens, decodes or searches a game's own files is excluded and redone, and so is one whose player writes or runs code of its own: another language than play.py's commands, a program file, shell logic, or play.py's output read by the shell (panel_cmd.own_code); the prompt tells players to play the game themselves, as a person would, with no code that works out moves or solves it for them. A session whose context was compacted (its transcript doesn't start with its prompt, or holds a message besides the quote follow-up) is excluded and redone too"
 
 holds_up_in_the_stack:  # 3. only for skills that pass stage 1
   adds: "stack_all against stack_minus_skill: the skill's target failure is fewer with it (one-sided exact McNemar, p < 0.05)"
@@ -127,7 +143,7 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
 
 scale:
   stage_1: "builds, automated play, the target check and guardrails"
-  stage_2: "only skills that pass stage 1, and only once the panel is calibrated"
+  stage_2: "only skills that pass stage 1; agent players' scores count only once their set-up has passed the held-out test"
   controls_in_every_batch:
     aa: {pairs: 12, test: "none_twin against none on every check of the batch and the side-effect family, Holm across all of them at family alpha 0.10; pooled across batches for drift"}
     helpful: {power_min: 0.95, check: "a validated target check"}
@@ -136,5 +152,5 @@ scale:
   control_verdicts: "given only for an untouched registration; a held batch's builds may be analysed as a pilot, labelled as one and never pooled with a rerun"
   ledger: "every batch is reported, held and aborted ones included (results/batches.md)"
 
-verdict_shows: [effect on the target failure, placebo against none, missing rate per arm, guardrails, side effects, panel preference with its calibration score once counted, cost per arm, what was not tested]
-cannot_show: "whether people find a game more fun, beyond how well the panel matches existing human ratings"
+verdict_shows: [effect on the target failure, placebo against none, missing rate per arm, guardrails, side effects, agent players' preference with their match rate, cost per arm, what was not tested]
+cannot_show: "whether people find a game more fun, beyond how well agent players match existing human ratings"

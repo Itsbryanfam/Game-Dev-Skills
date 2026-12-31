@@ -38,10 +38,10 @@ class FakeExp:
         return self._jobs
 
 
-def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None, prediction=VALIDATED, seed=1):
+def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None, prediction=VALIDATED, seed=1, kind="fix"):
     """rates: arm -> failure probability on signal cells. Writes metrics.json per job."""
     rng = random.Random(seed)
-    skill = Skill(name="skill-x", description="d", body="b", prediction={"target_failure": prediction})
+    skill = Skill(name="skill-x", description="d", body="b", prediction={"kind": kind, "target_failure": prediction})
     arms = {"none": Arm("none"), "placebo": Arm("placebo"), "skill": Arm("skill", [skill])}
     cells = [{"brief_id": "rd", "engine": "browser", "role": "signal"}, {"brief_id": "neg", "engine": "browser", "role": "negative"}]
     jobs = []
@@ -132,6 +132,35 @@ def test_skill_verdict_is_held_by_exclusions(tmp_path):
                                      "skill": {"runs": 56, "excluded": 8}}
     v = verdict.skill_verdict(exp, "skill")
     assert v["status"] == "held"
+
+
+def test_the_prediction_must_say_fix_or_taste(tmp_path):
+    exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05}, kind=None)
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "refused" and any("fix or taste" in r for r in v["reasons"])
+
+
+def test_a_taste_skill_ships_only_when_calibrated_players_prefer_it(tmp_path):
+    exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05}, kind="taste")
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "does not ship" and any("taste skill" in r for r in v["reasons"])
+    won = {"counted": True, "scored_pairs": 24, "sum_difference": 30, "p_prefers_skill": 0.002, "p_prefers_other": 0.999, "parts": 3}
+    assert verdict.skill_verdict(exp, "skill", agent_play=won)["status"] == "ships"
+    assert verdict.skill_verdict(exp, "skill", agent_play={**won, "counted": False})["status"] == "does not ship"
+    one_part = verdict.skill_verdict(exp, "skill", agent_play={**won, "parts": 1})
+    assert one_part["status"] == "does not ship" and any("session agent-play set-up" in r for r in one_part["reasons"])
+    from harness import panel
+
+    sessions = panel.session_preference([panel.pair_preference({f: 1 for f in panel.FAMILIES})] * 12, {"counted": True})
+    assert verdict.skill_verdict(exp, "skill", agent_play=sessions)["status"] == "ships"
+
+
+def test_calibrated_players_can_block_a_fix_skill(tmp_path):
+    exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.75, "skill": 0.05})
+    lost = {"counted": True, "scored_pairs": 24, "sum_difference": -30, "p_prefers_skill": 0.999, "p_prefers_other": 0.002, "parts": 1}
+    v = verdict.skill_verdict(exp, "skill", agent_play=lost)
+    assert v["status"] == "does not ship" and v["report"]["agent_players"]["kind"] == "fix"
+    assert verdict.skill_verdict(exp, "skill", agent_play={**lost, "counted": False})["status"] == "ships"
 
 
 def test_guardrail_noise_alone_does_not_block(tmp_path):

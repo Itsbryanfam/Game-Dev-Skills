@@ -473,11 +473,13 @@ def render_controls(res):
     return "\n".join(lines) + "\n"
 
 
-def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
-    """Every clause of ship rule v4 for one skill. Refuses to give a verdict
-    without an untouched registration and a validated, independently approved
-    target check."""
-    from . import registry
+def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", agent_play=None):
+    """Every clause of the ship rule for one skill. Refuses to give a verdict
+    without an untouched registration, a validated, independently approved
+    target check, and a prediction that says whether the skill is a fix or a
+    taste skill. agent_play: panel_cmd.preference_for(); by default the run in
+    <out>/agent-play/<skill>-vs-<none>, if there is one."""
+    from . import panel_cmd, registry
     from .skills import load_skill
 
     rule = _rule()
@@ -485,6 +487,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     arm = exp.arms[skill_arm]
     skill = arm.skills[0]
     tf = (skill.prediction or {}).get("target_failure")
+    kind = (skill.prediction or {}).get("kind")
+    if kind not in ("fix", "taste"):
+        why.append(f"{skill.name}'s prediction.yaml must say kind: fix or taste")
     if not tf:
         why.append(f"{skill.name} has no registered target_failure")
     else:
@@ -570,9 +575,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     report["side_effects"] = side_effects_v4(rows, sig_none, family)
     pinst = _pairs(exp, placebo_arm, none_arm, role="signal")
     report["placebo_vs_none"] = _failure_on(rows, pinst, chk)
-    if panel is not None:
-        report["panel"] = panel
-        if panel.get("counted") and panel.get("hi", 1) < 0.5:
-            reasons.append("the calibrated panel significantly prefers the other build")
+    if agent_play is None:
+        agent_play = panel_cmd.preference_for_experiment(exp, skill_arm, none_arm)
+    report["agent_players"] = {"kind": kind, **(agent_play or {"counted": False, "why": "agent players were not run"})}
+    reasons += panel_mod.stage2_reasons(kind, agent_play)
     return {"skill": skill.name, "status": "ships" if not reasons else "does not ship", "ships": not reasons,
             "reasons": reasons, "report": report}
