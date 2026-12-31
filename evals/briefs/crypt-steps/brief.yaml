@@ -1,0 +1,54 @@
+id: crypt-steps
+title: Crypt Steps
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small turn-based dungeon game called Crypt Steps.
+
+  The player explores a dungeon floor on a grid, one step per key press. Skeletons start a few tiles away. Each time the player moves or waits, every skeleton steps one tile toward the player, and a skeleton next to the player hits for one point of damage instead. The player has 10 HP and attacks a skeleton by moving into it; two hits destroy it. A potion on the floor restores 3 HP. When every skeleton is destroyed, stairs appear and lead to the next floor, which is a little bigger and has one more skeleton. When HP reaches zero, show how many floors were cleared and let the player play again.
+
+  The game opens on a title screen. Keep it small: no menus beyond the title and game-over screens.
+controls:
+  - "Arrow keys (also WASD): move one tile, or attack a skeleton next to you"
+  - "Space: wait one turn"
+  - "Enter: start from the title screen"
+  - "R: play again from the game-over screen"
+events:
+  start: "a round begins"
+  hit: "a skeleton hits the player; include the player's HP after the hit as `hp`"
+  floor: "a new floor begins; include its number as `v`"
+  game_over: "the round ends; include the number of floors cleared as `floors`"
+state:
+  hp: "the player's HP"
+  turn: "how many turns have passed since the round began"
+  floor: "the floor number"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every skeleton's position on the grid, in tiles, as [{x, y}]"
+input_plan:
+  duration_ms: 32000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {at: 2500, tap: ArrowRight, hold: 100}
+    - {at: 2900, tap: ArrowDown, hold: 100}
+    # Holding the wait key while skeletons come and hit.
+    - {from: 3500, to: 7500, hold_key: Space, tag: wait_hold}
+    - {at: 8500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 9300, tap: Enter, hold: 80}
+    # Holding a direction into the room.
+    - {from: 10000, to: 13500, hold_key: ArrowRight, tag: walk_hold}
+    - {at: 14500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 15300, tap: Enter, hold: 80}
+    # Away for 5 s with a direction held; it is let go in the other window.
+    - {from: 16000, to: 18500, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 17000, to: 22000}}
+    - {label: away, at: 17000}
+    - {label: back, at: 22000}
+    - {at: 23500, tap: ArrowLeft, hold: 100, tag: first_press}
+    - {every: {from: 24500, to: 31500, key: ArrowRight, period: [250, 700], hold: 90}}
+metrics:
+  turns_after_danger_wait: {fn: turns_after_danger, tag: wait_hold}
+  turns_after_danger_walk: {fn: turns_after_danger, tag: walk_hold}
+  moved_while_away: {fn: moved_while_away, fields: [hp, turn, hostiles], player: true, after: 400}
+  moved_after_return: {fn: moved_after_return, fields: [hp, turn, hostiles], player: true}
+  floors_max: {fn: max_field, event: floor, field: v}

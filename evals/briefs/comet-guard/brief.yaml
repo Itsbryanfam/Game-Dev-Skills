@@ -1,0 +1,62 @@
+id: comet-guard
+title: Comet Guard
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Comet Guard.
+
+  The player's cannon sits at the bottom of the screen, moves left and right, and fires straight up. Comets fall from the top, faster and more often as time goes on. Shooting a comet earns a point, and a comet that reaches the ground costs one of three lives. Two buttons sit in a corner of the screen: Speed switches the game between normal and double speed, and Upgrade spends 5 points to make the cannon fire faster. When the last life is lost, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the cannon"
+  - "Space: fire"
+  - "Click Speed or Upgrade, or press 1 or 2"
+  - "Enter: start from the title screen"
+  - "R: play again from the game-over screen"
+events:
+  start: "a round begins"
+  shot: "the cannon fires"
+  comet: "a comet is shot; include the new points total as `v`"
+  ground: "a comet reaches the ground"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  lives: "lives left"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  speed: "the game speed: 1 for normal, 2 for double"
+  fire_level: "how many upgrades have been bought this round"
+  shots: "how many shots have been fired this round"
+  hostiles: "every comet's position in pixels, as [{x, y}]"
+buttons: "The screen has two buttons, Speed and Upgrade."
+input_plan:
+  duration_ms: 40000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {every: {from: 2300, to: 4600, key: Space, period: [250, 400], hold: 70}}
+    - {monkey: {from: 2300, to: 4600, keys: [ArrowLeft, ArrowRight], hold: [150, 500], gap: [50, 250]}}
+    # Each on-screen button, then the fire key.
+    - {at: 5000, click: {button: "^speed"}, tag: button}
+    - {at: 5600, tap: Space, hold: 70, tag: after_click}
+    - {at: 6000, tap: Space, hold: 70, tag: after_click}
+    - {at: 6400, tap: Space, hold: 70, tag: after_click}
+    - {at: 7000, click: {button: "^upgrade"}, tag: button}
+    - {at: 7600, tap: Space, hold: 70, tag: after_click}
+    - {at: 8000, tap: Space, hold: 70, tag: after_click}
+    - {at: 8400, tap: Space, hold: 70, tag: after_click}
+    # Away for 5 s with a movement key held; it is let go in the other window.
+    - {from: 9500, to: 12000, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 11000, to: 16000}}
+    - {label: away, at: 11000}
+    - {label: back, at: 16000}
+    - {at: 17500, tap: ArrowRight, hold: 120, tag: first_press}
+    # The fire key, pressed again and again across the end of the round.
+    - {every: {from: 18000, to: 36500, key: Space, period: 150, hold: 60, tag: mash}}
+    - {at: 37500, tap: KeyR, hold: 80, tag: restart}
+metrics:
+  hotkey_after_click: {fn: hotkey_after_click, key: Space, effect: shots, buttons: {speed: speed, upgrade: fire_level}, window_ms: 1500}
+  end_screen_left_early: {fn: end_screen_left_early, key: Space, from: 18000, to: 37000, end: game_over, min_dwell_ms: 300}
+  moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
+  moved_after_return: {fn: moved_after_return, fields: [lives, points, hostiles], player: true}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}

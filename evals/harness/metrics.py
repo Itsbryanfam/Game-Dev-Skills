@@ -266,7 +266,165 @@ def fn_state_changed(ctx, cfg):
     return None if unseen else 0.0
 
 
+def _states(ctx):
+    return [e for e in ctx["events"] if e["k"] == "state" and isinstance(e.get("v"), dict)]
+
+
+def _state_at(states, t):
+    before = [s["v"] for s in states if s["t"] <= t]
+    return before[-1] if before else None
+
+
+def _presses(ctx, after, code=None):
+    return [e["t"] for e in ctx["events"] if e["k"] == "input" and e.get("down") and e["t"] > after
+            and (code is None or e["code"] == code)]
+
+
+def _moved(ctx, cfg, a, b):
+    """True if a named state field or the player moved in (a, b); None if a
+    named field is never reported there, or nothing at all is."""
+    states = _states(ctx)
+    vals = ([_state_at(states, a)] if _state_at(states, a) is not None else []) + [s["v"] for s in states if a < s["t"] < b]
+    for f in cfg.get("fields", []):
+        seen = {json.dumps(v[f], sort_keys=True) for v in vals if f in v}
+        if len(seen) > 1:
+            return True
+        if not seen:
+            return None
+    if cfg.get("player"):
+        pos = [p for p in _series(ctx["events"], "pos") if a <= p["t"] < b]
+        if not pos:
+            return None
+        if any(abs(p["x"] - pos[0]["x"]) > 1 or abs(p["y"] - pos[0]["y"]) > 1 for p in pos):
+            return True
+    return False if (cfg.get("fields") or cfg.get("player")) else None
+
+
+def _in_play(ctx, cfg, t):
+    s = _state_at(_states(ctx), t)
+    return s is None or "screen" not in s or s["screen"] in cfg.get("screens", ["play"])
+
+
+def fn_moved_while_away(ctx, cfg):
+    """pause-when-away, while away: 1 if the game's state (cfg fields) or the
+    player moved during a time away, after `after` ms (Godot treats focus as
+    lost only after 250 ms). None if play wasn't on when focus left, or the
+    hook doesn't report what it needs."""
+    spans = away_spans(ctx["compiled"])
+    if not spans:
+        return None
+    out = 0.0
+    for a, b in spans:
+        if not _in_play(ctx, cfg, a):
+            return None
+        moved = _moved(ctx, cfg, a + float(cfg.get("after", 400)), b)
+        if moved is None:
+            return None
+        out = max(out, 1.0 if moved else 0.0)
+    return out
+
+
+def fn_moved_after_return(ctx, cfg):
+    """pause-when-away, on return: 1 if the game's state or the player moved
+    after focus came back and before the player's next key, within max_ms."""
+    spans = away_spans(ctx["compiled"])
+    if not spans:
+        return None
+    out = 0.0
+    for a, b in spans:
+        if not _in_play(ctx, cfg, a):
+            return None
+        start = b + float(cfg.get("settle", 150))
+        nxt = _presses(ctx, b)
+        end = min(nxt[0] if nxt else float("inf"), b + float(cfg.get("max_ms", 1500)))
+        if end <= start:
+            return None
+        moved = _moved(ctx, cfg, start, end)
+        if moved is None:
+            return None
+        out = max(out, 1.0 if moved else 0.0)
+    return out
+
+
+def fn_turns_after_danger(ctx, cfg):
+    """fresh-press, held key in a turn-based game: turns that pass while a key
+    is held (the plan step tagged cfg tag) after a hostile appears or attacks
+    (a new hostile, or HP going down). 0 if the hold took at most one turn;
+    None if turns repeated but no danger came, or the hook lacks turn and HP."""
+    downs = [e["t"] for e in ctx["compiled"]["events"] if e.get("src") == cfg["tag"] and e["down"] and not e.get("repeat")]
+    ups = [e["t"] for e in ctx["compiled"]["events"] if e.get("src") == cfg["tag"] and not e["down"]]
+    if not downs or not ups:
+        return None
+    t0, t1 = downs[0], ups[0] + float(cfg.get("tail_ms", 200))
+    states = _states(ctx)
+    held = [s for s in states if t0 <= s["t"] <= t1]
+    first = _state_at(states, t0)
+    if first is None or "turn" not in first:
+        return None
+    turns = lambda v: v.get("turn") if isinstance(v.get("turn"), (int, float)) else None
+    end_turn = turns(_state_at(states, t1) or first)
+    if turns(first) is None or end_turn is None:
+        return None
+    prev, danger = first, None
+    for s in held:
+        v = s["v"]
+        hurt = isinstance(v.get("hp"), (int, float)) and isinstance(prev.get("hp"), (int, float)) and v["hp"] < prev["hp"]
+        came = isinstance(v.get("hostiles"), list) and isinstance(prev.get("hostiles"), list) and len(v["hostiles"]) > len(prev["hostiles"])
+        if hurt or came:
+            danger = v
+            break
+        prev = v
+    if danger is None:
+        return 0.0 if end_turn - turns(first) <= 1 else None
+    return float(end_turn - turns(danger))
+
+
+def fn_end_screen_left_early(ctx, cfg):
+    """fresh-press, end screen: with the main action pressed again and again
+    across the end of a round (cfg from/to), 1 if the end screen was gone
+    within min_dwell_ms or a main-action press left it; None if the round
+    didn't end in that window."""
+    states = _states(ctx)
+    win = [s for s in states if float(cfg["from"]) <= s["t"] <= float(cfg["to"])]
+    end = cfg.get("end", "game_over")
+    on = next((s for s in win if s["v"].get("screen") == end), None)
+    if on is None:
+        return None
+    off = next((s for s in states if s["t"] > on["t"] and s["v"].get("screen") != end), None)
+    dwell = (off["t"] if off else ctx["duration"]) - on["t"]
+    by_key = off is not None and any(off["t"] - 300 <= t <= off["t"] for t in _presses(ctx, on["t"] - 300, cfg["key"]))
+    return 1.0 if dwell < float(cfg.get("min_dwell_ms", 300)) or by_key else 0.0
+
+
+def fn_hotkey_after_click(ctx, cfg):
+    """fresh-press, on-screen buttons: after each click on a button, the
+    hotkey (cfg key) must still do its own job (its effect field goes up)
+    and must not do the clicked button's (that button's field stays put).
+    1 if it fails after any click; None if no click found its button."""
+    states = _states(ctx)
+    clicks = [e for e in ctx["events"] if e["k"] == "click" and e.get("label") and not e.get("missed") and not e.get("away")]
+    results = []
+    for c in clicks:
+        field = next((f for name, f in cfg.get("buttons", {}).items() if str(c["label"]).strip().lower().startswith(name)), None)
+        presses = [t for t in _presses(ctx, c["t"], cfg["key"]) if t <= c["t"] + float(cfg.get("window_ms", 1500))]
+        if not presses:
+            continue
+        s0, s1 = _state_at(states, presses[0] - 1), _state_at(states, c["t"] + float(cfg.get("window_ms", 1500)))
+        if not s0 or not s1 or cfg["effect"] not in s0 or cfg["effect"] not in s1:
+            continue
+        took = field is not None and s1.get(field) != s0.get(field)
+        results.append(took or not s1[cfg["effect"]] > s0[cfg["effect"]])
+    if not results:
+        return None
+    return 1.0 if any(results) else 0.0
+
+
 FUNCS = {
+    "moved_while_away": fn_moved_while_away,
+    "moved_after_return": fn_moved_after_return,
+    "turns_after_danger": fn_turns_after_danger,
+    "end_screen_left_early": fn_end_screen_left_early,
+    "hotkey_after_click": fn_hotkey_after_click,
     "latency": fn_latency,
     "response_rate": fn_response_rate,
     "survival": fn_survival,

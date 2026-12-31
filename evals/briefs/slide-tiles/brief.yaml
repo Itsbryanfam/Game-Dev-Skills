@@ -1,0 +1,37 @@
+id: slide-tiles
+title: Sliding-tile puzzle
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a sliding-tile puzzle game: a 4x4 board of numbered tiles with one empty space. The player slides a tile next to the space into it, and wins by putting the tiles in order. Count the moves, and let the player shuffle a new board.
+
+  The game opens on a title screen. Keep it small: no menus beyond the title screen and a short message when the board is solved.
+controls:
+  - "Arrow keys (also WASD): slide a tile into the empty space"
+  - "N: shuffle a new board"
+  - "Enter: start from the title screen"
+events:
+  start: "play begins"
+  move: "a tile slides; include the move count as `v`"
+  solved: "the board is solved"
+state:
+  moves: "how many moves the player has made on this board"
+  board: "the board as a list of 16 numbers, row by row, with 0 for the empty space"
+  screen: "which screen is showing: \"title\", \"play\" or \"solved\""
+input_plan:
+  duration_ms: 26000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 8500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 200], gap: [150, 400]}}
+    # Away for 5 s with a direction held; it is let go in the other window.
+    - {from: 9000, to: 11500, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 10000, to: 15000}}
+    - {label: away, at: 10000}
+    - {label: back, at: 15000}
+    - {at: 16500, tap: ArrowLeft, hold: 100, tag: first_press}
+    - {monkey: {from: 17000, to: 25500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 200], gap: [150, 400]}}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [moves, board], after: 400}
+  moved_after_return: {fn: moved_after_return, fields: [moves, board]}
+  moves_max: {fn: max_field, event: move, field: v}

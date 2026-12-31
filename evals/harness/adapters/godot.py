@@ -66,7 +66,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
             n += 1
         if brief.buttons:
             text += f"""
-{n}. {brief.buttons} Make buttons from Godot's Button nodes where you can; for any button you draw yourself, give the `game_state` node a method `get_buttons()` returning an Array of Dictionaries `{{"label", "x", "y", "w", "h"}}`, one per button on screen, with its rectangle in viewport pixels."""
+{n}. {brief.buttons} If you draw any button yourself rather than with Godot's Button nodes, give the `game_state` node a method `get_buttons()` returning an Array of Dictionaries `{{"label", "x", "y", "w", "h"}}`, one per drawn button on screen, with its rectangle in viewport pixels."""
         return text
 
     def validate_build(self, build_dir: Path):

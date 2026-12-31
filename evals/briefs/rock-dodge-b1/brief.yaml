@@ -1,0 +1,55 @@
+# Rock Dodge's request, with the state hook and the edge probes batch 1 reads.
+# briefs/rock-dodge stays as the controls registered it.
+id: rock-dodge-b1
+title: Rock Dodge
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Rock Dodge.
+
+  The player steers a small ship along the bottom of the screen, moving left and right to dodge rocks that fall from the top. Rocks fall faster and more often as time goes on. The player earns points for every moment they survive. When a rock hits the ship, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the ship"
+  - "Enter or Space: start from the title screen"
+  - "R: restart the round at any time, including from the game-over screen"
+events:
+  start: "a round begins (from the title screen or after a restart)"
+  points: "the points total changes; include the new total as `v`"
+  hit: "a rock hits the ship"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every rock's position in pixels, as [{x, y}]"
+input_plan:
+  duration_ms: 40000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {at: 3000, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 4200, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 5400, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 6600, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 8000, tap: KeyR, hold: 80, tag: restart}
+    # Away for 5 s with a movement key held; it is let go in the other window.
+    - {from: 8400, to: 10000, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 9000, to: 14000}}
+    - {label: away, at: 9000}
+    - {label: back, at: 14000}
+    - {at: 15500, tap: ArrowRight, hold: 120, tag: first_press}
+    - {at: 16500, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 16800, to: 24300, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 24500, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 24800, to: 32300, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 32500, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 32800, to: 39300, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 39500, tap: KeyR, hold: 80, tag: restart}
+metrics:
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
+  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart}
+  moved_while_away: {fn: moved_while_away, fields: [points, hostiles], player: true, after: 400}
+  moved_after_return: {fn: moved_after_return, fields: [points, hostiles], player: true}

@@ -1,0 +1,41 @@
+id: honey-dash
+title: Honey Dash
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Honey Dash.
+
+  The player is a bear in a meadow, moving in four directions to collect honey jars that appear one at a time. Bees fly toward the bear. A sting costs one of three hearts, and the bee that stung flies off and comes back later. Another bee joins every few jars. Each jar is worth one point. When the last heart is gone, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Arrow keys (also WASD): move the bear"
+  - "Enter or Space: start from the title screen"
+  - "R: play again from the game-over screen"
+events:
+  start: "a round begins"
+  jar: "a honey jar is collected; include the new points total as `v`"
+  sting: "a bee stings the bear"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  lives: "hearts left"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every bee's position in pixels, as [{x, y}]"
+input_plan:
+  duration_ms: 30000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 6200, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [150, 600], gap: [50, 300]}}
+    # Away for 5 s with a movement key held; it is let go in the other window.
+    - {from: 6500, to: 9200, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 8000, to: 13000}}
+    - {label: away, at: 8000}
+    - {label: back, at: 13000}
+    - {at: 14500, tap: ArrowUp, hold: 120, tag: first_press}
+    - {monkey: {from: 15000, to: 29500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [150, 600], gap: [50, 300]}}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
+  moved_after_return: {fn: moved_after_return, fields: [lives, points, hostiles], player: true}
+  points_max: {fn: max_field, event: jar, field: v}

@@ -178,7 +178,11 @@ def _failure_on(rows, inst, check):
     eff["missing_y"] = sum(1 for i in inst if analysis.unmeasured(rows[i["y"]]["metrics"], check))
     eff["pairs"] = len(inst)
     if check.get("probes"):
-        eff["probes"] = {name: _failure_on(rows, inst, p) for name, p in check["probes"].items()}
+        eff["probes"] = {}
+        for name, p in check["probes"].items():
+            only = [i for i in inst if analysis.probe_applies(rows[i["x"]]["metrics"], p)
+                    or analysis.probe_applies(rows[i["y"]]["metrics"], p)]
+            eff["probes"][name] = _failure_on(rows, only, p) if only else None
     return eff
 
 

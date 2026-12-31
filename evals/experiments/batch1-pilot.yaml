@@ -1,0 +1,56 @@
+id: batch1-pilot
+purpose: >
+  No-skill pilot for batch 1, unregistered and never a verdict. On the batch's
+  requests, in the browser and Godot, with both builder model families: how
+  often each failure shows (the ship rule's 30% floor), what a build costs,
+  and the no-skill side of each check's blind-label set. Five requests where a
+  skill should help get three builds per engine and model, three where nothing
+  should change get two.
+pilot: true
+cells:
+  - {brief: briefs/honey-dash, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/honey-dash, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/honey-dash, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/honey-dash, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crate-puzzle, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crate-puzzle, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/crate-puzzle, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/crate-puzzle, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/brick-breaker, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/brick-breaker, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
+  - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7, reasoning: high, role: signal, replicates: 3}
+  - {brief: briefs/slide-tiles, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/slide-tiles, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/slide-tiles, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/slide-tiles, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/tetris, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/tetris, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  - {brief: briefs/tetris, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/tetris, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+replicates: 3
+delivery: inject
+builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
+builder_options:  # passed to CreateAgent as model_options
+  claude-sonnet-5-6: {reasoning_effort: medium}
+  grok-4.7: {reasoning_effort: high, speed: default, context: 256k}  # as the baseline's B games
+arms:
+  - {id: none}
+isolation: >
+  As every sealed batch: builders start in the repository environment on
+  cursor/game-workspace-6faa with the prompt inline and hand in on a branch
+  named for the job; hand-ins are copied, verified and deleted; the exclusion
+  rule (rules/ship-rule.yaml isolation, including agents a builder starts)
+  is applied to every transcript.

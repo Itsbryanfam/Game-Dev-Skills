@@ -81,8 +81,9 @@ class Experiment:
         delivery = self.spec.get("delivery", "inject")
         for ci, cell in enumerate(self.cells):
             adapter = get_adapter(cell["engine"])
-            arm_reps = {a["id"]: int(a.get("replicates", self.spec["replicates"])) for a in self.spec["arms"]}
-            for r in range(int(self.spec["replicates"])):
+            cell_reps = int(cell.get("replicates", self.spec["replicates"]))
+            arm_reps = {a["id"]: int(a.get("replicates", cell_reps)) for a in self.spec["arms"]}
+            for r in range(cell_reps):
                 for arm_id, arm in self.arms.items():
                     if r >= arm_reps[arm_id]:
                         continue
@@ -153,10 +154,12 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
 {started_rule}
 """
 
-    def dispatch_sealed(self, repo=None):
+    def dispatch_sealed(self, repo=None, only=None):
         """Sealed builders (harness/sealed.py): the prompt is given inline and
         kept only in this run folder; the game comes back on a branch named
-        for the job. Records the first dispatch in the registry.
+        for the job. Records the first dispatch in the registry; a pilot
+        (`pilot: true`), which gives no verdict, has no registration. `only`
+        limits a dispatch to those job ids, as for a pilot's first wave.
 
         Order (ship rule v4, isolation): every first attempt is dispatched
         together; every hand-in is collected, verified and its branch deleted;
@@ -165,7 +168,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         earlier hand-in branch of this batch still exists."""
         from . import registry, sealed
 
-        registry.mark_dispatched(self.spec_path)
+        if not self.spec.get("pilot"):
+            registry.mark_dispatched(self.spec_path)
         jobs = self.jobs()
         earlier = {a["branch"] for j in jobs for a in j.get("attempts", [])}
         if earlier:
@@ -176,7 +180,7 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
                 raise SystemExit(f"earlier hand-in branches still exist: {sorted(left)}; collect and delete them first")
         out = []
         for j in jobs:
-            if j["status"] not in ("planned", "replace"):
+            if j["status"] not in ("planned", "replace") or (only is not None and j["id"] not in only):
                 continue
             branch = sealed.new_branch()
             text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
@@ -189,7 +193,10 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             j["status"] = "dispatched"
             (self.out / "sealed").mkdir(parents=True, exist_ok=True)
             (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").write_text(text)
-            out.append({"job": j["id"], "branch": branch, "prompt": text, "model": self.cell(j).get("model") or self.spec["builder"].get("model")})
+            cell = self.cell(j)
+            out.append({"job": j["id"], "branch": branch, "prompt": text,
+                        "model": cell.get("model") or self.spec["builder"].get("model"),
+                        "reasoning": cell.get("reasoning") or self.spec["builder"].get("reasoning")})
         self.save_jobs(jobs)
         return out
 
