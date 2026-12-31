@@ -60,6 +60,7 @@ The score is your own rating of the game as a whole, so far:
 ## Rules
 
 - Play only through play.py. Don't open, list, copy or search the game's files, session.json, or any other file on this machine except the screenshots play.py gives you.
+- Play the game yourself, as a person would: don't write code to work out moves or solve it for you.
 - Look at the screenshots yourself, the way a person looks at a screen; don't measure or analyse them with code.
 - Don't use web search, web fetch or a browser, don't look the game up, and don't call MCP tools or start other agents.
 - Don't run git yourself: `end` hands your answers in.
