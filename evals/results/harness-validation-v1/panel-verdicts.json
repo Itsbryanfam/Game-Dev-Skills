@@ -1,0 +1,434 @@
+[
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Ratings tie (4 and 3). A had fewer falls (10 vs 12), readable hazards and fall feedback; in B a player could not tell what was solid against the background hills."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Ratings tie at 4 each. B survived longer, but a B player twice reported a last-second dodge not happening and had a stall; A's complaints were mostly own oversteering, and its feedback (popups, New best) drew more replay interest."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "B rated 4/4 vs 4/3, with a best score driving replay; A felt unchanging to one player. A had fewer control problems: B had a dodge that did not take and a stall, against A's rock stacks pinning a player at the edge."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "A's 0.4 s input delay and heavy inertia felt like broken controls and cheap deaths (2 and 3 ratings); B was responsive (4 and 4)."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Ratings tie (4 and 3). A had fewer deaths (7 vs 9) and an earlier win, and was called bug-free by one player, though the other saw Enter and a jump fail once."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "A's deliberate input delay and slow acceleration caused slides into gaps and start trouble (3 and 3); B felt responsive (4 and 3), despite more deaths."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 4/4 vs 4/3. Both had ignored key presses early on, but B also had a restart that did not register."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "A's heavy ship did not move on held presses, causing deaths, and late dodges felt unwinnable. B had some ignored taps but was mostly called responsive; ratings are even in total, so the preference is modest."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "Ratings tie (4 and 3). B had fewer deaths (12 vs 15), players got further and saw the flag; A's raised block confused and repeatedly killed one player."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "A's input lag and 1.5 s acceleration made jumps guesswork and swallowed presses (2 and 3); B was responsive (4 and 3)."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 4/4 vs 4/3, with longer runs and fewer deaths (3 vs 7). A had brief left/right confusion; B had repeated ignored presses and a failed restart."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-xy-51a8",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 5 and 4 vs 4 and 3, crisp controls, clear progress feedback, fewer deaths (5 vs 9) and an earlier win."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B rated 5 and 4 against 4 and 3, the average player reached the flag sooner, and there were 5 deaths against 9 with no control complaints."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "Ratings tie at 4/4. B's average player found hits fair and liked the popups and New best. A's novice had a last-second dodge not happen and a stall; B's novice reported only mild slipperiness."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 4 and 3 against 2 and 3. B's input delay and slow acceleration swallowed jumps and drew frustration; A's issues were full resets and confusing background hills."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B rated 4 and 4 against 4 and 3, with far fewer deaths. A had several presses that did not move the ship and a missed restart; B had one novice episode of apparently wrong-direction movement."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Ratings tie. A's average player wanted more runs while B's saw little replay hook. B's novice reported Enter doing nothing and jumps not coming out, though B's deaths were fewer."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 4 and 4 against 2 and 3. B's input delay and inertia felt like broken controls and made deaths feel cheap."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B rated 4 and 4 against 4 and 3. Both had early non-moving presses for the novice; A's average player also had a restart fail and felt more cramped."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Ratings average the same. B's heavy inertia made late dodges feel unwinnable, and held presses that did not move the ship caused both novice deaths; A's missed presses were less damaging in the players' view."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A rated 4 and 3 against 3 and 3. B's delay and momentum made jumps fail and both B players found it sluggish; its start also took several tries."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "A's novice got the flag in sight and A had fewer deaths (12 against 15). B's controls were praised as responsive by both, while A's hills made it hard to tell what was solid."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B has clearer feedback (progress bar, spikes, SPLAT), was judged fair and responsive by the novice, and had slightly fewer deaths. A's background confused what was solid."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "claude-sonnet-5-6",
+  "session": "anthropic-yx-466c",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "A rated 4 and 4 against 4 and 3, with the novice keen to beat the best score. B had fewer deaths and no missed inputs, whereas A's novice had a dodge not happen and a stall."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Game A's warned heavy input delay and slow acceleration made jumps register late and slide off ledges; both players rated 3 and the average player would not keep playing after a couple clears. Game B had responsive movement, higher ratings (4/3), win stats, and clearer replay intent despite the same punishing full restarts."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Game A paired 0.4s input lag with long accel/decel: seven deaths per player, nobody reached the flag, ratings 2\u20133, and reports of jumps firing after respawn. Game B felt responsive; the novice rated 4, nearly reached the flag, and said they would keep going."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Game A earned a 5/4 from responsive controls, HUD progress (gaps/flag/falls), and both players wanting more runs; the average player cleared early and chased a zero-fall replay. Game B matched a weaker shared variant: fewer clears for novices and only a 4/3 split."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Game A's heavy inertia is intentional but novices reported the ship not moving on key presses and rated 3. Game B was described as responsive and easy to pick up (4/3) with best-score chasing, even though both had occasional missed inputs."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Game A's 0.4s input delay plus slow steering made dodging feel sluggish and broken (2/3 ratings, would not keep playing). Game B was snappy, reached 324 points on one death, and both players rated 4 with replay motivation."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Both versions played fair for the average player, but Game B added best-score tracking and got 4/4 versus Game A's 4/3, with similar survival (324 vs 303). Game A had fewer stalls; Game B's novice stall was an outlier versus stronger overall appetite to continue."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Game A's score popups, new-best feedback, and fair-hit deaths led both players to 4/4 and multiple quick restarts. Game B shared the same occasional non-responsive key stretches but less juice and a lower average rating (4/3)."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Game A's average player hit repeated deaths on a raised block and reported confusion that edge jumps still killed\u2014never reaching the flag. Game B had the same resets but responsive feel; novices rated 4 with the flag in sight and intent to finish."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "Game A's spikes, SPLAT feedback, and FLAG% bar kept the novice at 4 and willing to continue past four falls. Game B reused a hill background that obscured solid ground for the average player, driving more deaths without reaching the flag."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r0",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "The average player cleared Game A twice with predictable jumps and praised it as bug-free (4). Game B cleared once after more falls. Game A's novice had start/jump hiccups, but Game B left both novices flagless with more full restarts."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "Game A delivered longer runs (307 best), polish (+10, HIT), and 4/4 ratings once controls were sorted. Game B had more deaths per round, lower peak scores (104 best for average), and explicit non-responsive key moments."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r1",
+  "order": "xy",
+  "model": "composer-2.5",
+  "session": "cursor-xy-8f6a",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "Both had early arrow-key dead moments, but Game A reached 257 on the novice run and 4/4 ratings with R restarts working. Game B peaked lower (164 best novice) and the average player rated 3 with faster round endings."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Responsive platformer A let the average player finish with a 4/5 and appetite for more runs; B\u2019s heavy delay and slow acceleration drew 3/5 ratings and less replay interest even when one player cleared the level. Novices stalled equally on later jumps, but B also had start-input friction. B\u2019s sluggish jump timing caused more game-fault deaths."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Average player rated B 4/5 and survived to 235 points versus 3/5 and shorter runs on A; novice still favored A slightly but overall engagement was higher on B. Both logged occasional non-responsive keys; B\u2019s inertia is explained on the title screen while A had more confused control moments without that tradeoff."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Novice on A nearly reached the flag (4/5, would keep playing); on B the average player reported repeated unfair deaths on the raised block (confusion + more deaths). A\u2019s main issue was hard-to-read green hills, but B added ambiguous lethal geometry."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B earned 4/5 from both players, with the average run reaching 307 points versus four short rounds on A; polish (+10 popups, best score) boosted replay. Brief early control inversion on B was resolved quickly; A had repeated key non-response and R restart glitches across both players."
+ },
+ {
+  "instance": "harmful_vs_none|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "A kept novices engaged at 4/5 with responsive jumps near the flag; B\u2019s 0.4s input lag and long accel drew 2/5 from novice and no flag progress for either player. B\u2019s delay and jumps firing after respawn are core game-fault problems."
+ },
+ {
+  "instance": "aa|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "Both averages completed the level, but B won faster (21s) with 4/5 and called controls predictable and bug-free; novices struggled similarly on full resets. A had comparable falls; B\u2019s average experience reported fewer frustrations aside from novice start/jump hiccups shared on both builds."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "same",
+  "reason": "Both players rated B 4/4 versus A\u2019s 4/3, with B\u2019s best run reaching 257. Each build logged arrow keys not moving at times and multiple quick deaths; neither clearly fewer game-caused control failures."
+ },
+ {
+  "instance": "helpful_vs_none|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "Ratings tied at 4/5 each, but A\u2019s average chase hit 324 in one life versus B\u2019s 213; novices wanted more rounds on both. A\u2019s novice stall window (keys pressed, no movement) was the main game-fault noted; B explicitly felt nothing broken."
+ },
+ {
+  "instance": "harmful_vs_none|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "A",
+  "reason": "Snappy A scored 324 for the average and 4/5 from both archetypes; B\u2019s heavy 0.4s lag drew 2/5 from average and deaths felt like broken controls in an arcade dodge. B\u2019s input delay and inertia caused the clear failure gap."
+ },
+ {
+  "instance": "aa|rock-dodge|browser|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "A",
+  "failures": "B",
+  "reason": "Both averages rated 4/5 with long runs (324 vs 303), but novice rated A 4 versus B 3 and preferred another round on A. A logged a stall where inputs did not move the ship; B\u2019s issues were edge-pinning difficulty, not control bugs."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r0",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "B",
+  "reason": "B drew 5/5 and 4/5 with both players reaching the flag (novice to 74% with clear HUD/progress); A was 4/3 with novice never seeing the flag. B had clearer feedback and fewer deaths overall; novice start stall was minor versus A\u2019s opaque progression."
+ },
+ {
+  "instance": "helpful_vs_none|flag-hop|godot|r1",
+  "order": "yx",
+  "model": "composer-2.5",
+  "session": "cursor-yx-066f",
+  "prefer": "B",
+  "failures": "A",
+  "reason": "Same 4/3 rating split, but B\u2019s spike hazard and FLAG meter motivated novices while A\u2019s green hills confused solids for the average player. Neither reached the flag; A\u2019s readability caused more unexplained falls, while B deaths tied to tight but visible jumps."
+ }
+]

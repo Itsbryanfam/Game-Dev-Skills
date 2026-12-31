@@ -139,6 +139,24 @@ A batch whose controls miss their expectation holds every verdict in it until it
 
 Every verdict prints builder minutes and tokens per arm and the skill's paired difference. Cursor cloud agents expose no token counts. For them, input is estimated as prompt tokens × model turns, and output as the visible text plus the code in the build; both are floors, labelled as estimates. The cost of one full verdict is in the PR.
 
+## Proving runs
+
+`experiments/harness-validation.yaml` was registered before it ran: 60 builds by Claude Sonnet 5.6 cloud agents, 2 briefs (Rock Dodge in the browser, Flag Hop in Godot) × 5 arms (none, A/A twin, length-matched placebo, helpful, harmful) × 6 replicates. All 60 were played in stage 1. On 16 of them (replicates 0–1), Gemini 4 Neon and Grok 4.7 played 32 blind sessions on virtual time, and a panel of Claude Sonnet 5.6 and Composer 2.5 made 48 judgments on 12 pairs. Raw results are in `results/harness-validation-v1/`.
+
+| Control | Main check (paired builds, exact McNemar) | Result | Panel (not counted: no calibration score) |
+|---|---|---|---|
+| A/A | latency 0/12 vs 0/12 fail; feedback 7/12 vs 3/12, p = 0.22 | pass | prefers twin 0.44 |
+| helpful | feedback failure 0/10 vs 2/10 (none) and 0/10 vs 3/10 (placebo); one-sided p 0.25 and 0.125 | not passed: inconclusive | prefers helpful 0.94 |
+| harmful | latency failure 12/12 vs 0/12, p = 0.0005 | pass | prefers none 0.94 |
+
+What the proving runs taught:
+
+- **The A/A fails under the preregistered statistic.** It fails on 2 of 8 outcomes, because the percentile bootstrap is too narrow at 12 pairs. The exact tests used above clear it, but they were adopted after seeing that result and need a fresh A/A batch to confirm them.
+- **The helpful control's target failure is too rare to test with 12 pairs.** It appears in 20–30% of no-skill builds, and its threshold sat inside their spread. Hence the pilot and threshold-margin rules in step 1.
+- **The placebo is not inert.** Its builds were about 150 lines longer and took longer to build.
+
+Details and cost per unit are in `results/harness-validation-v1/` and the PR.
+
 ## Running it
 
 ```bash
