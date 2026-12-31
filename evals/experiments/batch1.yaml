@@ -6,29 +6,28 @@ purpose: >
   v6. The design is the independent review's cheaper batch (Dec 31), sized on
   the no-skill pilot (experiments/batch1-pilot.yaml). Each build loads one
   skill, so the batch needs only these two skills' final text.
-skills:  # each verdict loads one skill at a time; pinned in PR #5 at 88e70d0, which corrected the pilot's figure
+skills:  # each verdict loads one skill at a time; pinned in PR #5 at f0bbe3d, with the pilot figure corrected to 56
   pause-when-away:
-    frozen: "PR #5 at 88e70d02c1a1fb9fa7c331e8fc0a45aafff0fb73"
+    frozen: "PR #5 at f0bbe3dc90fae6b7e95363bff0c5e98f875b365c"
     sha256:
       SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9  # unchanged since 81fe0c6
-      prediction.yaml: 05cd54d99f1f65050ab2468c76363b626c30ed6f5df976ad902d3c098b5b9882
-      CARD.md: 75745ccc71e04956adcfeda07cbfe62cf74cccc58a7f3e8006eb65003f743fe5
+      prediction.yaml: 46cd4d26937d272d6b0289a4dee8fd9e860e5bc9e4b10ffe1f0babb3871e3184
+      CARD.md: af4dfb986dbaec60adb442ad2cc52f9f16d149ac773f7e5971343bc53b45903c
       trigger.yaml: 19cc79c37e1b335663d1f936a3b9b3e120f46a669aec3e987e37abf64304c242
   playtest:
-    frozen: pending  # pinned here at 88e70d0 until the coordinator confirms its text after its last trial build
+    frozen: pending  # its text as at 89fe9df, which ended its checker loop; the coordinator confirms it after its last trial builds
     sha256:
-      SKILL.md: 992028173d1ea7bbd19525bd151a83dc378c585a4f0e73143ac163320150a9cf
-      prediction.yaml: 230c6fc9ee5ffdc2436a3314b1523da66d16926aa4ff057ae50283a2e466ff5d
+      SKILL.md: e08d64484f8da23d7900b30d49c8976a1734515c5d81d8d62b4136293641705f
+      prediction.yaml: dbace0ed1aafc0cfaa43b7e7fa3e19e5875a7284a903294a75ddd8dbb9a2e0d9
       CARD.md: 2ace0e7f0468243c0d63b9b34a0ac535fdd21fe66b358210534e6280c7e583de
       trigger.yaml: ebabbc61a7d700cd03bc9514346d0060952e12b0db9c8cb8f77b6e8b9455fa0c
-      references/browser.md: 47b8d4ba5e1c1bdf8f176b1217967d9fdb06f2313ff3c079b3bfb1bce7a78030
+      references/browser.md: 90290e660f976f059372b3b528cd68be483bf0d2566737b1ecbe4adf781900e1
       references/godot.md: eba8edf103e0f3df27ea8685be6f9dfd0cfab24cdc0aca505e49897ad876d041
       references/native-window.md: 583914d4019753613623cd83e6091df411c1176b27cf72b7e14254b26849eed7
       references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
 waits_for:
   - "playtest's frozen text, and its trial builds' minutes on Sonnet and grok-4.7 at medium"
-  - "PR #5's last commit, with the pilot figure corrected to 56, repinned here"
-  - "kept-running validated: blind labels of its while-away question on no-skill builds, at least 10 of each answer by the labellers' majority, and an approver other than its author"
+  - "placebo-playtest at playtest's rendered length (now 39% of it), pinned again with playtest's frozen text"
   - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
   - "the harness work under before_registration"
 publish: hash_until_done
@@ -52,8 +51,37 @@ cells:
   - {brief: briefs/slide-tiles, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 1}
   - {brief: briefs/slide-tiles, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 2}
 replicates: 3
-delivery: inject
-builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
+delivery: branch  # the skill's text in the prompt and its files in the checkout (delivery_route)
+delivery_route: >
+  Every attempt at a job starts on a branch of its own, made by the
+  orchestrator for that attempt and named like a hand-in branch. It holds the
+  workspace README and its arm's files and nothing else: the skill's or the
+  placebo's SKILL.md and reference files (and scripts/, if a skill ever has
+  one), exactly the files this plan pins (skills: for each skill, sha256: on
+  each placebo arm), under .cursor/skills/<the skill's own name>/. So
+  playtest's builders never get pause-when-away's files or the reverse, and
+  the none arms get the README alone. The orchestrator commits the branch with
+  git's hooks off as Cursor Agent, reads it back from the remote and checks it
+  file by file against the pins before anything is dispatched; a file that
+  differs, is missing or isn't pinned deletes every branch the dispatch made
+  and stops it (Experiment._start_branches). Each builder starts with its
+  branch as its base branch. The builder does nothing to get the files, which
+  come from that branch and nowhere else: no other ref, store path or
+  download. Every arm's prompt is the same apart from the skill's own text,
+  which it carries as before, with one sentence, the same in every arm that
+  carries files, that the skill's files are also in its folder under
+  .cursor/skills/ and the paths it names are relative to that folder, so every
+  file the text names exists where it says. Each attempt's record keeps its
+  start branch's commit and the hashes of its files; a hand-in counts only if
+  it descends from that commit, and otherwise the job is replaced for that
+  cause; the verdict refuses a build whose recorded hashes differ from its
+  arm's pins (verdict.delivery_problems). The one step left to an agent is the
+  dispatcher's copy of each prompt into the start call. The orchestrator reads
+  every builder's first message as soon as it starts, and one whose prompt
+  didn't arrive exactly is stopped and replaced before it builds.
+  Replacements are counted per arm and by cause beside each verdict and held
+  to the same bound as exclusions.
+builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, on a start branch made for each attempt (delivery_route)"}
 agent_play_setup: null  # none registered: no set-up can pass the held-out rating test before batch 1 registers
 builder_options:  # passed to CreateAgent as model_options; both at medium (ship rule v6)
   claude-sonnet-5-6: {reasoning_effort: medium}
@@ -63,9 +91,18 @@ arms:
   - {id: none}                                     # shared by both skills, its 6 neutral pairs included
   - {id: none_twin, same_as: none, replicates: 1}  # the A/A on the batch's own requests: one twin per cell, 12
   - {id: pause-when-away, skill: ../skills/pause-when-away}
-  - {id: placebo-pause-when-away, placebo_of: ../skills/pause-when-away, roles: [signal]}
+  - id: placebo-pause-when-away
+    placebo_of: ../skills/pause-when-away
+    roles: [signal]
+    sha256: {SKILL.md: aa7d083985498fc310378f433e418ee945290f8e04084168f70fe6d193f1ed2d}  # its rendered text, from pause-when-away at f0bbe3d; 766 tokens to the skill's 767
   - {id: playtest, skill: ../skills/playtest}
-  - {id: placebo-playtest, placebo_of: ../skills/playtest, roles: [signal]}
+  - id: placebo-playtest
+    placebo_of: ../skills/playtest
+    roles: [signal]
+    # From playtest at f0bbe3d, pending with playtest's text. Only 885 tokens to
+    # the skill's 2,271: every one of the 62 generic-advice items its failure
+    # words leave is used, so it isn't the same rendered length (waits_for).
+    sha256: {SKILL.md: d5b82ec6acb54fe3237f505ef1a821204641a9f1ac1fb559c99dd4fd6f6de73d}
 controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the browser, with Sonnet
 
 verdicts:
@@ -85,7 +122,7 @@ verdicts:
   both:
     futility_look: "each skill on its own, at the first 12 signal pairs in dispatch order (replicate 0 of every signal cell, then replicate 1 of the first four); guardrails are not judged there, and no verdict stops early for success"
     labels_at_verdict: "kept-running's while-away question on 12 builds of every arm (none, none_twin, both skills and both placebos), chosen among builds the hooks measured, labelled blind by the same three references as its validation; a build the hooks can't measure drops out of the count, an arm left under 10 refuses the verdict, and the hooks must agree with the labels in every arm"
-    shown_beside_each: [the guardrails' power at its size (verdict.guardrail_power), placebo against none, missing rate per arm, exclusions per arm, the other skill's verdict, since the two share none, cost per arm, the batch's running agent-hours]
+    shown_beside_each: [the guardrails' power at its size (verdict.guardrail_power), placebo against none, missing rate per arm, exclusions and replacements per arm and by cause, the other skill's verdict, since the two share none, cost per arm, the batch's running agent-hours]
 
 agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out_only_when
   input_the_driver_never_gives: >
@@ -144,6 +181,11 @@ before_registration:  # harness work, each with the reviewer's yes where it defi
   - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
   - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
   - "done: every arm's prompt says where Chrome and Godot are on PATH (exclusion.LOOKUP_RULE), as on the builders' machines"
+  - "done: the skill files' route (delivery_route): a start branch for each attempt with exactly its arm's pinned files, checked before dispatch; hand-ins that must descend from it; the verdict refusing a build whose recorded hashes differ; replacements counted per arm and by cause under the exclusions' bound"
+  - "done: the dispatch step refuses while the stores hold a path a lookup for a program or for a skill the batch delivers would match (isolation)"
+  - "the orchestrator's first-message check on every builder as it starts, stopping and replacing one whose prompt didn't arrive exactly (delivery_route)"
+  - "placebo-playtest at playtest's rendered length: the generic-advice pool runs out at 885 of 2,271 tokens"
+  - "the placebos' pins taken again from the skills' final text"
 
 pass_rule: >
   As ship rule v6, for each skill on its own: its target check's failure falls
@@ -156,18 +198,24 @@ pass_rule: >
   excluded builds are significantly above none's.
 
 isolation: >
-  As controls-v4. Builders start in the repository environment on
-  cursor/game-workspace-6faa, get their prompt inline with the exclusion rule
-  and the no-questions line, and hand the game in on a branch named for the
-  job, committed with hooks off and their author lines checked. All first
-  attempts are dispatched together; each hand-in branch is deleted as soon as
-  its copy is verified, and every collected branch is gone before any
-  replacement starts. The Project store is mounted on builders' machines, and
-  in the pilot one grok-4.7 build's whole-disk lookup for Chrome showed it a
-  store path, which excluded it. So every arm's prompt says where Chrome and
-  Godot are on PATH, the store paths such a lookup would match are listed
-  before every dispatch (sealed.store_lookup_matches), and stored Godot builds
-  are packed into archives if Godot lookups ever reach the store. Prompts, this file, the skills' text, the checks and
+  As controls-v4, except where builders start. Builders start in the
+  repository environment on a start branch made for each attempt
+  (delivery_route), get their prompt inline with the exclusion rule and the
+  no-questions line, and hand the game in on a branch named for the job,
+  committed with hooks off and their author lines checked. All first attempts
+  are dispatched together; each hand-in branch is deleted as soon as its copy
+  is verified, and every collected branch is gone before any replacement
+  starts. The Project store is mounted on builders' machines, and in the pilot
+  one grok-4.7 build's whole-disk lookup for Chrome showed it a store path,
+  which excluded it. So every arm's prompt says where Chrome and Godot are on
+  PATH, and the batch dispatches only when no path in the stores mounted on
+  the builders' machines (/cursor/stores) has a name such a lookup would
+  match: one for Chrome, Chromium, Playwright, Puppeteer or Godot, or for a
+  skill the batch delivers (playtest, pause-when-away and the placebos'
+  general-practice), which only the arms that carry its files would search
+  for. The dispatch step runs sealed.store_lookup_matches over them and
+  refuses on any match, so matching folders are packed into archives under
+  neutral names first. Prompts, this file, the skills' text, the checks and
   labels stay on the orchestrator's machine until every build and verdict is
   in; before that only the registry record's id, time, bundle hash and code
   hash are published.

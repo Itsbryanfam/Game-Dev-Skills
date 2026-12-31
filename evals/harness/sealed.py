@@ -30,10 +30,14 @@ So isolation is by rule, kept by every agent and checked afterwards:
     rule, with its final answer as its list of calls.
 """
 
+import hashlib
 import json
+import os
 import re
 import secrets
+import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,6 +67,14 @@ def quote_text(transcript):
 
 def first_message(transcript):
     return next((m.get("text") or "" for m in transcript.get("messages", []) if m.get("role") == "user"), "")
+
+
+def prompt_arrived(transcript, sent):
+    """True if an agent's first message is the prompt it was sent, apart from
+    the whitespace around it. The orchestrator checks every builder as soon as
+    it starts; one whose prompt didn't arrive is stopped and replaced
+    (Experiment.record_replacement) before it builds."""
+    return first_message(transcript).strip() == sent.strip()
 
 
 def child_window(starts, before_ms=5000, after_ms=120000):
@@ -217,7 +229,8 @@ def collect_branch(branch, paths, dest, repo):
 def delete_branches(branches, repo):
     for b in branches:
         subprocess.run(["git", "push", "-q", "origin", "--delete", b], cwd=repo, capture_output=True)
-        subprocess.run(["git", "update-ref", "-d", f"refs/hand-in/{b}"], cwd=repo, capture_output=True)
+        for ns in ("hand-in", "start"):
+            subprocess.run(["git", "update-ref", "-d", f"refs/{ns}/{b}"], cwd=repo, capture_output=True)
 
 
 # Program names builders look for. A builder's whole-disk lookup for one of them
@@ -226,15 +239,111 @@ def delete_branches(branches, repo):
 LOOKED_FOR = ("chrome", "chromium", "playwright", "puppeteer", "godot")
 
 
-def store_lookup_matches(store_root, names=LOOKED_FOR):
-    """Paths in the store whose names such a lookup would match. A batch
-    dispatches only when this is empty: pack matching folders into archives
-    under neutral names first."""
-    import os
+def store_root():
+    """Where the stores are mounted on every agent's machine, the builders' included."""
+    return os.environ.get("EVALS_STORE_ROOT", "/cursor/stores")
 
+
+def store_lookup_matches(store_root, names=LOOKED_FOR):
+    """Paths in the store whose names such a lookup would match: one for a
+    program in LOOKED_FOR, or, as the dispatch passes them, for a skill the
+    batch delivers. A batch dispatches only when this is empty
+    (Experiment.dispatch_sealed refuses otherwise): pack matching folders into
+    archives under neutral names first."""
     out = []
     for dirpath, dirnames, filenames in os.walk(store_root, followlinks=False):
         for n in dirnames + filenames:
             if any(k in n.lower() for k in names):
                 out.append(os.path.join(dirpath, n))
     return sorted(out)
+
+
+# delivery: branch. Each attempt at a job starts on a branch of its own that
+# holds the workspace README and its arm's files and nothing else: the skill's
+# or the placebo's SKILL.md and reference files, under SKILLS_DIR/<its own
+# name>/, or no files for the no-skill arm. The orchestrator commits it with
+# git's hooks off, reads it back from the remote and checks every file against
+# the registered hashes before dispatch; any difference stops the dispatch.
+# The builder does nothing to get the files.
+SKILLS_DIR = ".cursor/skills"
+WORKSPACE_README = b"# Workspace\n\nAn empty folder for a small game project.\n"
+START_IDENTITY = ("Cursor Agent", "cursoragent@cursor.com")
+
+
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def arm_files(skills):
+    """{path in the checkout: bytes} of an arm's files. A skill loaded from its
+    folder is copied byte for byte, SKILL.md and the files delivered with it; a
+    generated one (a placebo) is written as rendered, which is what its
+    registered hash is taken of."""
+    out = {}
+    for s in skills:
+        base = f"{SKILLS_DIR}/{s.name}"
+        if s.path:
+            out[f"{base}/SKILL.md"] = Path(s.path).read_bytes()
+            out.update({f"{base}/{rel}": (Path(s.path).parent / rel).read_bytes() for rel in s.files})
+        else:
+            out[f"{base}/SKILL.md"] = s.render().encode()
+            out.update({f"{base}/{rel}": text.encode() for rel, text in s.files.items()})
+    return out
+
+
+def start_files(skills):
+    return {"README.md": WORKSPACE_README, **arm_files(skills)}
+
+
+def file_problems(found, expected):
+    """How the files a start branch holds ({path: sha256}) differ from the registered ones."""
+    out = [f"{p} is missing" for p in sorted(expected.keys() - found.keys())]
+    out += [f"{p} isn't registered" for p in sorted(found.keys() - expected.keys())]
+    out += [f"{p} differs from its registered hash" for p in sorted(expected.keys() & found.keys()) if found[p] != expected[p]]
+    return out
+
+
+def push_start_branch(files, branch, repo):
+    """Commit `files` alone on a new branch with no history, with git's hooks
+    off and the agent's identity, push it, and return the commit."""
+    tree = Path(tempfile.mkdtemp(prefix="start-"))
+    name, email = START_IDENTITY
+    env = {**os.environ, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name,
+           "GIT_COMMITTER_EMAIL": email}
+    run = lambda *a, cwd=tree: subprocess.run(list(a), cwd=cwd, env=env, check=True, capture_output=True,
+                                              text=True).stdout.strip()
+    try:
+        for p, b in files.items():
+            (tree / p).parent.mkdir(parents=True, exist_ok=True)
+            (tree / p).write_bytes(b)
+        run("git", "init", "-q", "-b", "start")
+        run("git", "add", "-A", "-f")
+        run("git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Workspace")
+        named = personal_identity(run("git", "log", "-1", f"--format={IDENTITY_FORMAT}"))
+        if named:
+            raise SystemExit(f"start branch {branch}: its commit names {named}")
+        commit = run("git", "rev-parse", "HEAD")
+        run("git", "fetch", "-q", str(tree), f"+start:refs/start/{branch}", cwd=repo)
+        run("git", "push", "-q", "origin", f"refs/start/{branch}:refs/heads/{branch}", cwd=repo)
+        return commit
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+def branch_files(branch, repo):
+    """{path: sha256} of every file on a branch as the remote holds it, and its commit."""
+    git = lambda *a, text=True: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=text).stdout
+    git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/start/{branch}")
+    commit = git("rev-parse", f"refs/start/{branch}").strip()
+    out = {}
+    for line in git("ls-tree", "-r", "-z", commit).split("\0"):
+        if line:
+            meta, path = line.split("\t", 1)
+            out[path] = sha256_bytes(git("cat-file", "blob", meta.split()[2], text=False))
+    return out, commit
+
+
+def built_on(handin_sha, start_commit, repo):
+    """True if a hand-in's commit descends from the start branch's commit."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", start_commit, handin_sha], cwd=repo,
+                          capture_output=True).returncode == 0

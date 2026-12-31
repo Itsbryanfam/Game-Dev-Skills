@@ -195,12 +195,71 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
 {started_rule}
 """
 
-    def dispatch_sealed(self, repo=None, only=None):
+    def registered_arm_files(self, arm_id):
+        """{path in the checkout: sha256} of the files an arm's builders get,
+        from the registration: the workspace README, and the SKILL.md and
+        reference files the batch pins for the arm's skill (`skills:`) or its
+        placebo (the arm's own `sha256:`). None if the arm carries a skill
+        whose delivered files have no registered hashes."""
+        from . import sealed
+
+        a = next(x for x in self.spec["arms"] if x["id"] == arm_id)
+        if a.get("same_as"):
+            return self.registered_arm_files(a["same_as"])
+        out = {"README.md": sealed.sha256_bytes(sealed.WORKSPACE_README)}
+        for s in self.arms[arm_id].skills:
+            pins = (((self.spec.get("skills") or {}).get(s.name) or {}).get("sha256") if a.get("skill")
+                    else a.get("sha256")) or {}
+            delivered = {r: h for r, h in pins.items() if r == "SKILL.md" or r.startswith(("references/", "scripts/"))}
+            if "SKILL.md" not in delivered:
+                return None
+            out.update({f"{sealed.SKILLS_DIR}/{s.name}/{r}": h for r, h in delivered.items()})
+        return out
+
+    def _start_branches(self, todo, repo):
+        """delivery: branch. A start branch for each attempt about to be
+        dispatched, read back from the remote and checked against the
+        registered hashes. Any difference deletes every branch made here and
+        stops the dispatch. A pilot's arm with no registered hashes is checked
+        against the files it was given."""
+        from . import sealed
+
+        made, out = [], {}
+        try:
+            for j in todo:
+                files = sealed.start_files(self.arms[j["arm"]].skills)
+                expected = self.registered_arm_files(j["arm"])
+                if expected is None:
+                    if not self.spec.get("pilot"):
+                        raise SystemExit(f"arm {j['arm']}: its files have no registered hashes")
+                    expected = {p: sealed.sha256_bytes(b) for p, b in files.items()}
+                branch = sealed.new_branch()
+                made.append(branch)
+                commit = sealed.push_start_branch(files, branch, repo)
+                found, remote = sealed.branch_files(branch, repo)
+                bad = sealed.file_problems(found, expected) + ([] if remote == commit else ["the remote holds another commit"])
+                if bad:
+                    raise SystemExit(f"start branch for {j['id']} (arm {j['arm']}): {'; '.join(bad)}")
+                out[j["id"]] = {"start_branch": branch, "start_commit": commit, "files": found}
+        except BaseException:
+            sealed.delete_branches(made, repo)
+            raise
+        return out
+
+    def dispatch_sealed(self, repo=None, only=None, store_root=None):
         """Sealed builders (harness/sealed.py): the prompt is given inline and
         kept only in this run folder; the game comes back on a branch named
         for the job. Records the first dispatch in the registry; a pilot
         (`pilot: true`), which gives no verdict, has no registration. `only`
         limits a dispatch to those job ids, as for a pilot's first wave.
+
+        Refuses while the stores builders' machines mount hold a path a
+        builder's lookup would match (sealed.store_lookup_matches): one for a
+        program, or for a skill the batch delivers, which only the arms that
+        carry its files would search for. With `delivery: branch`, each
+        attempt starts on a branch holding its
+        arm's files, checked against the registered hashes before anything is
+        dispatched (_start_branches); each row names it as `base_branch`.
 
         Order (ship rule v4, isolation): every first attempt is dispatched
         together; every hand-in is collected, verified and its branch deleted;
@@ -209,8 +268,14 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         earlier hand-in branch of this batch still exists."""
         from . import registry, sealed
 
-        if not self.spec.get("pilot"):
-            registry.mark_dispatched(self.spec_path)
+        names = sealed.LOOKED_FOR + tuple(sorted({s.name.lower() for a in self.arms.values() for s in a.skills}))
+        found = sealed.store_lookup_matches(store_root or sealed.store_root(), names)
+        if found:
+            raise SystemExit(f"the stores hold {len(found)} paths a builder's lookup would match, such as {found[0]}; "
+                             "pack them into archives under neutral names first")
+        branch_delivery = self.spec.get("delivery") == "branch"
+        if branch_delivery and repo is None:
+            raise SystemExit("delivery: branch needs repo= to make the start branches")
         jobs = self.jobs()
         earlier = {a["branch"] for j in jobs for a in j.get("attempts", [])}
         if earlier:
@@ -219,26 +284,31 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             left = earlier & sealed.remote_branches(repo)
             if left:
                 raise SystemExit(f"earlier hand-in branches still exist: {sorted(left)}; collect and delete them first")
-        out = []
-        for j in jobs:
-            if j["status"] not in ("planned", "replace") or (only is not None and j["id"] not in only):
-                continue
-            if self.cell(j).get("retired"):
-                continue
+        todo = [j for j in jobs if j["status"] in ("planned", "replace") and (only is None or j["id"] in only)
+                and not self.cell(j).get("retired")]
+        texts = {}
+        for j in todo:
             branch = sealed.new_branch()
-            text = self.SEALED_WRAPPER.format(rule=sealed.RULE, no_questions=sealed.NO_QUESTIONS,
-                                              prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
-                                              hand_in=sealed.hand_in(branch, "the `game/` folder"),
-                                              started_rule=sealed.STARTED_RULE)
-            bad = blinding_violations(text)
+            texts[j["id"]] = (branch, self.SEALED_WRAPPER.format(
+                rule=sealed.RULE, no_questions=sealed.NO_QUESTIONS,
+                prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
+                hand_in=sealed.hand_in(branch, "the `game/` folder"), started_rule=sealed.STARTED_RULE))
+            bad = blinding_violations(texts[j["id"]][1])
             if bad:
                 raise SystemExit(f"blinding: sealed prompt for {j['id']} contains {bad}")
-            j.setdefault("attempts", []).append({"branch": branch, "at": now_iso()})
+        starts = self._start_branches(todo, repo) if branch_delivery else {}
+        if todo and not self.spec.get("pilot"):
+            registry.mark_dispatched(self.spec_path)
+        out = []
+        for j in todo:
+            branch, text = texts[j["id"]]
+            j.setdefault("attempts", []).append({"branch": branch, "at": now_iso(), **starts.get(j["id"], {})})
             j["status"] = "dispatched"
             (self.out / "sealed").mkdir(parents=True, exist_ok=True)
             (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").write_text(text)
             cell = self.cell(j)
             out.append({"job": j["id"], "branch": branch, "prompt": text,
+                        "base_branch": starts[j["id"]]["start_branch"] if j["id"] in starts else sealed.WORKSPACE_BRANCH,
                         "model": cell.get("model") or self.spec["builder"].get("model"),
                         "reasoning": cell.get("reasoning") or self.spec["builder"].get("reasoning")})
         self.save_jobs(jobs)
@@ -265,6 +335,14 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             if not files or not verified:
                 attempt["collect_problem"] = "no game/ folder" if not files else "copy did not match the branch"
                 continue
+            if attempt.get("start_commit"):
+                # The build counts with the files its start branch held only if it was made on top of them.
+                attempt["built_on_start"] = sealed.built_on(attempt["sha"], attempt["start_commit"], repo)
+                sealed.delete_branches([attempt["start_branch"]], repo)
+                if not attempt["built_on_start"]:
+                    attempt["collect_problem"] = "not built on its start branch"
+                    self._replace(j, attempt, "not built on its start branch")
+                    continue
             attempt["collected_at"] = now_iso()
             attempt["branch_deleted"] = True
             if dest.exists():
@@ -275,7 +353,32 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         self.save_jobs(jobs)
         return got
 
-    def record_exclusion(self, job_id, found, max_attempts=3):
+    MAX_ATTEMPTS = 3
+
+    @classmethod
+    def _replace(cls, j, attempt, cause):
+        attempt["replaced_for"] = cause
+        j["status"] = "replace" if len(j["attempts"]) < cls.MAX_ATTEMPTS else "build_failed"
+
+    def record_replacement(self, job_id, cause, repo=None):
+        """A job's latest attempt gave no build the batch can count, for a
+        cause outside the exclusion rule (a prompt that didn't arrive exactly,
+        a start branch the builder didn't build on): the job goes back for a
+        fresh builder, as an excluded run does, and its start branch is
+        deleted. Replacements are counted per arm and by cause beside the
+        verdict, under the same bound as exclusions (verdict.exclusion_bound)."""
+        from . import sealed
+
+        jobs = self.jobs()
+        j = next(x for x in jobs if x["id"] == job_id)
+        attempt = j["attempts"][-1]
+        if repo is not None and attempt.get("start_branch"):
+            sealed.delete_branches([attempt["start_branch"]], repo)
+        self._replace(j, attempt, cause)
+        self.save_jobs(jobs)
+        return j["status"]
+
+    def record_exclusion(self, job_id, found, max_attempts=MAX_ATTEMPTS):
         """Apply the exclusion rule's verdict on a job's latest attempt: an
         excluded build is set aside (kept for audit) and the job goes back
         for a fresh builder, at most twice; then it counts as a failed build."""

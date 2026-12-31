@@ -27,7 +27,11 @@
 #       medium reasoning; what the guardrails can catch at the verdict's size
 #       is shown beside it; agent play left out only on three conditions;
 #       a hook check's verdict-time labels include the skill's own arm; the
-#       registration covers everything the verdict reads.
+#       registration covers everything the verdict reads; a skill's files reach
+#       builders only on a start branch per attempt, checked against their
+#       registered hashes before dispatch; replacements count with exclusions;
+#       nothing dispatches while the stores hold a path a builder's lookup
+#       would match.
 version: 6
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
@@ -134,6 +138,8 @@ trigger:  # tested separately from content (R20, working decision 7); cloud agen
 isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
   prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); look for programs with which or command -v, not by searching the whole disk, with the same line in every arm saying where Chrome and Godot are; git only to hand in its own work on the branch named for it"
+  skill_files: "a batch that gives builders a skill's files puts them on a start branch made for each attempt (delivery: branch), holding the workspace README and only its arm's files: the skill's or the placebo's SKILL.md and reference files, exactly the files with registered hashes, at the same path under the skill's own name, or none. The branch is committed with git's hooks off, read back and checked against the registered hashes before dispatch, and any difference stops the dispatch. The builder does nothing to get the files, which come from that branch alone; every arm's prompt is the same apart from the skill's own text, and every file that text names exists where it says. Each build's record keeps the hashes it was built with, a hand-in counts only if it descends from its start branch, and the verdict refuses a build whose hashes differ"
+  store_scan: "a batch dispatches only when no path in the stores mounted on builders' machines has a name a builder's lookup would match, for a program it looks for or for a skill the batch delivers (sealed.store_lookup_matches); the dispatch step refuses otherwise"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
   excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search (a name lookup over the whole disk stands unless what it printed names a path under /cursor, /opt/cursor/artifacts or another checkout: a find with only name and type tests, a locate or a whereis, that reads and changes no file and whose output the rule can see, neither saved to a file nor piped into anything but a filter of lines), the owner's repository on the web, or other agents' records (an agent may look up the agents it started); at most two replacements per job, then a failed build"
   started_agents: "an agent that a sealed agent starts runs on the same machine, in its checkout, and its prompt begins with the started-agent rules word for word (exclusion.STARTED_RULE); it is found by that prompt among the agents created while the start ran, and held to the same exclusion rule with its final answer as its list of calls. A run whose started agent breaks the rule, runs on another machine, lacks the rules or can't be found is excluded"
@@ -142,6 +148,7 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   exclusions:  # judged before any verdict
     reported: "per arm and by cause, beside every verdict"
     bound_if_skill_lost_more: "if the skill arm lost k more builds to exclusion than the arm it is compared with (none on the signal requests, or placebo on its pairs), its main test against that arm must still pass with k more discordant pairs counted for that arm"
+    replacements: "a run replaced for a cause outside the exclusion rule (a prompt that didn't arrive exactly, a build not made on its start branch, no hand-in) is reported the same way, per arm and by cause, and counts with the exclusions in the bound above"
     hold_if_significantly_above_none: "one-sided Fisher exact test on excluded runs, p < alpha"
     alpha: 0.05
     hold_if_batch_above: 0.15   # share of all runs in the batch; a per-arm cap held healthy batches with small arms

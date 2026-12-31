@@ -10,7 +10,7 @@
   "frame_cost_max_ms": 4.332,
   "colorfulness": null,
   "motion_mean": null,
-  "moved_while_away": 0.0,
+  "moved_while_away": null,
   "stuck_key_after_return": null,
   "resumed_on_its_own": 0.0,
   "level_max": 1.0,

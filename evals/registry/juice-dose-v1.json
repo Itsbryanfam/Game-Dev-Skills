@@ -131,6 +131,12 @@
       "reason": "Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are.",
       "file": "ship_rule",
       "sha256": "df35373055636ae5484f990d3f83236e8388a4090a6244291d85831006ddf2f7"
+    },
+    {
+      "at": "2026-12-31T22:37:41Z",
+      "reason": "Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "b61eb8550e05b2de438d04cb7adf22a34803147aad37a226601b29f1fdfe1e3d"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -190,6 +196,10 @@
     {
       "at": "2026-12-31T22:22:14Z",
       "reason": "changed after the first dispatch: Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are."
+    },
+    {
+      "at": "2026-12-31T22:37:41Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6."
     }
   ]
 }
