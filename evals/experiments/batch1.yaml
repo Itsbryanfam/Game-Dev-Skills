@@ -79,7 +79,7 @@ verdicts:
     check: checks/kept-running
     validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: null}  # approver: the independent reviewer, pending
     against: [none, placebo-playtest]
-    agent_play: "one part, 24 pairs (playtest against none on the signal pairs), only if the one-part set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
+    agent_play: "the two-build set-up, where one player plays both builds of a pair in one session: 24 pairs (playtest against none on the signal pairs), about 15 hours, only if that set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
   both:
     futility_look: "each skill on its own, at the first 12 signal pairs in dispatch order (replicate 0 of every signal cell, then replicate 1 of the first four); guardrails are not judged there, and no verdict stops early for success"
     labels_at_verdict: "kept-running's while-away question on 10 to 12 builds of every arm (none, none_twin, both skills and both placebos), labelled blind by the same three references as its validation; the hooks must agree with them in every arm"
@@ -111,7 +111,7 @@ agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out
     `points` events). A read a request can't measure, on fewer than half of
     that request's pairs, counts against the exception: agent play runs
     instead of the read being dropped. If the condition fails,
-    pause-when-away's agent play runs (one part, 24 pairs) before its verdict,
+    pause-when-away's agent play runs (the two-build set-up, 24 pairs) before its verdict,
     from the reserve in the budget.
   reviewer_yes: "the plan at 33eb887, and condition 2 on the text frozen at 81fe0c6, the same SKILL.md as at 88e70d0 (above)"
 
@@ -129,9 +129,9 @@ budget:  # Bryan's limit for testing both skills, Dec 31
     playtest (30) and its placebo (24): 22.5
     controls (92, Sonnet on Rock Dodge): 3.8
     labels and replacements: 7
-    agent play, playtest, one part, 24 pairs, if its set-up passed: 15
+    agent play, playtest, two builds a session, 24 pairs, if that set-up passed: 15
   total: "about 64 agent-hours, or 49 without playtest's agent play; if pause-when-away's condition at the verdict fails, its agent play adds about 15 (79)"
-  reserve: "pause-when-away's agent play (about 15), used only if its condition at the verdict fails"
+  reserve: "pause-when-away's agent play in the two-build set-up (24 pairs, about 15), used only if its condition at the verdict fails, and only if that set-up has passed the rating test"
 
 before_registration:  # harness work, each with the reviewer's yes where it defines a measure
   - "done: the six reads of the agent-play condition on both signal requests, read before focus first leaves (metrics before_away), and verdict.ordinary_play, which a skill whose agent play is left out must pass before its verdict"
