@@ -661,6 +661,15 @@ def render_skill_verdict(v):
             lines.append(f"- Against {arm}: target failure {e['rate_x']:.0%} with the skill, {e['rate_y']:.0%} without, "
                          f"on {e['n']} pairs (difference {e['diff']:+.0%}, 90% interval {e['lo']:+.0%} to {e['hi']:+.0%}; "
                          f"one-sided p {m['p_one_sided']:.3f}).")
+    ps = r.get("placebo_shape")
+    if ps:
+        (sk_sec, pl_sec), (sk_bul, pl_bul) = ps["sections"], ps["bullets"]
+        line = (f"- Placebo: {ps['placebo_render_tokens']} tokens to the skill's {ps['skill_render_tokens']}; "
+                f"{pl_sec} sections and {pl_bul} bullets to the skill's {sk_sec} and {sk_bul}")
+        if ps.get("files"):
+            line += "; " + ", ".join(f"{path} {f['tokens'][1]} tokens to {f['of']}'s {f['tokens'][0]}"
+                                     for path, f in ps["files"].items())
+        lines.append(line + ".")
     if r.get("guardrail_power"):
         lines.append(f"- {r['guardrail_power']['text']}")
     op = r.get("ordinary_play")
@@ -708,6 +717,19 @@ def _target_failure(exp, skill_arm, skill):
             tf["check"] = read_yaml(EVALS_ROOT / plan["check"] / "check.yaml")
             tf["validation"] = dict(plan.get("validation") or {})
     return tf
+
+
+def placebo_shape(exp, placebo_arm):
+    """The placebo's length and shape beside the skill's, shown with every
+    verdict: tokens, sections and bullets, and each reference file's tokens."""
+    arm = (getattr(exp, "arms", None) or {}).get(placebo_arm)
+    info = getattr(arm, "info", None) or {}
+    if "sections" not in info:
+        return None
+    out = {k: info[k] for k in ("skill_render_tokens", "placebo_render_tokens", "sections", "bullets") if k in info}
+    if info.get("files"):
+        out["files"] = {path: {"of": f["of"], "tokens": f["tokens"]} for path, f in info["files"].items()}
+    return out
 
 
 def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
@@ -765,6 +787,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         if not main[other]["pass"]:
             reasons.append(f"target failure not significantly fewer than with {other} (p {p:.3f})")
     report["main"] = main
+    shape = placebo_shape(exp, placebo_arm)
+    if shape:
+        report["placebo_shape"] = shape
     if hasattr(exp, "jobs") and hasattr(exp, "cells"):
         detail = exclusions_detail(exp)
         report.setdefault("exclusions", {})["by_cause"] = {a: r["by_cause"] for a, r in detail.items()}

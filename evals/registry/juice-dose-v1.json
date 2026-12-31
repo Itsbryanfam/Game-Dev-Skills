@@ -143,6 +143,12 @@
       "reason": "Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6.",
       "file": "ship_rule",
       "sha256": "197e594bc8c932adf651198597eb05ce9fc48751c7844478e7a26ffec35fa0a6"
+    },
+    {
+      "at": "2026-12-31T22:54:39Z",
+      "reason": "Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "d0204b7520902282527334b1f8602fd9e7047f3956c3ca43f881f745b14eed1a"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -210,6 +216,10 @@
     {
       "at": "2026-12-31T22:46:31Z",
       "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T22:54:39Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6."
     }
   ]
 }

@@ -1,8 +1,10 @@
 # The generic-advice pool (generic-advice.yaml) with a reason added to every
 # item, so a placebo can reach the length of a skill with long reference files,
-# such as playtest, without new topics. Same items, tags and headings; each
-# reason says why and adds no advice of its own. A batch uses this pool only
-# when it names it (placebo_pool); earlier registrations keep the original.
+# such as playtest. The first 66 are the original items, tags and headings,
+# each with a reason that says why and adds no advice of its own. The last 8
+# are new, on topics the independent reviewer named, each with a reason in the
+# same style. A batch uses this pool only when it names it (placebo_pool);
+# earlier registrations keep the original.
 #
 # The reasons stay clear of what the first batch's skills change: playing or
 # testing the finished game, having another agent check it, and handling focus,
@@ -82,3 +84,11 @@ items:
   - {tags: [quality], text: "Hold the work to the standard you would expect from a released game. A high bar catches the small rough edges that are easy to excuse during development but obvious to anyone else, and those edges shape how the whole work is seen."}
   - {tags: [quality], text: "Prefer fixing rough edges over adding new features. Rough edges are what people notice first, and smoothing them improves the whole game more than one more feature would, at a fraction of the cost."}
   - {tags: [quality], text: "Keep the experience focused on one clear idea. A single clear idea is easy to explain and easy to build well, while several half ideas compete and dilute each other until none of them stands out."}
+  - {tags: [ui], text: "Give the game a title screen that shows its name. A name on the first screen tells people what they have opened and gives the game an identity before anything else happens."}
+  - {tags: [ui], text: "Make every piece of text large enough to read easily. Small type strains the eyes and hides what the words were meant to say, so size it for an ordinary screen seen from an ordinary distance."}
+  - {tags: [ui], text: "Give text and important shapes strong contrast with what is behind them. Pale text on a pale background fades into it, while clear contrast makes every word and outline easy to pick out."}
+  - {tags: [code], text: "Gather the values that tune the game, such as sizes, colors and counts, into one block near the top of the code. One clear block of named values shows at a glance what the game is made of and where to adjust it."}
+  - {tags: [code], text: "Keep data such as level layouts and text apart from the logic that uses them. Layouts written as data are easy to read, add to and copy, while layouts buried inside logic are tangled with everything around them."}
+  - {tags: [planning], text: "Give each level a short name of its own. Names make levels easy to talk about, to find in the code and to tell apart, far more than numbers alone."}
+  - {tags: [code], text: "Put images, sounds and other assets in a folder of their own. Assets gathered in one place are easy to find, to replace and to count, and they leave the code folders clean."}
+  - {tags: [art], text: "Use one or two fonts across the whole game. A small set of fonts looks deliberate and makes headings and body text easy to tell apart."}

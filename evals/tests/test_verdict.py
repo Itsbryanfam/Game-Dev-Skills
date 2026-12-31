@@ -303,6 +303,19 @@ def test_a_rendered_verdict_shows_exclusions_by_arm_and_the_guardrails_power(tmp
     assert "Runs excluded under the isolation rule: none 0/30; skill 4/30 (p above none" in text
 
 
+def test_the_placebos_length_and_shape_are_shown_beside_the_verdict():
+    from types import SimpleNamespace
+
+    info = {"skill_render_tokens": 2271, "placebo_render_tokens": 2258, "sections": [8, 10], "bullets": [17, 20],
+            "files": {"references/desktop.md": {"of": "references/native-window.md", "tokens": [269, 255]}}}
+    exp = SimpleNamespace(arms={"placebo": SimpleNamespace(info=info)})
+    shape = verdict.placebo_shape(exp, "placebo")
+    assert shape["sections"] == [8, 10] and verdict.placebo_shape(SimpleNamespace(arms={}), "placebo") is None
+    text = verdict.render_skill_verdict({"skill": "s", "status": "ships", "report": {"placebo_shape": shape}})
+    assert ("- Placebo: 2258 tokens to the skill's 2271; 10 sections and 20 bullets to the skill's 8 and 17; "
+            "references/desktop.md 255 tokens to references/native-window.md's 269.") in text
+
+
 def test_a_skill_arm_that_lost_more_builds_to_exclusion_must_still_pass_with_them_counted_against_it():
     main = {"none": {"effect": {"n": 24, "failing_x_only": 2, "failing_y_only": 9}, "pass": True},
             "placebo": {"effect": {"n": 24, "failing_x_only": 0, "failing_y_only": 20}, "pass": True}}
