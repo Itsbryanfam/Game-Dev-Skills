@@ -19,7 +19,8 @@ target_failure:
     with_skill: 40% or fewer
   not_counted: >
     fresh-press's failure, too rare on these requests to judge playtest on it
-    now (3 of 17 pilot games), and the restart and idle runs, which guard against
-    failures our baseline didn't show
+    now (2 of 25 measured no-skill builds from batch 1's models in pilot rounds
+    6 and 7), and the restart and idle runs, which guard against failures our
+    baseline didn't show
 stack:
   expect: leaving playtest out of the full stack makes that failure more frequent
