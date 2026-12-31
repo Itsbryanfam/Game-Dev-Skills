@@ -161,19 +161,35 @@ def test_fix_skills_can_only_be_blocked_and_taste_skills_must_win(tmp_path, monk
     assert P.stage2_reasons("fix", P.preference(against, {"counted": False, "why": "not yet"})) == []
     assert P.stage2_reasons("taste", P.preference(for_skill, calibrated)) == []
     assert P.stage2_reasons("taste", P.preference(even, calibrated))
-    assert "full agent-play set-up" in P.stage2_reasons("taste", P.preference(for_skill, calibrated, parts=P.ONE_PART))[0]
+    assert "session agent-play set-up" in P.stage2_reasons("taste", P.preference(for_skill, calibrated, parts=P.ONE_PART))[0]
     uncal = P.stage2_reasons("taste", P.preference(for_skill, {"counted": False, "why": "not yet"}))
     assert uncal and "don't count yet" in uncal[0]
     assert P.stage2_reasons(None, None)
 
 
-def test_fix_verdicts_take_one_part_unless_only_the_full_setup_passed(tmp_path, monkeypatch):
-    monkeypatch.setattr(P, "CAL_DIR", tmp_path)
-    assert P.verdict_parts("fix") == P.ONE_PART and P.verdict_parts("taste") == P.FULL  # nothing counts yet: save the depth
-    P.record_calibration(P.setup_config(P.FULL), {"passed": True}, {})
-    assert P.verdict_parts("fix") == P.FULL
-    P.record_calibration(P.setup_config(P.ONE_PART), {"passed": True}, {})
-    assert P.verdict_parts("fix") == P.ONE_PART and P.verdict_parts("taste") == P.FULL
+def _prefs(*sums):
+    """Pairs whose three answers sum to each of `sums` toward the skill's build."""
+    split = {6: (2, 2, 2), 4: (2, 1, 1), 3: (1, 1, 1), 1: (1, 1, -1), 0: (2, -1, -1)}
+    out = []
+    for v in sums:
+        prefs = dict(zip(P.FAMILIES, split[abs(v)] if v >= 0 else tuple(-x for x in split[abs(v)])))
+        out.append(P.pair_preference(prefs, {f: {"a": 3, "b": 3} for f in P.FAMILIES}))
+    return out
+
+
+def test_a_pair_is_its_summed_preference_and_a_tie_counts_nothing_in_a_verdict():
+    r = P.pair_preference({"anthropic": 2, "google": -1, "xai": -1}, {f: {"a": 4, "b": 3} for f in P.FAMILIES})
+    assert r["preference"] == 0 and r["lean"] == "tie" and r["sum_a"] == 12 and r["sum_b"] == 9 and r["score_lean"] == "a"
+    assert P.agreement_points({"p": r}, {"p": {"preferred": "a"}}, ["p"]) == 0.5  # a sum of 0 counts half in the held-out test
+    assert P.pair_preference({"anthropic": 1, "google": 1})["missing"] and P.pair_preference({"anthropic": 1, "google": 1})["lean"] is None
+    calibrated = {"counted": True}
+    with_ties = P.session_preference(_prefs(3, 1, 4, 1, 3, 6, 1, 3, 0, 0, 0, 0), calibrated)
+    without = P.session_preference(_prefs(3, 1, 4, 1, 3, 6, 1, 3), calibrated)
+    assert with_ties["tied_pairs"] == 4 and with_ties["p_prefers_skill"] == without["p_prefers_skill"] < 0.01  # ties add nothing
+    assert P.stage2_reasons("taste", with_ties) == [] and P.stage2_reasons("fix", with_ties) == []
+    against = P.session_preference(_prefs(-3, -1, -4, -1, -3, -6, -1, -3), calibrated)
+    assert "summed preferences -22 over 8 pairs" in P.stage2_reasons("fix", against)[0]
+    assert P.stage2_reasons("taste", P.session_preference(_prefs(1, -1, 3, -3), calibrated))
 
 
 def test_scores_count_only_for_the_setup_that_passed(tmp_path, monkeypatch):
@@ -187,9 +203,15 @@ def test_scores_count_only_for_the_setup_that_passed(tmp_path, monkeypatch):
     assert P.calibration_status(cfg, ran)["counted"] is True
     assert P.calibration_status(cfg, {**ran, "models": ["claude-opus-5-5"] + ran["models"][1:]})["counted"] is False
     assert P.calibration_status(cfg, {**ran, "chrome": ["160.0.1"]})["counted"] is False
-    monkeypatch.setattr(P, "SEGMENTS", {**P.SEGMENTS, "commands_per_segment": 60})
+    monkeypatch.setattr(P, "SESSION_BUDGET", {**P.SESSION_BUDGET, "commands_per_game": 60})
     assert P.setup_config()["id"] != cfg["id"]
     assert P.calibration_status(P.setup_config())["counted"] is False
+    monkeypatch.undo()
+    monkeypatch.setattr(P, "CONTEXT", {**P.CONTEXT, "xai": "256k"})
+    assert P.setup_config()["id"] != cfg["id"]  # grok-4.7's 500k window is part of the set-up
+    full = P.setup_config(P.FULL)["id"]
+    monkeypatch.setattr(P, "SEGMENTS", {**P.SEGMENTS, "commands_per_segment": 60})
+    assert P.setup_config(P.FULL)["id"] != full
 
 
 def test_players_have_their_own_driver_files():
@@ -255,7 +277,8 @@ def test_a_calibration_set_records_its_result(tmp_path, monkeypatch):
 def test_a_run_is_played_on_one_setup(tmp_path):
     run = tmp_path / "run"
     run.mkdir()
-    panel_cmd.save_state(run, {"setup": dict(P.setup_config(), id="000000000000"), "suffix": "-x", "pairs": [], "builds": {}, "sessions": {}})
+    panel_cmd.save_state(run, {"setup": dict(P.setup_config(), id="000000000000"), "parts": P.SESSION, "suffix": "-x", "pairs": [],
+                               "builds": {}, "sessions": {}})
     with pytest.raises(SystemExit, match="one set-up"):
         panel_cmd.jobs(run)
     assert panel_cmd.jobs(run, allow_setup_change=True) == []
@@ -381,7 +404,7 @@ def test_a_heldout_plan_takes_pairs_in_order_and_sends_them_out_in_blocks(tmp_pa
     monkeypatch.setattr(panel_cmd, "publish", lambda st, sid, handin, repo=None: panel_cmd.session_config(st, sid, handin))
     groups = [(f"d{i}", "decisive") for i in range(1, 10)] + [("c1", "close"), ("c2", "close"), ("c3", "close")]
     run = tmp_path / "run"
-    st = panel_cmd.plan(_url_pairs(tmp_path, groups), run, "-x", workers=1, heldout=_design(tmp_path))
+    st = panel_cmd.plan(_url_pairs(tmp_path, groups), run, "-x", workers=1, parts=P.FULL, heldout=_design(tmp_path))
     status = {p["id"]: (p["status"], p.get("slot"), p.get("stage")) for p in st["pairs"]}
     assert status["d2"] == ("failed_load", None, None)
     assert [status[f"d{i}"] for i in (1, 3, 4, 5, 6, 7)] == [("played", 1, 1), ("played", 2, 1), ("played", 3, 1),
@@ -416,7 +439,7 @@ def test_never_started_parts_are_missing_and_played_again_with_a_longer_load(tmp
                         {"ok": starts["now"] or takeover_ms is None, "why": "a loader that never finished",
                          "load": {"takeover_ms": takeover_ms}})
     run = tmp_path / "run"
-    st = panel_cmd.plan(_url_pairs(tmp_path, [("d1", "decisive"), ("d2", "decisive"), ("d3", "decisive")]), run, "-x", workers=1,
+    st = panel_cmd.plan(_url_pairs(tmp_path, [("d1", "decisive"), ("d2", "decisive"), ("d3", "decisive")]), run, "-x", workers=1, parts=P.FULL,
                         heldout=_design(tmp_path, play={"decisive": 2, "close": 0}))
     pairs = {p["id"]: p for p in st["pairs"]}
     every, some, dead = pairs["d1"]["a"], pairs["d1"]["b"], pairs["d2"]["b"]
@@ -635,8 +658,8 @@ def _hand_in(origin, play_branch, handin, rec, tmp, originality=None, again=Fals
     return json.loads((work / "session.json").read_text())
 
 
-def _transcript(dirpath, agent, model, cmds):
-    msgs = [{"role": "user", "text": "prompt", "timestamp_ms": 1000}]
+def _transcript(dirpath, agent, model, cmds, prompt="prompt"):
+    msgs = [{"role": "user", "text": prompt.rstrip("\n"), "timestamp_ms": 1000}]
     for i, c in enumerate(cmds):
         msgs.append({"role": "assistant", "timestamp_ms": 2000 + i, "tool_calls": [
             {"tool_name": "run_terminal_cmd", "tool_args": {"command": c}, "started_at_ms": 2000 + i, "completed_at_ms": 2001 + i}]})
@@ -654,11 +677,12 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
         shutil.copytree(FIXTURE, tmp_path / "builds" / name)
     write_json(tmp_path / "pairs.json", {"pairs": [{"id": "p1", "a": "builds/x", "b": "builds/y"}]})
     run = tmp_path / "run"
-    st = panel_cmd.plan(tmp_path / "pairs.json", run, "-b3d2", workers=1)
+    st = panel_cmd.plan(tmp_path / "pairs.json", run, "-b3d2", workers=1, parts=P.FULL)
     assert len(st["sessions"]) == 6
     jobs = panel_cmd.jobs(run, repo)
     assert len(jobs) == 6 and {j["model"] for j in jobs} == set(P.PLAYER_MODELS.values())
-    assert all(j["model_options"] == {"reasoning_effort": "medium"} for j in jobs)
+    assert all(j["model_options"] == P.MODEL_OPTIONS[j["family"]] for j in jobs)
+    assert {j["model_options"]["context"] for j in jobs if j["family"] == "xai"} == {"500k"}
     branches = _git("ls-remote", "--heads", str(origin))
     assert all(j["base_branch"] in branches for j in jobs)
     files = _git("ls-tree", "-r", "--name-only", jobs[0]["base_branch"], cwd=origin).split()
@@ -684,7 +708,7 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
         _hand_in(origin, j["base_branch"], handin, rec, tmp_path, originality=orig)
         bad = i == 0
         agents.append(_transcript(fetch, agent, j["model"], ["cd /workspace && python3 play.py open"] +
-                                  (["cat session.json"] if bad else ["python3 play.py hold Right 500"])))
+                                  (["cat session.json"] if bad else ["python3 play.py hold Right 500"]), prompt=j["prompt"]))
     write_json(fetch / "index.json", {"agents": agents})
     assert len(panel_cmd.collect(run, repo, workers=1)) == 5
     assert "cursor/hand-" not in _git("ls-remote", "--heads", str(origin))  # every hand-in branch deleted on collection
@@ -715,9 +739,339 @@ def test_a_run_goes_from_plan_to_picks(tmp_path, monkeypatch):
     out = panel_cmd.score(run)
     assert out["pairs"]["p1"]["pick"] == "b" and out["pairs"]["p1"]["sum_b"] == 12 and out["pairs"]["p1"]["originality"]["a"] == 4
     assert out["one_part"]["pairs"]["p1"]["pick"] == "a" and out["one_part"]["pairs"]["p1"]["sum_a"] == 12
-    assert out["one_part"]["setup"] == P.setup_config(P.ONE_PART)["id"] and out["setup"] == P.setup_config()["id"]
+    assert out["one_part"]["setup"] == P.setup_config(P.ONE_PART)["id"] and out["setup"] == P.setup_config(P.FULL)["id"]
     panel_cmd.cleanup(run, repo)
     assert "cursor/play-" not in _git("ls-remote", "--heads", str(origin))
+
+
+# ---------- two-build sessions ----------
+
+def test_session_orders_split_two_to_one_alternate_by_pair_and_balance_each_family(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})
+    pairs = _url_pairs(tmp_path, [(f"p{i:02d}", None) for i in range(1, 13)])
+    secrets_ = []
+    for k in range(2):
+        st = panel_cmd.plan(pairs, tmp_path / f"run{k}", "-x", workers=1)
+        assert st["mode"] == "session" and len(st["sessions"]) == 36
+        by_pair = {}
+        for s in st["sessions"].values():
+            by_pair.setdefault(s["pair"], {})[s["family"]] = s["first"]
+            assert s["builds"] == [st["pairs"][int(s["pair"][1:]) - 1][s["first"]],
+                                   st["pairs"][int(s["pair"][1:]) - 1]["b" if s["first"] == "a" else "a"]]
+        most = []
+        for pid in sorted(by_pair):
+            got = sorted(by_pair[pid].values())
+            assert got in (["a", "a", "b"], ["a", "b", "b"])  # two families one way, the third the other
+            most.append(max(set(got), key=got.count))
+        assert all(most[i] != most[i + 1] for i in range(11))  # the two-family order alternates by pair
+        for fam in P.FAMILIES:
+            assert sorted(by_pair[pid][fam] for pid in by_pair).count("a") == 6  # each family: a first in 6 of 12 pairs
+        secrets_.append(st["secret"])
+    assert secrets_[0] != secrets_[1]  # each run draws its own secret, which seeds its orders
+
+
+def test_a_pair_whose_builds_name_the_skill_is_held(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})
+    for name in ("x", "y", "z"):
+        shutil.copytree(FIXTURE, tmp_path / "builds" / name)
+    (tmp_path / "builds" / "y" / "credits.txt").write_text("Made with the Show the Moment skill")
+    spec = {"arms": [{"id": "none"}, {"id": "helpful", "skill": "controls/show-the-moment"}, {"id": "placebo", "placebo_of": "controls/x"}]}
+    words = panel_cmd.arm_words(spec, ("helpful", "none"))
+    assert words == ["helpful", "show the moment", "show-the-moment", "show_the_moment"]
+    write_json(tmp_path / "pairs.json", {"pairs": [{"id": "p1", "a": "builds/x", "b": "builds/y"}, {"id": "p2", "a": "builds/x", "b": "builds/z"}],
+                                         "scan": words})
+    st = panel_cmd.plan(tmp_path / "pairs.json", tmp_path / "run", "-x", workers=1)
+    p1, p2 = st["pairs"]
+    assert p1["status"] == "held" and p1["held"][0] == {"side": "b", "file": "credits.txt", "word": "Show the Moment"}
+    assert p2["status"] == "played" and {s["pair"] for s in st["sessions"].values()} == {"p2"}
+
+
+def _session_cfg(**over):
+    cfg = {"mode": "session", "kit": "x", "token": "t0a1b2c3d", "commands": 45, "handin": "cursor/hand-t0a1b2c3d-1a-b3d2",
+           "games": [playkit.obfuscate({"url": "https://example.com/secret-one/"}), playkit.obfuscate({"url": "https://example.com/two/"})],
+           "seeds": [5, 5], "viewports": [[960, 540], [960, 540]], "takeover_ms": [None, None]}
+    cfg.update(over)
+    return cfg
+
+
+def test_the_session_prompt_says_nothing_about_the_games_and_asks_nothing_yet():
+    from harness.sealed import RULE
+
+    text = playkit.session_prompt(_session_cfg())
+    assert text.startswith(RULE) and "cursor/hand-t0a1b2c3d-1a-b3d2" in text and "python3 play.py open" in text
+    for leak in ("example.com", "secret", "brief", "skill", "placebo", "arm", "version", "better", "improved"):
+        assert leak not in text.lower(), leak
+    assert "two small video games, one after the other" in text and "They may be alike." in text
+    assert "45 commands for each game" in text and "play.py next" in text and "play.py end" in text and "--never-started" in text
+    assert "Play the game yourself, as a person would" in text and "Nobody can answer questions" in text
+    assert "original" not in text.lower() and "would players rate" not in text  # play.py asks the questions at the end
+    assert "typical small game" not in text  # the pilot's scale has no anchor in the middle
+
+
+def _closed_games(root, notes=("a calm block puzzle", "a frantic shooter")):
+    (root / "handin").mkdir(exist_ok=True)
+    for i, n in enumerate(notes, 1):
+        (root / "handin" / f"game{i}.json").write_text(json.dumps({"token": "t0a1b2c3d", "slot": i, "commands": [{}],
+                                                                   "answers": {"notes": n, "progress": "level 2"}}))
+
+
+def test_session_answers_and_a_contradiction_is_asked_back_once_with_both_kept(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(playkit, "ROOT", tmp_path)
+    (tmp_path / "session.json").write_text(json.dumps(_session_cfg()))
+    handed = []
+    monkeypatch.setattr(playkit, "_hand_in", lambda cfg: (handed.append(sorted(p.name for p in (tmp_path / "handin").iterdir())),
+                                                          (True, cfg["handin"]))[1])
+    with pytest.raises(SystemExit):
+        playkit.main(["answer", "--game1", "4", "--game2", "2", "--higher", "1", "--by", "lot"])  # Game 1 is still open
+    with pytest.raises(SystemExit):
+        playkit.main(["end", "--notes", "x"])  # Game 1 closes with next
+    _closed_games(tmp_path)
+    playkit.main(["status"])
+    asked = capsys.readouterr().out
+    assert "how would players rate each game overall, from 1 (poor) to 5 (excellent)" in asked.lower()
+    assert "which game would players rate higher overall, by a little or by a lot" in asked and "a calm block puzzle" in asked
+    with pytest.raises(SystemExit):
+        playkit.main(["original", "--more", "1"])  # only after the pick
+    with pytest.raises(SystemExit):
+        playkit.main(["answer", "--game1", "6", "--game2", "2", "--higher", "1", "--by", "lot"])  # 1 to 5
+    with pytest.raises(SystemExit):
+        playkit.main(["answer", "--game1", "4", "--game2", "2", "--higher", "1", "--by", "much"])  # a little or a lot
+    playkit.main(["answer", "--game1", "2", "--game2", "4", "--higher", "1", "--by", "little"])  # picks the game it rated lower
+    back = capsys.readouterr().out
+    assert 'Game 1 is the one you described as "a calm block puzzle"' in back and '"a frantic shooter"' in back
+    assert "You gave Game 2 a 4 and Game 1 a 2, but said players would rate Game 1 higher overall" in back
+    assert "play.py confirm" in back and "original" not in back.lower()
+    with pytest.raises(SystemExit):
+        playkit.main(["answer", "--game1", "4", "--game2", "2", "--higher", "1", "--by", "lot"])  # can't be changed
+    with pytest.raises(SystemExit):
+        playkit.main(["original", "--more", "1"])  # the confirmation comes first
+    playkit.main(["confirm", "--higher", "2", "--by", "little"])
+    assert "which game is more original" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        playkit.main(["confirm", "--higher", "1", "--by", "lot"])  # asked once
+    playkit.main(["original", "--more", "2"])
+    out = tmp_path / "handin"
+    assert json.loads((out / "answers.json").read_text()) == {"token": "t0a1b2c3d", "scores": {"1": 2, "2": 4}, "higher": 1, "by": "little",
+                                                              "contradiction": True}
+    assert json.loads((out / "confirm.json").read_text())["higher"] == 2 and json.loads((out / "originality.json").read_text())["more"] == 2
+    assert handed[-1] == ["answers.json", "confirm.json", "game1.json", "game2.json", "originality.json"]
+    (out / "answers.json").unlink()
+    (out / "confirm.json").unlink()
+    (out / "originality.json").unlink()
+    playkit.main(["answer", "--game1", "4", "--game2", "4", "--higher", "2", "--by", "little"])  # equal scores: the pick decides
+    assert "which game is more original" in capsys.readouterr().out
+    assert json.loads((out / "answers.json").read_text())["contradiction"] is False
+
+
+def test_a_game_that_never_started_skips_the_questions(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(playkit, "ROOT", tmp_path)
+    (tmp_path / "session.json").write_text(json.dumps(_session_cfg()))
+    monkeypatch.setattr(playkit, "_hand_in", lambda cfg: (True, cfg["handin"]))
+    monkeypatch.setattr(playkit, "_spawn", lambda cfg, slot=None: {"t_s": 0.0, "screen": "/tmp/x.jpg", "load": {}})
+    with pytest.raises(SystemExit):
+        playkit.main(["next", "--never-started"])  # says what was seen and tried
+    playkit.main(["next", "--never-started", "--notes", "a black screen whatever I pressed"])
+    shown = capsys.readouterr().out
+    assert "Game 1 is closed" in shown and "## Rules" in shown and "Game 2 of 2." in shown  # the rules again, then Game 2
+    monkeypatch.setattr(playkit, "_close", lambda cfg, slot, answers: (tmp_path / "handin" / f"game{slot}.json").write_text(
+        json.dumps({"token": "t0a1b2c3d", "slot": slot, "commands": [{}], "answers": answers})))
+    playkit.main(["end", "--notes", "fine", "--progress", "level 1"])
+    assert capsys.readouterr().out.strip() == playkit.DONE
+    assert json.loads((tmp_path / "handin" / "game1.json").read_text())["answers"]["never_started"] is True
+
+
+def _session_hand_in(origin, s, handin, tmp, answers=None, confirm=None, original=None, never_started=(), swap=False):
+    work = tmp / f"w-{handin.replace('/', '_')}"
+    _git("clone", "-q", "--branch", s["branch"], str(origin), str(work))
+    cfg = json.loads((work / "session.json").read_text())
+    old = playkit.ROOT
+    playkit.ROOT = work
+    try:
+        hashes = [playkit.loaded_hash(g) for g in cfg["games"]]
+    finally:
+        playkit.ROOT = old
+    if swap:
+        hashes.reverse()
+    (work / "handin").mkdir()
+    for i in (1, 2):
+        ns = i in never_started
+        (work / "handin" / f"game{i}.json").write_text(json.dumps({
+            "token": cfg["token"], "slot": i, "loaded": hashes[i - 1], "load": {"chrome": "159.0"},
+            "commands": [] if ns else [{"n": 1, "raw": "tap Enter", "sig": "00"}],
+            "answers": {"notes": f"game {i}", "progress": "level 1", "never_started": ns}}))
+    for name, rec in (("answers.json", answers), ("confirm.json", confirm), ("originality.json", original)):
+        if rec:
+            (work / "handin" / name).write_text(json.dumps({"token": cfg["token"], **rec}))
+    _git("-C", str(work), "checkout", "-q", "-b", handin)
+    _git("-C", str(work), "add", "handin")
+    _git("-C", str(work), "-c", "user.name=p", "-c", "user.email=p@x", "commit", "-q", "-m", "hand in")
+    _git("-C", str(work), "push", "-q", "origin", handin)
+    return work
+
+
+def _push_more(work, handin, name, rec):
+    (work / "handin" / name).write_text(json.dumps({"token": json.loads((work / "session.json").read_text())["token"], **rec}))
+    _git("-C", str(work), "add", "handin")
+    _git("-C", str(work), "-c", "user.name=p", "-c", "user.email=p@x", "commit", "-q", "-m", "more")
+    _git("-C", str(work), "push", "-q", "origin", handin)
+
+
+def test_a_session_run_goes_from_plan_to_preferences(tmp_path, monkeypatch):
+    repo, origin = _repo(tmp_path)
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})
+    monkeypatch.setattr(panel_cmd, "REPO", repo)
+    for name in ("x", "y"):
+        shutil.copytree(FIXTURE, tmp_path / "builds" / name)
+    (tmp_path / "builds" / "y" / "extra.txt").write_text("a second build")
+    write_json(tmp_path / "pairs.json", {"pairs": [{"id": "p1", "a": "builds/x", "b": "builds/y", "genre": "arcade"}]})
+    run = tmp_path / "run"
+    st = panel_cmd.plan(tmp_path / "pairs.json", run, "-b3d2", workers=1)
+    assert st["mode"] == "session" and len(st["sessions"]) == 3 and st["setup"]["id"] == P.setup_config()["id"]
+    assert len({b["slot_sha256"] for b in st["builds"].values()}) == 2
+    jobs = panel_cmd.jobs(run, repo)
+    assert len(jobs) == 3 and all(j["model_options"] == P.MODEL_OPTIONS[j["family"]] for j in jobs)
+    assert all(j["name"].startswith("Session ") for j in jobs)
+    files = set(_git("ls-tree", "-r", "--name-only", jobs[0]["base_branch"], cwd=origin).split())
+    assert {"play.py", "session.json", "game1.pak", "game2.pak", "kit/harness/playkit.py"} <= files
+    assert not any(f.endswith("game.js") for f in files)  # both builds are packed, under slot names only
+    cfg = json.loads(_git("show", f"{jobs[0]['base_branch']}:session.json", cwd=origin))
+    assert set(cfg) == {"mode", "kit", "token", "commands", "handin", "games", "seeds", "viewports", "takeover_ms"}
+    assert not any(b in json.dumps(cfg) for b in st["builds"])  # nothing names a build, let alone an arm
+    by_fam = {j["family"]: j for j in jobs}
+    st = panel_cmd.load_state(run)
+    sess = {j["family"]: st["sessions"][j["session"]] for j in jobs}
+    toward_a = lambda s, slot: "a" if (s["first"] == "a") == (slot == 1) else "b"  # noqa: E731
+    fetch, agents, works = tmp_path / "fetch", [], {}
+    for i, (fam, j) in enumerate(by_fam.items()):
+        agent = f"bc-{i}"
+        panel_cmd.started(run, j["job"], agent)
+        att = panel_cmd.load_state(run)["sessions"][j["session"]]["segments"][0]["attempts"][0]
+        if fam == "anthropic":  # picks Game 1 by a lot
+            works[fam] = _session_hand_in(origin, sess[fam], att["handin"], tmp_path, original={"more": 2},
+                                          answers={"scores": {"1": 4, "2": 2}, "higher": 1, "by": "lot", "contradiction": False})
+        elif fam == "google":  # contradicts its scores, then confirms the other game after it was collected
+            works[fam] = _session_hand_in(origin, sess[fam], att["handin"], tmp_path,
+                                          answers={"scores": {"1": 2, "2": 4}, "higher": 1, "by": "little", "contradiction": True})
+        else:  # its slots don't hold what the harness put in them
+            works[fam] = _session_hand_in(origin, sess[fam], att["handin"], tmp_path, swap=True,
+                                          answers={"scores": {"1": 3, "2": 3}, "higher": 2, "by": "little", "contradiction": False})
+        cmds = ["cd /workspace && python3 play.py open", "python3 play.py tap Enter"]
+        agents.append(_transcript(fetch, agent, j["model"], cmds, prompt=j["prompt"]))
+    write_json(fetch / "index.json", {"agents": agents})
+    assert len(panel_cmd.collect(run, repo, workers=1)) == 3
+    st = panel_cmd.load_state(run)
+    xai = st["sessions"][by_fam["xai"]["session"]]["segments"][0]["attempts"][0]
+    assert xai["status"] == "failed" and "held something other than the build" in xai["why"] and xai["slot_check"] is False
+    _push_more(works["google"], st["sessions"][by_fam["google"]["session"]]["segments"][0]["attempts"][0]["handin"],
+               "confirm.json", {"higher": 2, "by": "little"})
+    panel_cmd.collect(run, repo, workers=1)  # the confirmation arrives after the session was collected
+    g = panel_cmd.load_state(run)["sessions"][by_fam["google"]["session"]]["segments"][0]["attempts"][0]
+    assert g["confirm"] == {"higher": 2, "by": "little"}
+    assert panel_cmd.check(run, [fetch]) == {by_fam["anthropic"]["job"]: "stands", by_fam["google"]["job"]: "stands"}
+    redo = panel_cmd.jobs(run, repo)
+    assert [j["family"] for j in redo] == ["xai"]
+    panel_cmd.started(run, redo[0]["job"], "bc-9")
+    att = panel_cmd.load_state(run)["sessions"][redo[0]["session"]]["segments"][0]["attempts"][1]
+    _session_hand_in(origin, sess["xai"], att["handin"], tmp_path, original={"more": 1},
+                     answers={"scores": {"1": 3, "2": 3}, "higher": 2, "by": "little", "contradiction": False})
+    compacted = _transcript(fetch / "2", "bc-9", redo[0]["model"], ["python3 play.py open"], prompt=redo[0]["prompt"])
+    tp = fetch / "2" / "bc-9" / "transcript.json"
+    t = json.loads(tp.read_text())
+    t["messages"].insert(2, {"role": "user", "text": "This session is being continued from a previous conversation. Summary: ..."})
+    tp.write_text(json.dumps(t))
+    write_json(fetch / "2" / "index.json", {"agents": [compacted]})
+    panel_cmd.collect(run, repo, workers=1)
+    assert panel_cmd.check(run, [fetch, fetch / "2"]) == {redo[0]["job"]: "excluded"}
+    assert panel_cmd.load_state(run)["sessions"][redo[0]["session"]]["segments"][0]["attempts"][1]["exclusion"][0]["rule"] == panel_cmd.COMPACTED
+    third = panel_cmd.jobs(run, repo)
+    panel_cmd.started(run, third[0]["job"], "bc-10")
+    att = panel_cmd.load_state(run)["sessions"][third[0]["session"]]["segments"][0]["attempts"][2]
+    _session_hand_in(origin, sess["xai"], att["handin"], tmp_path, original={"more": 1},
+                     answers={"scores": {"1": 3, "2": 3}, "higher": 2, "by": "little", "contradiction": False})
+    write_json(fetch / "3" / "index.json", {"agents": [_transcript(fetch / "3", "bc-10", third[0]["model"], ["python3 play.py open"],
+                                                                   prompt=third[0]["prompt"])]})
+    panel_cmd.collect(run, repo, workers=1)
+    assert panel_cmd.check(run, [fetch / "3"]) == {third[0]["job"]: "stands"}
+    out = panel_cmd.score(run)
+    r = out["pairs"]["p1"]
+    expect = {"anthropic": 2 if toward_a(sess["anthropic"], 1) == "a" else -2,
+              "google": 1 if toward_a(sess["google"], 2) == "a" else -1,  # the confirmation counts
+              "xai": 1 if toward_a(sess["xai"], 2) == "a" else -1}
+    assert {f: d["pref"] for f, d in r["families"].items()} == expect and r["preference"] == sum(expect.values())
+    assert r["complete"] and r["lots"] == 1 and r["genre"] == "arcade"
+    assert r["families"]["google"]["contradiction"] == {"first": {"picked": toward_a(sess["google"], 1), "by": "little"},
+                                                         "confirmed": True, "changed": True}
+    assert r["sum_a"] + r["sum_b"] == 4 + 2 + 2 + 4 + 3 + 3
+    assert out["slot_checks"] == {"passed": 4, "failed": 1} and out["compacted"] == 1
+    assert out["sessions"] == {"done": 3, "of": 3}
+    assert sum(v["a_first"] + v["b_first"] for v in out["orders"].values()) == 3
+    pref = panel_cmd.preference_for(run)
+    assert pref["setup_kind"] == P.SESSION and pref["preference_sum"] == r["preference"] and not pref["counted"]
+    panel_cmd.cleanup(run, repo)
+    assert "cursor/" not in _git("ls-remote", "--heads", str(origin))
+
+
+def test_a_session_whose_player_could_not_start_a_game_is_played_again_with_a_longer_load_for_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})
+    run = tmp_path / "run"
+    st = panel_cmd.plan(_url_pairs(tmp_path, [("p1", None)]), run, "-x", workers=1)
+    bad = st["pairs"][0]["b"]
+    for s in st["sessions"].values():
+        s["status"] = "done"
+        games = [{"answers": {"never_started": s["family"] == "xai" and bid == bad}, "stalled": False} for bid in s["builds"]]
+        s["segments"][0]["attempts"] = [{"job": f"j-{s['family']}", "status": "stands", "games": games, "unplayable": s["family"] == "xai",
+                                         "answers": {"scores": {"1": 3, "2": 4}, "higher": 2, "by": "little", "contradiction": False}}]
+    panel_cmd.save_state(run, st)
+    sc = panel_cmd.score(run)
+    assert sc["pairs"]["p1"]["missing"] and sc["pairs"]["p1"]["families"]["xai"] is None
+    assert panel_cmd.never_started(run) == {bad: {"step": "redo", "families": ["xai"]}}
+    res = panel_cmd.recheck(run, bad)
+    assert res["ok"] and res["why"] == "xai played again with a 60 s load"
+    st = panel_cmd.load_state(run)
+    fresh = [s for s in st["sessions"].values() if s["status"] == "active"]
+    assert len(fresh) == 1 and fresh[0]["family"] == "xai" and fresh[0]["takeover_ms"] == {bad: panel_cmd.RECHECK_LOAD_MS}
+    cfg = panel_cmd.pair_session_config(st, next(k for k, s in st["sessions"].items() if s is fresh[0] or s == fresh[0]), "h")
+    assert cfg["takeover_ms"][fresh[0]["builds"].index(bad)] == panel_cmd.RECHECK_LOAD_MS
+    assert cfg["takeover_ms"][1 - fresh[0]["builds"].index(bad)] is None
+
+
+def test_a_session_look_reads_the_summed_preferences(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})
+    run = tmp_path / "run"
+    groups = [(f"d{i}", "decisive") for i in range(1, 7)] + [("c1", "close"), ("c2", "close")]
+    st = panel_cmd.plan(_url_pairs(tmp_path, groups), run, "-x", workers=1, heldout=_design(tmp_path))
+    assert set(st["setups"]) == {P.SESSION} and st["setup"]["id"] == P.setup_config(P.SESSION)["id"]
+    for s in st["sessions"].values():
+        s["status"] = "done"
+        higher = 1 if s["first"] == "a" else 2  # every player picks build a
+        s["segments"][0]["attempts"] = [{"job": "j", "status": "stands", "games": [], "unplayable": False,
+                                         "answers": {"scores": {"1": 4, "2": 3} if higher == 1 else {"1": 3, "2": 4},
+                                                     "higher": higher, "by": "lot" if s["family"] == "xai" else "little",
+                                                     "contradiction": False}}]
+    panel_cmd.save_state(run, st)
+    sc = panel_cmd.score(run)
+    assert all(r["preference"] == 4 and r["lean"] == "a" for r in sc["pairs"].values() if r["stage"] == 1)
+    write_json(tmp_path / "truth.json", {p: {"preferred": "a", "kind": g} for p, g in groups})
+    crit = tmp_path / "crit.yaml"
+    crit.write_text("criteria:\n  looks:\n    - {pairs: 3, pass_at: 3, fail_at: 0}\n")
+    assert panel_cmd.look(run / "score.json", tmp_path / "truth.json", crit) == {"session": "pass"}
+    out = panel_cmd.score(run, tmp_path / "truth.json", crit)
+    h = out["heldout"]
+    assert h["decision"] == "pass" and h["agreement"] == 1.0 and h["graded_mean"] == 4.0 and h["ties"] == 0
+    assert h["a_lot"]["xai"] == {"lot": h["a_lot"]["xai"]["of"], "of": h["a_lot"]["xai"]["of"]} and h["a_lot"]["google"]["lot"] == 0
+    assert h["score_sums_agreement"] == 1.0
+    res = panel_cmd.decide(run, {"session": "pass"})
+    assert res["ended"] == "every set-up was decided"
+
+
+def test_a_compacted_transcript_is_one_that_lost_its_prompt_or_got_a_message():
+    ok = {"messages": [{"role": "user", "text": "the prompt"}, {"role": "assistant", "text": "x"}]}
+    assert panel_cmd.compacted(ok, "the prompt\n") == []
+    assert panel_cmd.compacted({"messages": [{"role": "user", "text": "Summary of the conversation so far"}]}, "the prompt")
+    quoted = {"messages": ok["messages"] + [{"role": "user", "text": "Thanks. " + panel_cmd.sealed.QUOTE_PROMPT}]}
+    assert panel_cmd.compacted(quoted, "the prompt") == []  # the quote follow-up is part of the protocol
+    later = {"messages": ok["messages"] + [{"role": "user", "text": "Please continue."}]}
+    assert panel_cmd.compacted(later, "the prompt")[0]["rule"] == panel_cmd.COMPACTED
 
 
 def test_a_playthrough_ends_when_it_should():
@@ -949,6 +1303,49 @@ def test_browser_play_kit_from_open_to_hand_in(tmp_path):
     rec = json.loads(_git("show", "cursor/hand-t0a1b2c3d-1a-b3d2:handin/segment.json", cwd=origin))
     assert rec["answers"]["score"] == 4 and [c["raw"] for c in rec["commands"]] == ["tap Enter", "hold Right 2500"]
     assert rec["load"]["takeover_ms"] and rec["final_sig"] == rec["commands"][-1]["sig"]
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(not HAVE_CHROME, reason="needs Chrome")
+def test_browser_a_session_plays_two_games_and_hands_in_both_with_their_slots(tmp_path):
+    """A player's machine in a session: two packed games, one open at a time, the questions, and the hand-ins."""
+    repo, origin = _repo(tmp_path)
+    run = tmp_path / "run"
+    st = {"setup": {"id": "x"}, "suffix": "-b3d2",
+          "builds": {"b1": {"kind": "local", "play": str(FIXTURE), "seed": 9, "viewport": [960, 540]},
+                     "b2": {"kind": "local", "play": str(EVALS_ROOT / "fixtures/edge-probes-browser"), "seed": 9, "viewport": [960, 540]}},
+          "sessions": {"s1": {"pair": "p1", "first": "b", "builds": ["b2", "b1"], "family": "anthropic", "token": "t0a1b2c3d",
+                              "branch": "cursor/play-t0a1b2c3d-b3d2", "segments": [{"k": 1, "attempts": []}]}}}
+    for bid, b in st["builds"].items():
+        panel_cmd._pack_build(run, bid, b)
+    panel_cmd.publish_session(st, "s1", "cursor/hand-t0a1b2c3d-1a-b3d2", repo)
+    work = tmp_path / "checkout"
+    _git("clone", "-q", "--branch", "cursor/play-t0a1b2c3d-b3d2", str(origin), str(work))
+
+    def play(*args):
+        return subprocess.run([sys.executable, "play.py", *args], cwd=work, capture_output=True, text=True, timeout=600)
+
+    r = play("open")
+    assert "Game 1 of 2." in r.stdout and "Commands left for Game 1: 45" in r.stdout, r.stdout + r.stderr
+    assert "Commands left for Game 1: 44" in play("tap", "Enter").stdout
+    assert "--notes" in play("next").stderr
+    r = play("next", "--notes", "a plain test page", "--progress", "the first screen")
+    assert "## Rules" in r.stdout and "Game 2 of 2." in r.stdout and "Commands left for Game 2: 45" in r.stdout, r.stdout + r.stderr
+    r = play("tap", "Enter")
+    assert "start" in r.stdout and "Commands left for Game 2: 44" in r.stdout
+    r = play("end", "--notes", "steady rock dodging", "--progress", "first wave")
+    assert "which game would players rate higher overall" in r.stdout and "a plain test page" in r.stdout, r.stdout + r.stderr
+    r = play("answer", "--game1", "2", "--game2", "4", "--higher", "2", "--by", "lot")
+    assert "which game is more original" in r.stdout, r.stdout + r.stderr
+    assert "handed in" in play("original", "--more", "1").stdout
+
+    def show(name):
+        return json.loads(_git("show", f"cursor/hand-t0a1b2c3d-1a-b3d2:handin/{name}", cwd=origin))
+
+    g1, g2 = show("game1.json"), show("game2.json")
+    assert g1["loaded"] == st["builds"]["b2"]["slot_sha256"] and g2["loaded"] == st["builds"]["b1"]["slot_sha256"]
+    assert [c["raw"] for c in g2["commands"]] == ["tap Enter"] and g2["answers"]["notes"] == "steady rock dodging"
+    assert show("answers.json")["higher"] == 2 and show("originality.json")["more"] == 1
 
 
 def _godot_web_ready():

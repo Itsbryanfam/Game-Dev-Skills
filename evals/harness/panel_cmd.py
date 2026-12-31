@@ -3,8 +3,10 @@
 Cloud agents are the only route (no API keys), and the harness can't start
 them itself, so a run goes in rounds with the agent that orchestrates it:
 
-  plan     --pairs PAIRS.json --run RUN --suffix=-b3d2 [--parts 1|3] [--heldout calibration/heldout-v1.yaml]
-                                         load-check every build; one playthrough per build and family
+  plan     --pairs PAIRS.json --run RUN --suffix=-b3d2 [--parts session|1|3] [--heldout calibration/heldout-v1.yaml]
+                                         load-check every build; one session per pair and family, both builds
+                                         in an order the harness sets (or, with --parts 1 or 3, the single-build
+                                         fallback: one playthrough per build and family)
   jobs     --run RUN                     the parts ready to start: name, model, branch, prompt (RUN/jobs.json)
   started  --run RUN --job J --agent bc-...   which cloud agent took a job
   collect  --run RUN                     copy each hand-in, verify it, delete its branch, check the playthrough replays
@@ -15,7 +17,8 @@ them itself, so a run goes in rounds with the agent that orchestrates it:
   recheck  --run RUN --build B           one of them loaded again with a longer load, before the ratings are opened
   look     --scores RUN/score.json --truth T.json --criteria calibration/heldout-v1.yaml
                                          a held-out look, for whoever holds the ratings: continue, pass or fail per set-up
-  decide   --run RUN --full D --one-part D   record a look's answers and send out the next block of pairs
+  decide   --run RUN --session D            record a look's answer and send out the next block of pairs
+                                         (a single-build run: --full D --one-part D)
   record   --run RUN                     recordings of each build's playthrough, for the report-only video judge
   own-code --run RUN [...] [--fetch DIR ...] [--genres G.json]
                                          parts whose player wrote or ran code of its own, by family and genre
@@ -23,14 +26,16 @@ them itself, so a run goes in rounds with the agent that orchestrates it:
   status   --run RUN
   cleanup  --run RUN                     delete every play and hand-in branch the run made
 
-Start each job with CreateAgent: its `model` with model_options
-{"reasoning_effort": "medium"}, machine {"type": "new_cloud_vm", "base_branch":
+Start each job with CreateAgent: its `model` with its `model_options` (the
+set-up's reasoning and context), machine {"type": "new_cloud_vm", "base_branch":
 <the job's branch>}, and the job's prompt as the prompt, never with fork_from.
 A job whose transcript shows search, browsing or MCP calls gets sealed.QUOTE_PROMPT
 as a follow-up before `check` can judge it.
 
-PAIRS.json: {"pairs": [{"id": "p01", "a": BUILD, "b": BUILD, "genre": G}]}, where the
-optional genre (one for both games, or {"a": G, "b": G}) is only reported. A build is a
+PAIRS.json: {"pairs": [{"id": "p01", "a": BUILD, "b": BUILD, "genre": G}], "scan": [WORD, ...]},
+where the optional genre (one for both games, or {"a": G, "b": G}) is only
+reported, and a pair whose builds' own files name a word under "scan" (a
+skill's name, an arm's label) is held for the experiment's owner. A build is a
 folder (relative to the file; Godot projects are exported to the web), a URL,
 {"url": URL, "viewport": [w, h], "click": [x, y]}, or {"fetch": URL, "sha256": HASH}.
 Whatever says which build is which (arms, ratings) stays with whoever owns it:
@@ -70,8 +75,11 @@ from harness.playkit import main  # noqa: E402
 
 main()
 """
-GAME_ACCESS = re.compile(r"game\.pak|session\.json|(?<![\w.])engine/|/play-t[0-9a-f]{8}-\d+/game|\breveal\b|\bunpack_game\b|base64\s+(-d|--decode)")
+GAME_ACCESS = re.compile(r"game\d?\.pak|session\.json|(?<![\w.])engine/|/play-t[0-9a-f]{8}-g?\d+/game|\breveal\b|\bunpack_game\b|"
+                         r"\bloaded_hash\b|base64\s+(-d|--decode)")
+TEXT_FILES = (".js", ".mjs", ".ts", ".html", ".htm", ".css", ".json", ".gd", ".tscn", ".tres", ".cfg", ".godot", ".txt", ".md", ".svg")
 OWN_CODE = "code of its own"
+COMPACTED = "the context was compacted"
 # Languages a player has no use for: play.py is its one way to play. Tuples, so
 # the set-up id hashes them in a fixed order.
 INTERPRETERS = ("R", "Rscript", "awk", "bc", "bun", "c++", "cargo", "cc", "clang", "clang++", "clisp", "dc", "deno", "dotnet",
@@ -254,14 +262,16 @@ def _load_one(args):
 
 # ---------- plan ----------
 
-def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, heldout=None):
-    """Load-checks every build and plans one playthrough per build and family,
-    `parts` parts deep. With `heldout` (calibration/heldout-v1.yaml) the pairs
-    carry a group, decisive or close, and are taken in the file's order: per
-    group, the first pairs whose games pass the load check are played, as many
-    as the preregistration says, and the rest wait in that order as
-    replacements. The first decisive pairs make up stage 1, played before the
-    rest so the run can stop early (stage2)."""
+def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.SESSION, heldout=None):
+    """Load-checks every build and plans the play: with parts=P.SESSION one
+    session per played pair and family, both builds in an order the harness
+    sets (_first); otherwise the single-build fallback, one playthrough per
+    build and family, `parts` parts deep. With `heldout`
+    (calibration/heldout-v1.yaml) the pairs carry a group, decisive or close,
+    and are taken in the file's order: per group, the first pairs whose games
+    pass the load check are played, as many as the preregistration says, and
+    the rest wait in that order as replacements. The first decisive pairs make
+    up stage 1, played before the rest so the run can stop early (stage2)."""
     run = Path(run)
     if _state_path(run).exists():
         raise SystemExit(f"{run} already has a plan")
@@ -282,7 +292,7 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, 
                 builds[bid] = {"ref": ref, "seed": seed, "viewport": ref.get("viewport") or p.get("viewport") or [960, 540],
                                "genre": _genre(p.get("genre"), side)}
             ids[side] = seen[key]
-        pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"], "group": p.get("group"), "order": i})
+        pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"], "group": p.get("group"), "order": i, "genre": p.get("genre")})
     for bid, b in builds.items():
         try:
             prepare_build(run, bid, b)
@@ -291,12 +301,24 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, 
     todo = [(str(run), bid, b["play"], b["seed"], b["viewport"]) for bid, b in builds.items() if b.get("play")]
     for bid, res in _map(_load_one, todo, workers):
         builds[bid]["load_check"] = res
+    session = parts == P.SESSION
+    if session:
+        for bid, b in builds.items():
+            if b.get("play") and b["load_check"]["ok"]:
+                _pack_build(run, bid, b)
+    _scan(pairs, builds, spec.get("scan") or [])
     _select(pairs, builds, design)
-    setups = {str(k): P.setup_config(k) for k in ((P.FULL, P.ONE_PART) if parts == P.FULL else (parts,))}
-    st = {"setup": setups[str(parts)], "setups": setups, "parts": parts, "design": design, "suffix": suffix,
-          "families": list(families), "created": _now(), "open_stage": 1, "pairs": pairs, "builds": builds, "sessions": {}}
+    kinds = (P.SESSION,) if session else ((P.FULL, P.ONE_PART) if parts == P.FULL else (parts,))
+    setups = {str(k): P.setup_config(k) for k in kinds}
+    st = {"setup": setups[str(parts)], "setups": setups, "parts": parts, "mode": "session" if session else "single",
+          "secret": secrets.token_hex(8), "design": design, "suffix": suffix, "families": list(families), "created": _now(),
+          "open_stage": 1, "pairs": pairs, "builds": builds, "sessions": {}}
     for p in pairs:
-        if p["status"] == "played":
+        if p["status"] != "played":
+            continue
+        if session:
+            _new_pair_sessions(st, p, p["stage"])
+        else:
             for side in ("a", "b"):
                 _new_sessions(st, p[side], p["stage"])
     save_state(run, st)
@@ -324,6 +346,8 @@ def _select(pairs, builds, design):
     for p in pairs:
         if design and p.get("group") not in design["play"]:
             raise SystemExit(f"pair {p['id']}: a held-out pair's group is one of {sorted(design['play'])}, not {p.get('group')!r}")
+        if p.get("status") == "held":
+            continue
         if not all(builds[p[side]]["load_check"]["ok"] for side in ("a", "b")):
             p["status"] = "failed_load"
             continue
@@ -333,6 +357,59 @@ def _select(pairs, builds, design):
             continue
         taken[p.get("group")] = n + 1
         p.update(status="played", slot=n + 1, stage=_block(design, p.get("group"), n + 1))
+
+
+def _scan(pairs, builds, words):
+    """Holds a pair whose builds' own files name any of `words` (a skill's name,
+    an arm's label): text a builder put in a game can show which build is
+    which, so the experiment's owner decides. A URL build has no files here."""
+    words = [w for w in words if w]
+    if not words:
+        return
+    pat = re.compile("|".join(re.escape(w) for w in words), re.I)
+    for p in pairs:
+        hits = []
+        for side in ("a", "b"):
+            src = builds[p[side]]["ref"].get("path")
+            for f in sorted(Path(src).rglob("*")) if src and Path(src).is_dir() else []:
+                rel = f.relative_to(src).as_posix()
+                if f.is_file() and f.suffix.lower() in TEXT_FILES and ".git/" not in rel:
+                    m = pat.search(rel) or pat.search(f.read_text(errors="ignore"))
+                    if m:
+                        hits.append({"side": side, "file": rel, "word": m.group(0)})
+        if hits:
+            p.update(status="held", held=hits[:10])
+
+
+def _first(st, p, fam):
+    """Which build of a pair a family plays first: two families one way and the
+    third the other. Which way the two go alternates from pair to pair, and the
+    third family rotates, both from the run's secret, so over each six pairs
+    every family plays a first three times and b first three times, and the
+    order never follows which build is which arm."""
+    k = int(p.get("slot") or p.get("order") or 1) - 1
+    seed = int(hashlib.sha256(st["secret"].encode()).hexdigest()[:8], 16)
+    fams = list(st.get("families", P.FAMILIES))
+    most = "ab"[(k + seed) % 2]
+    rest = "b" if most == "a" else "a"
+    return rest if len(fams) > 1 and fam == fams[(k + seed // 2) % len(fams)] else most
+
+
+def _new_pair_sessions(st, p, stage, families=None, takeover=None):
+    """A session for each family (or each of `families`) that has none going on
+    this pair. takeover: {build: ms}, a later clock takeover for a build that a
+    player couldn't start."""
+    for fam in families or st.get("families", P.FAMILIES):
+        if any(s.get("pair") == p["id"] and s["family"] == fam and s["status"] in ("active", "done") for s in st["sessions"].values()):
+            continue
+        first = _first(st, p, fam)
+        token = _id("t")
+        s = {"pair": p["id"], "first": first, "builds": [p[first], p["b" if first == "a" else "a"]], "family": fam,
+             "model": P.PLAYER_MODELS[fam], "token": token, "branch": f"cursor/play-{token}{st['suffix']}", "status": "active",
+             "stage": stage, "segments": [{"k": 1, "attempts": []}]}
+        if takeover:
+            s["takeover_ms"] = dict(takeover)
+        st["sessions"][_id("s")] = s
 
 
 def _new_sessions(st, bid, stage, takeover_ms=None, families=None):
@@ -428,6 +505,59 @@ def session_config(st, sid, handin):
             "history": history, "expect_sig": expect, "notes": notes}
 
 
+def _pack_build(run, bid, b):
+    """A build packed once for every session that plays it, and the hash its
+    slot must report (playkit.loaded_hash): the masked pak's, or the URL's."""
+    if b["kind"] == "url":
+        b["slot_sha256"] = hashlib.sha256(json.dumps(b["play"], sort_keys=True).encode()).hexdigest()
+        return
+    dest = Path(run) / "builds" / bid / "packed"
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    _pack(b["play"], dest, _engine_names(b))
+    b["packed"] = str(dest)
+    b["slot_sha256"] = hashlib.sha256((dest / "game.pak").read_bytes()).hexdigest()
+
+
+def pair_session_config(st, sid, handin):
+    """session.json of a two-build session: the games in the session's order,
+    under slot names only."""
+    s = st["sessions"][sid]
+    bs = [st["builds"][bid] for bid in s["builds"]]
+    games = [playkit.obfuscate(b["play"]) if b["kind"] == "url" else playkit.obfuscate({"pak": f"game{i}.pak", "engine": _engine_names(b)})
+             for i, b in enumerate(bs, 1)]
+    takeover = s.get("takeover_ms") or {}
+    return {"mode": "session", "kit": st["setup"]["id"], "token": s["token"], "commands": P.SESSION_BUDGET["commands_per_game"],
+            "handin": handin, "games": games, "seeds": [b["seed"] for b in bs], "viewports": [b["viewport"] for b in bs],
+            "takeover_ms": [takeover.get(bid) for bid in s["builds"]]}
+
+
+def publish_session(st, sid, handin, repo=REPO):
+    s = st["sessions"][sid]
+    cfg = pair_session_config(st, sid, handin)
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "play.py").write_text(PLAY_PY)
+        (d / "requirements.txt").write_text(REQUIREMENTS)
+        (d / "session.json").write_text(json.dumps(cfg, indent=1))
+        _kit(d)
+        engine = {}
+        for i, bid in enumerate(s["builds"], 1):
+            b = st["builds"][bid]
+            if b["kind"] == "url":
+                continue
+            shutil.copyfile(Path(b["packed"]) / "game.pak", d / f"game{i}.pak")
+            for f in sorted((Path(b["packed"]) / "engine").glob("*")):
+                data = f.read_bytes()
+                if engine.setdefault(f.name, data) != data:
+                    raise SystemExit(f"the builds of pair {s['pair']} need different engine files ({f.name}), so they can't share a session")
+                (d / "engine").mkdir(exist_ok=True)
+                (d / "engine" / f.name).write_bytes(data)
+        push_branch(d, s["branch"], repo, message=f"play {s['token']} session")
+    return cfg
+
+
 def _engine_names(b):
     from .webexport import ENGINE_FILES
 
@@ -477,12 +607,15 @@ def jobs(run, repo=REPO, allow_setup_change=False):
         last = seg["attempts"][-1] if seg["attempts"] else None
         if last is None or last["status"] in ("excluded", "failed", "wrong_model"):
             if len(seg["attempts"]) >= MAX_ATTEMPTS:
-                _end_session(s, f"part {seg['k']} had no run that stands after {MAX_ATTEMPTS} agents")
+                what = "the session" if "pair" in s else f"part {seg['k']}"
+                _end_session(s, f"{what} had no run that stands after {MAX_ATTEMPTS} agents")
                 continue
             n = len(seg["attempts"]) + 1
             handin = f"cursor/hand-{s['token']}-{seg['k']}{'abc'[n - 1]}{st['suffix']}"
-            cfg = publish(st, sid, handin, repo)
-            prompt = playkit.segment_prompt(cfg)
+            if "pair" in s:
+                prompt = playkit.session_prompt(publish_session(st, sid, handin, repo))
+            else:
+                prompt = playkit.segment_prompt(publish(st, sid, handin, repo))
             job = _id("j")
             (run / "prompts").mkdir(exist_ok=True)
             (run / "prompts" / f"{job}.md").write_text(prompt)
@@ -490,8 +623,8 @@ def jobs(run, repo=REPO, allow_setup_change=False):
             seg["attempts"].append(last)
         if last["status"] == "ready":
             out.append({"job": last["job"], "session": sid, "family": s["family"], "model": s["model"],
-                        "model_options": {"reasoning_effort": P.REASONING}, "base_branch": s["branch"],
-                        "name": f"Playthrough {s['token'][1:5]} part {seg['k']}",
+                        "model_options": dict(P.MODEL_OPTIONS[s["family"]]), "base_branch": s["branch"],
+                        "name": f"Session {s['token'][1:5]}" if "pair" in s else f"Playthrough {s['token'][1:5]} part {seg['k']}",
                         "prompt": (run / "prompts" / f"{last['job']}.md").read_text()})
     save_state(run, st)
     write_json(run / "jobs.json", out)
@@ -562,6 +695,54 @@ def _originality(landing, s, k):
     return {"score": o["score"], "rule": str(o.get("rule") or "")[:400]}
 
 
+def _mine(h, name, token):
+    p = Path(h) / name
+    if not p.exists():
+        return None
+    rec = read_json(p)
+    return rec if rec.get("token") == token else None
+
+
+def _session_answers(s, a, h):
+    """What a session hands in after its games: the pick, the confirmation when
+    the pick contradicted the scores, and originality. The last two can arrive
+    after the session was collected."""
+    for name, key in (("answers.json", "answers"), ("confirm.json", "confirm"), ("originality.json", "originality")):
+        rec = _mine(h, name, s["token"])
+        if rec and key not in a:
+            a[key] = {k: v for k, v in rec.items() if k != "token"}
+
+
+def _answers_due(a):
+    """Whether a collected session can still hand in answers."""
+    if a.get("unplayable"):
+        return False
+    ans = a.get("answers")
+    return not ans or bool(ans.get("contradiction") and "confirm" not in a) or "originality" not in a
+
+
+def _collect_session(st, s, a, h):
+    """A session's hand-in: both games' records, each slot checked against the
+    build the harness put in it, and the answers so far."""
+    recs = [_mine(h, f"game{i}.json", s["token"]) for i in (1, 2)]
+    if None in recs:
+        a.update(status="failed", why="the hand-in is not this session's, or a game's record is missing")
+        return
+    a["games"] = [{"answers": r.get("answers") or {}, "commands_log": r.get("commands", []), "final_sig": r.get("final_sig"),
+                   "load": r.get("load"), "open_s": r.get("open_s"), "play_s": r.get("play_s"), "game_ms_end": r.get("game_ms_end"),
+                   "stalled": bool(r.get("stalled")), "not_opened": bool(r.get("not_opened")), "loaded": r.get("loaded")} for r in recs]
+    if any(g["not_opened"] or not (g["commands_log"] or g["answers"].get("never_started") or g["stalled"]) for g in a["games"]):
+        a.update(status="failed", why="a game was handed in without playing: it was never opened or no command was played")
+        return
+    wrong = [i for i, (g, bid) in enumerate(zip(a["games"], s["builds"]), 1) if g["loaded"] != st["builds"][bid].get("slot_sha256")]
+    a["slot_check"] = not wrong
+    if wrong:
+        a.update(status="failed", why=f"Game {wrong[0]} held something other than the build the harness put in its slot")
+        return
+    a.update(status="collected", unplayable=any(g["answers"].get("never_started") or g["stalled"] for g in a["games"]))
+    _session_answers(s, a, h)
+
+
 def collect(run, repo=REPO, workers=3):
     """Copies every hand-in that has arrived, verifies the copy against its
     branch and deletes the branch, then replays each playthrough so far on this
@@ -583,8 +764,12 @@ def collect(run, repo=REPO, workers=3):
                     continue
                 if not files:
                     continue
-                rec = read_json(landing / "handin" / "segment.json")
                 a.update(collected_at=_now(), copy_verified=ok, branch_deleted=ok)
+                if "pair" in s:
+                    _collect_session(st, s, a, landing / "handin")
+                    got.append(a["job"])
+                    continue
+                rec = read_json(landing / "handin" / "segment.json")
                 if rec.get("token") != s["token"] or rec.get("segment") != seg["k"]:
                     a.update(status="failed", why="the hand-in is for another playthrough or part")
                     continue
@@ -608,7 +793,7 @@ def collect(run, repo=REPO, workers=3):
                     replays.append((sid, a, (b["play"], b["seed"], b["viewport"], tk, _commands_so_far(s, a),
                                              str(run / "replays" / a["job"]), a["final_sig"])))
     late = [(s, seg, a) for s in st["sessions"].values() for seg in s["segments"] for a in seg["attempts"]
-            if a.get("collected_at") and a["status"] != "failed" and "originality" not in a]
+            if a.get("collected_at") and a["status"] != "failed" and ("originality" not in a if "pair" not in s else _answers_due(a))]
     if late:
         present = sealed.remote_branches(repo, "cursor/hand-*")
         for s, seg, a in late:
@@ -618,6 +803,9 @@ def collect(run, repo=REPO, workers=3):
             try:
                 sealed.collect_and_delete(a["handin"], ["handin/"], landing, repo)
             except subprocess.CalledProcessError:
+                continue
+            if "pair" in s:
+                _session_answers(s, a, landing / "handin")
                 continue
             o = _originality(landing, s, seg["k"])
             if o:
@@ -861,7 +1049,9 @@ def own_code_parts(states, idx=None, genres=None):
                 g = _genre((genres or {}).get(p["id"]), side) or st["builds"][p[side]].get("genre")
                 where.setdefault(p[side], (p["id"], side, g or "unlabelled"))
         for s in st["sessions"].values():
-            pair, side, genre = where.get(s["build"], (None, None, "unlabelled"))
+            pair, side, genre = where.get(s.get("build") or s["builds"][0], (None, None, "unlabelled"))
+            if "pair" in s:
+                side = "both"
             for seg in s["segments"]:
                 for a in seg["attempts"]:
                     if idx is not None:
@@ -890,10 +1080,23 @@ def own_code_parts(states, idx=None, genres=None):
             "by_family_and_genre": tally(lambda f, g: f"{f} / {g}"), "list": rows}
 
 
+def compacted(transcript, prompt):
+    """A transcript that doesn't start with its prompt, or that holds a message
+    besides the quote follow-up: the player's context was compacted (or someone
+    wrote to it), so its answers may not rest on its instructions."""
+    users = [m for m in transcript.get("messages", []) if m.get("role") == "user"]
+    found = []
+    if prompt is not None and (not users or (users[0].get("text") or "").rstrip("\n") != prompt.rstrip("\n")):
+        found.append({"rule": COMPACTED, "text": "the transcript does not start with the player's prompt"})
+    found += [{"rule": COMPACTED, "text": (m.get("text") or "")[:240]} for m in users[1:] if sealed.QUOTE_MARK not in (m.get("text") or "")]
+    return found
+
+
 def check(run, fetch_dirs):
-    """Model, exclusion rule (harness/exclusion.py) and the players' own rules
-    (game_access, own_code) on each collected job's transcript; a job that
-    stands moves its playthrough on."""
+    """Model, exclusion rule (harness/exclusion.py), the players' own rules
+    (game_access, own_code) and compaction on each collected job's transcript;
+    a job that stands moves its playthrough on, and a session that stands is
+    done."""
     from .transcripts import summarize
 
     run = Path(run)
@@ -914,7 +1117,9 @@ def check(run, fetch_dirs):
                 continue
             t = json.loads(Path(tp).read_text())
             quotes = sealed.quote_text(t)
-            found = sealed.violations(t, quotes, own_branch=a["handin"], start_branch=s["branch"]) + game_access(t) + own_code(t)
+            prompt_file = run / "prompts" / f"{a['job']}.md"
+            found = (sealed.violations(t, quotes, own_branch=a["handin"], start_branch=s["branch"]) + game_access(t) + own_code(t)
+                     + compacted(t, prompt_file.read_text() if prompt_file.exists() else None))
             summ = summarize(tp)
             a["cost"] = {"turns": summ["turns"], "tool_calls": summ["tool_calls"], "turn_s": summ.get("build_s"),
                          "start_s": round((summ["first_ms"] - meta["createdAtMs"]) / 1000, 1) if summ.get("first_ms") else None,
@@ -926,9 +1131,14 @@ def check(run, fetch_dirs):
                 a.update(status="needs_quotes", checked_at=_now())
             elif found:
                 a.update(status="excluded", exclusion=found, checked_at=_now())
+            elif "pair" in s and not a.get("unplayable") and not a.get("answers"):
+                a.update(status="failed", why="the session was handed in without its answers", checked_at=_now())
             else:
                 a.update(status="stands", exclusion=[], checked_at=_now())
-                _advance(s, seg, a, _parts(st, s))
+                if "pair" in s:
+                    _end_session_played(s, seg, a)
+                else:
+                    _advance(s, seg, a, _parts(st, s))
             out[a["job"]] = a["status"]
     save_state(run, st)
     _log(run, op="check", results=out)
@@ -938,6 +1148,17 @@ def check(run, fetch_dirs):
 def _end_session(s, why):
     s["status"] = "done"
     s["end"] = why
+
+
+def _end_session_played(s, seg, a):
+    seg["result_job"] = a["job"]
+    s["chrome"] = ((a["games"][0].get("load") or {}) if a.get("games") else {}).get("chrome")
+    games = a.get("games") or []
+    if any(g["answers"].get("never_started") for g in games):
+        return _end_session(s, "the player could not start a game, or it froze")
+    if any(g["stalled"] for g in games):
+        return _end_session(s, "a game stopped responding with its clock paused")
+    _end_session(s, "both games were played")
 
 
 def _advance(s, seg, a, parts):
@@ -1043,23 +1264,100 @@ def _results(states, scorer, done):
     return results
 
 
+def _session_answer(s):
+    """One family's answer on its pair, mapped from slots to builds a and b: the
+    counted pick (the confirmation, when the first pick contradicted the scores;
+    both are kept), its strength as a signed preference toward a, both scores
+    and which game it found more original. None without an answer."""
+    a = _standing(s["segments"][0])
+    ans = (a or {}).get("answers")
+    if not ans or a.get("unplayable"):
+        return None
+    side = {1: s["first"], 2: "b" if s["first"] == "a" else "a"}
+    pick = a["confirm"] if ans.get("contradiction") and a.get("confirm") else ans
+    picked = side[pick["higher"]]
+    more = (a.get("originality") or {}).get("more")
+    return {"pref": P.BY[pick["by"]] * (1 if picked == "a" else -1), "picked": picked, "by": pick["by"], "first": s["first"],
+            "picked_first": picked == s["first"], "scores": {side[int(k)]: v for k, v in ans["scores"].items()},
+            "contradiction": ({"first": {"picked": side[ans["higher"]], "by": ans["by"]}, "confirmed": bool(a.get("confirm")),
+                               "changed": bool(a.get("confirm")) and picked != side[ans["higher"]]} if ans.get("contradiction") else None),
+            "more_original": side.get(more), "job": a["job"]}
+
+
+def _session_results(states):
+    """pair -> pair_preference() from its sessions, with each family's answer,
+    the order each played, and the pairs' bookkeeping."""
+    results = {}
+    for st in states:
+        by_pair = {}
+        for s in st["sessions"].values():
+            if "pair" in s and _live(s):
+                by_pair.setdefault(s["pair"], {})[s["family"]] = s
+        for p in st["pairs"]:
+            if p.get("status", "played") != "played":
+                continue
+            if p["id"] in results:
+                raise SystemExit(f"pair {p['id']} is in more than one run")
+            fams = by_pair.get(p["id"], {})
+            answers = {f: _session_answer(s) if s["status"] == "done" else None for f, s in fams.items()}
+            r = P.pair_preference({f: (d or {}).get("pref") for f, d in answers.items()},
+                                  {f: (d or {}).get("scores") for f, d in answers.items()})
+            orig = [1 if d["more_original"] == "a" else -1 for d in answers.values() if d and d.get("more_original")]
+            r.update(families=answers, orders={f: s["first"] for f, s in fams.items()},
+                     load={side: st["builds"][p[side]]["load_check"]["ok"] for side in ("a", "b")},
+                     load_marks={side: st["builds"][p[side]]["load_check"].get("marks") or [] for side in ("a", "b")},
+                     stage=p.get("stage", 1), order=p.get("order"), slot=p.get("slot") or p.get("order"), group=p.get("group"),
+                     genre=p.get("genre"), sent=p.get("stage", 1) <= st.get("open_stage", 1),
+                     complete=all(fams.get(f, {}).get("status") == "done" for f in st.get("families", P.FAMILIES)),
+                     original_lean=(None if len(orig) < len(st.get("families", P.FAMILIES)) else
+                                    "a" if sum(orig) > 0 else "b" if sum(orig) < 0 else "tie"))
+            results[p["id"]] = r
+    return results
+
+
+def _session_report(states, results):
+    """What a session run shows beside the pairs: the orders as played, each
+    family's picks of the game it played first, and the slot checks."""
+    sessions = [s for st in states for s in st["sessions"].values() if "pair" in s and _live(s)]
+    fams = states[0].get("families", P.FAMILIES)
+    attempts = [a for s in sessions for a in s["segments"][0]["attempts"] if "slot_check" in a]
+    picks = [(f, d) for r in results.values() for f, d in (r.get("families") or {}).items() if d]
+    return {"orders": {f: {"a_first": sum(1 for s in sessions if s["family"] == f and s["first"] == "a"),
+                           "b_first": sum(1 for s in sessions if s["family"] == f and s["first"] == "b")} for f in fams},
+            "position": {f: {"answers": sum(1 for g, _ in picks if g == f), "picked_first": sum(1 for g, d in picks if g == f and d["picked_first"]),
+                             "picked_second": sum(1 for g, d in picks if g == f and not d["picked_first"])} for f in fams},
+            "slot_checks": {"passed": sum(1 for a in attempts if a["slot_check"]), "failed": sum(1 for a in attempts if not a["slot_check"])},
+            "compacted": sum(1 for s in sessions for a in s["segments"][0]["attempts"]
+                             if any(f.get("rule") == COMPACTED for f in a.get("exclusion") or [])),
+            "sessions": {"done": sum(1 for s in sessions if s["status"] == "done"), "of": len(sessions)}}
+
+
+def _said_never_started(s, bid):
+    if "pair" in s:
+        a = _standing(s["segments"][0])
+        return bool(a) and any(g["answers"].get("never_started") for g, b in zip(a.get("games") or [], s["builds"]) if b == bid)
+    return bool((s["segments"][0].get("result") or {}).get("never_started"))
+
+
 def _never_started(st):
-    """What players' reports of a game that never started (or froze) in part 1
-    call for, once all of a build's playthroughs are done: {build: step}. A
-    report from every family calls for a blind recheck of the game with a
-    longer load; from one or two, for those playthroughs to be played again
-    with it, once. A game that still no player can start after that fails."""
+    """What players' reports of a game that never started (or froze), in its
+    session or in part 1, call for once all of a build's sessions or
+    playthroughs are done: {build: step}. A report from every family calls for
+    a blind recheck of the game with a longer load; from one or two, for those
+    sessions or playthroughs to be played again with it, once. A game that
+    still no player can start after that fails."""
     played = {p[side] for p in st["pairs"] if p.get("status", "played") == "played" for side in ("a", "b")}
     by = {}
     for s in st["sessions"].values():
-        if _live(s) and s["build"] in played and st["builds"][s["build"]]["load_check"]["ok"]:
-            by.setdefault(s["build"], []).append(s)
+        for bid in s.get("builds") or [s["build"]]:
+            if _live(s) and bid in played and st["builds"][bid]["load_check"]["ok"]:
+                by.setdefault(bid, []).append(s)
     fams = st.get("families", P.FAMILIES)
     out = {}
     for bid, ss in by.items():
         if len(ss) < len(fams) or any(s["status"] != "done" for s in ss):
             continue
-        said = sorted(s["family"] for s in ss if (s["segments"][0].get("result") or {}).get("never_started"))
+        said = sorted(s["family"] for s in ss if _said_never_started(s, bid))
         if not said:
             continue
         if st["builds"][bid].get("restarted"):
@@ -1084,8 +1382,12 @@ def score(run, truth=None, criteria=None, record=False):
     st = states[0]
     parts = st.get("parts", P.FULL)
     one_cfg = (st.get("setups") or {}).get(str(P.ONE_PART))
-    out = {"setup": st["setup"]["id"], "parts": parts,
-           "pairs": _results(states, final_score, lambda s: s["status"] == "done")}
+    if parts == P.SESSION:
+        out = {"setup": st["setup"]["id"], "parts": parts, "pairs": _session_results(states)}
+        out.update(_session_report(states, out["pairs"]))
+    else:
+        out = {"setup": st["setup"]["id"], "parts": parts,
+               "pairs": _results(states, final_score, lambda s: s["status"] == "done")}
     if parts == P.FULL and one_cfg:
         out["one_part"] = {"setup": one_cfg["id"], "pairs": _results(states, part_score, _part1_done)}
     out["unplayed"] = {p["id"]: p["status"] for s_ in states for p in s_["pairs"] if p.get("status", "played") != "played"}
@@ -1102,7 +1404,7 @@ def score(run, truth=None, criteria=None, record=False):
         listed = {p["id"] for s_ in states for p in s_["pairs"]}
         out["not_in_any_run"] = [p for p in tr if p not in listed]
         still = any(pending(s_) or (not s_.get("ended") and _unopened(s_)) for s_ in states)
-        blocks = [("full" if parts == P.FULL else "one_part", out, st["setup"])]
+        blocks = [(_setup_name(parts), out, st["setup"])]
         if "one_part" in out:
             blocks.append(("one_part", out["one_part"], one_cfg))
         for name, block, cfg in blocks:
@@ -1133,8 +1435,12 @@ def _unopened(st):
     return [s for s in st["sessions"].values() if s["status"] == "active" and s.get("stage", 1) > st.get("open_stage", 1)]
 
 
+def _setup_name(parts):
+    return "session" if parts == P.SESSION else "full" if parts == P.FULL else "one_part"
+
+
 def _setup_blocks(sc):
-    yield ("full" if sc.get("parts", P.FULL) == P.FULL else "one_part"), sc
+    yield _setup_name(sc.get("parts", P.FULL)), sc
     if sc.get("one_part"):
         yield "one_part", sc["one_part"]
 
@@ -1171,7 +1477,8 @@ def decide(run, decisions):
     set-up does. With every set-up decided, or no pairs left, the run ends."""
     run = Path(run)
     st = load_state(run)
-    names = ("full", "one_part") if st.get("parts", P.FULL) == P.FULL else ("one_part",)
+    parts = st.get("parts", P.FULL)
+    names = ("full", "one_part") if parts == P.FULL else (_setup_name(parts),)
     if st.get("ended"):
         raise SystemExit(f"the run has ended: {st['ended']}")
     for name, d in decisions.items():
@@ -1183,7 +1490,7 @@ def decide(run, decisions):
     if not live:
         st["ended"] = "every set-up was decided"
     else:
-        if "full" not in live:
+        if parts == P.FULL and "full" not in live:
             for s in st["sessions"].values():
                 if s["status"] == "active":
                     s["parts"] = P.ONE_PART
@@ -1206,18 +1513,19 @@ def never_started(run):
 def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
     """Takes the step _never_started calls for, before the ratings are opened.
     recheck: the game is loaded again with a longer load on the real clock; if
-    it passes the load check, all its playthroughs are played again with that
-    load, and if not, it fails. redo: the playthroughs whose players couldn't
-    start it are played again with that load. fail: no player could start it
-    after that either. A game that fails is not played: its pair is replaced
-    by the next one waiting in its group, if any."""
+    it passes the load check, all its sessions (or playthroughs) are played
+    again with that load, and if not, it fails. redo: the sessions whose
+    players couldn't start it are played again with that load for it. fail: no
+    player could start it after that either. A game that fails is not played:
+    its pair is replaced by the next one waiting in its group, if any."""
     run = Path(run)
     st = load_state(run)
     step = _never_started(st).get(bid)
     if not step:
         raise SystemExit(f"{bid} has no never-started reports waiting (none, its playthroughs aren't all done, or it was rechecked already)")
     b = st["builds"][bid]
-    olds = [s for s in st["sessions"].values() if s["build"] == bid and _live(s)]
+    session = st.get("mode") == "session"
+    olds = [s for s in st["sessions"].values() if bid in (s.get("builds") or [s.get("build")]) and _live(s)]
     stage = min((s.get("stage", 1) for s in olds), default=1)
     res = {"ok": False, "why": "no player could start it, with the longer load either"}
     if step["step"] == "recheck":
@@ -1229,7 +1537,12 @@ def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
         for s in olds:
             if s["family"] in again:
                 s["status"] = "redone"
-        _new_sessions(st, bid, stage, takeover_ms=load_ms, families=again)
+        if session:
+            for p in st["pairs"]:
+                if p.get("status") == "played" and bid in (p["a"], p["b"]):
+                    _new_pair_sessions(st, p, stage, families=again, takeover={bid: load_ms})
+        else:
+            _new_sessions(st, bid, stage, takeover_ms=load_ms, families=again)
         b["restarted"] = {"families": again, "load_ms": load_ms, "at": _now()}
     else:
         b["load_check"] = {**b["load_check"], "ok": False, "why": f"with a {load_ms / 1000:.0f} s load: {res['why']}"}
@@ -1242,8 +1555,11 @@ def recheck(run, bid, load_ms=RECHECK_LOAD_MS):
                 if nxt:
                     nxt.update(status="played", slot=p.get("slot"), stage=p.get("stage", 1))
                     p["replaced_by"] = nxt["id"]
-                    for side in ("a", "b"):
-                        _new_sessions(st, nxt[side], nxt["stage"])
+                    if session:
+                        _new_pair_sessions(st, nxt, nxt["stage"])
+                    else:
+                        for side in ("a", "b"):
+                            _new_sessions(st, nxt[side], nxt["stage"])
     why = (f"{', '.join(step['families'])} played again with a {load_ms / 1000:.0f} s load" if played
            else b["load_check"]["why"])
     save_state(run, st)
@@ -1271,6 +1587,11 @@ def preference_for(run):
     cal = P.calibration_status(st["setup"], ran)
     if st.get("setup_changes"):
         cal = {"counted": False, "config": st["setup"]["id"], "why": "the set-up changed while the run was played"}
+    if st.get("parts") == P.SESSION:
+        leans = [r.get("original_lean") for r in pairs]
+        return {**P.session_preference(pairs, cal), "run": str(run), "setup": st["setup"]["id"],
+                "originality": {"pairs": sum(1 for v in leans if v), "skill_more_original": leans.count("a"),
+                                "other_more_original": leans.count("b"), "tied": leans.count("tie")}}
     out = {**P.preference(pairs, cal, parts=st.get("parts", P.FULL)), "run": str(run), "setup": st["setup"]["id"],
            "originality": _originality_report(pairs)}
     if out["parts"] == P.ONE_PART and not cal.get("counted"):
@@ -1282,15 +1603,33 @@ def experiment_run_dir(exp, x_arm, y_arm):
     return Path(exp.out) / "agent-play" / f"{x_arm}-vs-{y_arm}"
 
 
+def arm_words(spec, arms):
+    """What could name an arm in a build's own files: its label (not "none",
+    which ordinary code is full of) and the name of its skill or the skill its
+    placebo stands for."""
+    words = set()
+    for a in spec.get("arms", []):
+        if a.get("id") not in arms:
+            continue
+        if not str(a["id"]).startswith("none"):
+            words.add(str(a["id"]))
+        for key in ("skill", "placebo_of"):
+            if a.get(key):
+                name = Path(a[key]).name
+                words |= {name, name.replace("-", " "), name.replace("-", "_")}
+    return sorted(words)
+
+
 def pairs_from_experiment(exp, x_arm, y_arm, out_path):
-    """The signal pairs of one comparison as a PAIRS file, with the x arm's build as "a"."""
+    """The signal pairs of one comparison as a PAIRS file, with the x arm's build
+    as "a" (sessions set their own order), and the words that hold a pair."""
     from . import analysis
 
     inst = analysis.instances_for(exp, {"id": f"{x_arm}_vs_{y_arm}", "a": x_arm, "b": y_arm})
     pairs = [{"id": i["id"], "a": str(Path(exp.out) / "builds" / i["x"]), "b": str(Path(exp.out) / "builds" / i["y"])}
              for i in inst if i["role"] == "signal" and (Path(exp.out) / "builds" / i["x"]).exists()
              and (Path(exp.out) / "builds" / i["y"]).exists()]
-    write_json(out_path, {"pairs": pairs})
+    write_json(out_path, {"pairs": pairs, "scan": arm_words(getattr(exp, "spec", {}) or {}, (x_arm, y_arm))})
     return pairs
 
 
@@ -1314,11 +1653,14 @@ def pending(st):
 
 
 def cost(run):
-    """Agent time per build: every agent that played it (replaced ones too), from start to the end of its turn."""
+    """Agent time per pair of a session run, or per build of a single-build one:
+    every agent that played it (replaced ones too), from start to the end of its turn."""
     st = load_state(run)
     per = {}
     for s in st["sessions"].values():
-        c = per.setdefault(s["build"], {"agents": 0, "agent_min": 0.0, "start_min": 0.0, "open_min": 0.0, "parts": 0})
+        pair = "pair" in s
+        done = "sessions" if pair else "parts"
+        c = per.setdefault(s["pair"] if pair else s["build"], {"agents": 0, "agent_min": 0.0, "start_min": 0.0, "open_min": 0.0, done: 0})
         for seg in s["segments"]:
             for a in seg["attempts"]:
                 k = a.get("cost") or {}
@@ -1327,8 +1669,8 @@ def cost(run):
                 c["agents"] += 1
                 c["agent_min"] += ((k.get("turn_s") or 0) + (k.get("start_s") or 0)) / 60
                 c["start_min"] += (k.get("start_s") or 0) / 60
-                c["open_min"] += (a.get("open_s") or 0) / 60
-            c["parts"] += int(bool(seg.get("result")))
+                c["open_min"] += (sum(g.get("open_s") or 0 for g in a.get("games", [])) if pair else (a.get("open_s") or 0)) / 60
+            c[done] += int(bool(seg.get("result_job") if pair else seg.get("result")))
     return {b: {k: round(v, 1) if isinstance(v, float) else v for k, v in c.items()} for b, c in per.items()}
 
 
@@ -1339,7 +1681,8 @@ def status(run):
     counts = {}
     for s in st["sessions"].values():
         a = s["segments"][-1]["attempts"][-1]["status"] if s["segments"][-1]["attempts"] else "not started"
-        key = s["status"] if s["status"] in ("done", "redone", "dropped") else f"part {s['segments'][-1]['k']}: {a}"
+        where = "session" if "pair" in s else f"part {s['segments'][-1]['k']}"
+        key = s["status"] if s["status"] in ("done", "redone", "dropped") else f"{where}: {a}"
         counts[key] = counts.get(key, 0) + 1
     failed = {bid: b["load_check"]["why"] for bid, b in st["builds"].items() if not b["load_check"]["ok"]}
     return {"sessions": counts, "builds_failed_load": failed}
@@ -1367,6 +1710,8 @@ def record(run, family="anthropic", every_ms=500):
 
     run = Path(run)
     st = load_state(run)
+    if st.get("mode") == "session":
+        raise SystemExit("recordings are made from single-build runs; a two-build session has no recording path yet")
     made = {}
     for sid, s in st["sessions"].items():
         if s["family"] != family or s["status"] != "done":
@@ -1471,11 +1816,14 @@ def main(argv=None):
     ap.add_argument("--pairs")
     ap.add_argument("--suffix")
     ap.add_argument("--families", default=",".join(P.FAMILIES))
-    ap.add_argument("--parts", type=int, default=P.FULL, help="plan: parts per playthrough, 3 (full) or 1")
+    ap.add_argument("--parts", default=P.SESSION, choices=(P.SESSION, str(P.FULL), str(P.ONE_PART)),
+                    help="plan: session (both builds of a pair in one session, the default), or the single-build fallback's "
+                         "parts per playthrough, 3 or 1")
     ap.add_argument("--heldout", help="plan: the preregistration whose run section picks and orders the pairs")
     ap.add_argument("--scores", help="look: a run's score.json")
     ap.add_argument("--full", help="decide: the full set-up's answer at the look (continue, pass or fail)")
     ap.add_argument("--one-part", help="decide: the one-part set-up's answer at the look")
+    ap.add_argument("--session", help="decide: the session set-up's answer at the look")
     ap.add_argument("--build")
     ap.add_argument("--load-ms", type=int, default=RECHECK_LOAD_MS)
     ap.add_argument("--job")
@@ -1507,7 +1855,8 @@ def main(argv=None):
     if a.op == "plan":
         if not a.pairs or not a.suffix:
             raise SystemExit("plan needs --pairs and --suffix (the branch-name suffix of the orchestrating agent)")
-        st = plan(a.pairs, a.run, a.suffix, families=tuple(a.families.split(",")), workers=a.workers, parts=a.parts, heldout=a.heldout)
+        parts = P.SESSION if a.parts == P.SESSION else int(a.parts)
+        st = plan(a.pairs, a.run, a.suffix, families=tuple(a.families.split(",")), workers=a.workers, parts=parts, heldout=a.heldout)
         res = {"setup": st["setup"]["id"], "setups": {k: v["id"] for k, v in st["setups"].items()}, "pairs": len(st["pairs"]),
                "played": sum(1 for p in st["pairs"] if p["status"] == "played"), "sessions": len(st["sessions"]),
                "load": {bid: b["load_check"]["ok"] for bid, b in st["builds"].items()}}
@@ -1532,7 +1881,7 @@ def main(argv=None):
             ap.error("recheck needs --build")
         res = recheck(a.run, a.build, a.load_ms)
     elif a.op == "decide":
-        res = decide(a.run, {k: v for k, v in (("full", a.full), ("one_part", a.one_part)) if v})
+        res = decide(a.run, {k: v for k, v in (("session", a.session), ("full", a.full), ("one_part", a.one_part)) if v})
     elif a.op == "record":
         res = record(a.run)
     elif a.op == "status":

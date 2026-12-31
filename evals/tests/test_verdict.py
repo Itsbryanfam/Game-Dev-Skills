@@ -148,7 +148,11 @@ def test_a_taste_skill_ships_only_when_calibrated_players_prefer_it(tmp_path):
     assert verdict.skill_verdict(exp, "skill", agent_play=won)["status"] == "ships"
     assert verdict.skill_verdict(exp, "skill", agent_play={**won, "counted": False})["status"] == "does not ship"
     one_part = verdict.skill_verdict(exp, "skill", agent_play={**won, "parts": 1})
-    assert one_part["status"] == "does not ship" and any("full agent-play set-up" in r for r in one_part["reasons"])
+    assert one_part["status"] == "does not ship" and any("session agent-play set-up" in r for r in one_part["reasons"])
+    from harness import panel
+
+    sessions = panel.session_preference([panel.pair_preference({f: 1 for f in panel.FAMILIES})] * 12, {"counted": True})
+    assert verdict.skill_verdict(exp, "skill", agent_play=sessions)["status"] == "ships"
 
 
 def test_calibrated_players_can_block_a_fix_skill(tmp_path):

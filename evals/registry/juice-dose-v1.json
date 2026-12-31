@@ -137,6 +137,12 @@
       "reason": "Ship rule v6 text, before any v6 batch registered, after the development check of agent play: players play the game themselves, and a part whose player writes or runs code of its own (another language than play.py's commands, a program file, shell logic, or play.py's output read by the shell; panel_cmd.own_code) is excluded and redone, like one that opens the game's files. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "5fb3d98731d809a83fb4f3963d7f74b61c0ff6f397bd290c7f3dcdfc283fda63"
+    },
+    {
+      "at": "2026-12-31T22:25:51Z",
+      "reason": "Ship rule v6 text, before any v6 batch registered, after the review of two-build sessions: one agent per family plays both builds of a pair in one session, 45 commands each, and says which one players would rate higher, by a little or a lot; the pair's summed preference decides, through a sign-flip test in verdicts; the single-build set-ups stay as a tested fallback. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "ef293a0528586ac9fc40ee56b12a3aa24f68059600d08e33340c244e896f654c"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -200,6 +206,10 @@
     {
       "at": "2026-12-31T22:09:45Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the development check of agent play: players play the game themselves, and a part whose player writes or runs code of its own (another language than play.py's commands, a program file, shell logic, or play.py's output read by the shell; panel_cmd.own_code) is excluded and redone, like one that opens the game's files. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T22:25:51Z",
+      "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the review of two-build sessions: one agent per family plays both builds of a pair in one session, 45 commands each, and says which one players would rate higher, by a little or a lot; the pair's summed preference decides, through a sign-flip test in verdicts; the single-build set-ups stay as a tested fallback. This registration was already void as a verdict."
     }
   ]
 }
