@@ -197,7 +197,7 @@
      "compiled_plan.json": "05632f71fcebff65ad907985fa5a3b38f5e3432e4f85c6eddc28575a209b4afe"
     }
    },
-   "check": "held still",
+   "check": null,
    "probe": "while_away",
    "arm": "none",
    "gemini-4-neon": "held still",
@@ -483,7 +483,7 @@
      "compiled_plan.json": "02ee66769b05e57e0ac68318bbbf5c468ecf3c6dff722c07926d0b7ea50488b4"
     }
    },
-   "check": "held still",
+   "check": null,
    "probe": "while_away",
    "arm": "none",
    "gemini-4-neon": "held still",
@@ -593,7 +593,7 @@
      "compiled_plan.json": "42d572935915b1ee122de4d272fc5db0e7bd214f28fb89c80ad5fe9b33e64e65"
     }
    },
-   "check": "held still",
+   "check": null,
    "probe": "while_away",
    "arm": "none",
    "gemini-4-neon": "held still",

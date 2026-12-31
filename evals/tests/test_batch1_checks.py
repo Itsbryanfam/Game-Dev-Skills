@@ -377,3 +377,17 @@ def test_batch1_requests_compile_and_probe_while_playing(brief):
         else:
             assert not after and plan["duration_ms"] - back >= 2000
     assert all(m["fn"] for m in b.metrics.values())
+
+
+def test_play_that_ended_before_the_read_starts_is_unmeasured_not_held_still():
+    on = [st(7000, lives=3, hostiles=BEES, screen="play"), pos(7000, 50), pos(12000, 50)]
+    over = on + [st(8150, lives=0, hostiles=BEES, screen="game_over")]
+    assert fn_moved_while_away(ctx(over), AWAY) is None, "game over in the first 400 ms, then still"
+    hurt = on + [st(8300, lives=2, hostiles=BEES, screen="play")]
+    assert fn_moved_while_away(ctx(hurt), AWAY) is None, "a life lost in the first 400 ms, then still"
+    paused = on + [st(8200, lives=3, hostiles=BEES, screen="paused")]
+    assert fn_moved_while_away(ctx(paused), AWAY) == 0.0, "a game that pauses rightly still holds still"
+    ticking = on + [st(8200, lives=3, hostiles=BEES, points=10, screen="play")]
+    assert fn_moved_while_away(ctx(ticking), AWAY) == 0.0, "points that stop ticking don't end play"
+    over_then_moving = over + [st(10000, lives=0, hostiles=MOVED_BEES, screen="game_over")]
+    assert fn_moved_while_away(ctx(over_then_moving), AWAY) == 1.0, "what moves after the read's start still counts"

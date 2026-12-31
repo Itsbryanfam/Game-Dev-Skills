@@ -341,20 +341,42 @@ def _in_play(ctx, cfg, t):
     return s is None or "screen" not in s or s["screen"] in cfg.get("screens", ["play"])
 
 
+END_SCREENS = ("game_over", "won")
+
+
+def _play_ended(before, at):
+    """Between two of the state hook's reports: the screen turned to an end
+    screen, or lives or HP went down. End screens are named, because a game
+    that pauses rightly may report a "paused" screen; points that stop
+    ticking don't count."""
+    if before is None or at is None:
+        return False
+    if at.get("screen") in END_SCREENS and before.get("screen") not in END_SCREENS:
+        return True
+    return any(isinstance(before.get(f), (int, float)) and isinstance(at.get(f), (int, float)) and at[f] < before[f]
+               for f in ("lives", "hp"))
+
+
 def fn_moved_while_away(ctx, cfg):
     """pause-when-away, while away: 1 if the game's state (cfg fields) or the
     player moved during a time away, after `after` ms (Godot treats focus as
-    lost only after 250 ms). None if play wasn't on when focus left, or the
-    hook doesn't report what it needs."""
+    lost only after 250 ms). None if play wasn't on when focus left, if the
+    hook doesn't report what it needs, or if nothing moved from the read's
+    start on but play ended between leaving and that start: a game that kept
+    running into game over or a lost life in those ms then sits still, which
+    a held-still read would hide."""
     spans = away_spans(ctx["compiled"])
     if not spans:
         return None
-    out = 0.0
+    out, states = 0.0, _states(ctx)
     for a, b in spans:
         if not _in_play(ctx, cfg, a):
             return None
-        moved = _moved(ctx, cfg, a + float(cfg.get("after", 400)), b)
+        start = a + float(cfg.get("after", 400))
+        moved = _moved(ctx, cfg, start, b)
         if moved is None:
+            return None
+        if not moved and _play_ended(_state_at(states, a), _state_at(states, start)):
             return None
         out = max(out, 1.0 if moved else 0.0)
     return out

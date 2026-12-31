@@ -169,15 +169,18 @@ def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
     labels rather than read from the number written beside them. For a check
     measured by the game's hooks, "check" holds the hooks' answer for each
     build (hook_strip); the file's "answers" names the two answers its
-    question offers, the one that means the failure shows first."""
+    question offers, the one that means the failure shows first. A build the
+    hooks leave unmeasured is reported and left out of every agreement, and
+    the minimums apply to the builds that remain."""
     d = read_json(path)
     allowed = tuple(d.get("answers") or MOMENT_ANSWERS)
     strips = d["strips"]
     names = [n for n in d["labellers"] if n != "check"]
     refs = {n: {sid: {"answer": s.get(n)} for sid, s in strips.items()} for n in names}
     check = {sid: {"answer": s.get("check")} for sid, s in strips.items()}
-    unaided = [sid for sid, s in strips.items() if s.get("arm") in unaided_arms]
-    groups = {"unaided": unaided, "aided": [sid for sid in strips if sid not in unaided]}
+    unmeasured = _hook_unmeasured(strips)
+    unaided = [sid for sid, s in strips.items() if s.get("arm") in unaided_arms and sid not in unmeasured]
+    groups = {"unaided": unaided, "aided": [sid for sid in strips if sid not in unaided and sid not in unmeasured]}
     res = validate(check, refs, groups, allowed)
     cu = res["check_vs_majority"]["unaided"]
     per = {}
@@ -186,7 +189,15 @@ def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
         per[a] = {"n": len(sel), "agree": sum(answer(check, s, allowed) == a for s in sel)}
     return {"agreement": (cu["agree"] / cu["n"]) if cu["n"] else None, "n_unaided": cu["n"], "per_answer": per,
             "aided": res["check_vs_majority"]["aided"], "labellers_vs_majority": res["labellers_vs_majority"],
-            "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min)}
+            "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min),
+            "unmeasured_by_hooks": unmeasured}
+
+
+def _hook_unmeasured(strips):
+    """Strips of a check the hooks measure where the hooks give no answer (the
+    build was unmeasured). They stay out of the agreement and are reported; a
+    label check's missing answer still counts against it."""
+    return sorted(sid for sid, s in strips.items() if s.get("build") and s.get("check") is None)
 
 
 def arm_agreement(path, arms):
@@ -199,9 +210,11 @@ def arm_agreement(path, arms):
     names = [n for n in d["labellers"] if n != "check"]
     refs = {n: {sid: {"answer": s.get(n)} for sid, s in strips.items()} for n in names}
     check = {sid: {"answer": s.get("check")} for sid, s in strips.items()}
-    groups = {a: [sid for sid, s in strips.items() if s.get("arm") == a] for a in arms}
+    unmeasured = set(_hook_unmeasured(strips))
+    groups = {a: [sid for sid, s in strips.items() if s.get("arm") == a and sid not in unmeasured] for a in arms}
     res = validate(check, refs, groups, allowed)
-    return {a: {"n": v["n"], "agreement": v["agree"] / v["n"] if v["n"] else None}
+    return {a: {"n": v["n"], "agreement": v["agree"] / v["n"] if v["n"] else None,
+                "unmeasured_by_hooks": sorted(s for s in unmeasured if strips[s].get("arm") == a)}
             for a, v in res["check_vs_majority"].items()}
 
 

@@ -8,6 +8,7 @@ import pytest
 
 from harness.briefs import load_brief
 from harness.inputplan import compile_plan
+from harness import labelcheck
 from harness.labelcheck import hook_answer_problems, hook_strip
 from harness.util import EVALS_ROOT
 
@@ -81,3 +82,17 @@ def test_a_strip_without_its_build_or_with_another_answer_is_refused(labelled):
     assert hook_answer_problems(path, CHECK, root) == [
         "strip s1 doesn't say which build it came from",
         "strip s2: the hooks now answer 'stopped' on build paused, not the registered 'kept going'"]
+
+
+def test_strips_the_hooks_leave_unmeasured_stay_out_of_the_agreement(tmp_path):
+    names = ["ref-a", "ref-b", "ref-c"]
+    strips = {}
+    for i in range(6):
+        ans = "kept running" if i < 3 else "held still"
+        strips[f"s{i}"] = {"build": {"job": f"j{i}"}, "check": ans, "arm": "none", **{n: ans for n in names}}
+    strips["s6"] = {"build": {"job": "j6"}, "check": None, "arm": "none", **{n: "kept running" for n in names}}
+    p = tmp_path / "labels.json"
+    p.write_text(json.dumps({"answers": ["kept running", "held still"], "labellers": names, "strips": strips}))
+    r = labelcheck.recompute(p)
+    assert r["unmeasured_by_hooks"] == ["s6"] and r["n_unaided"] == 6 and r["agreement"] == 1.0
+    assert r["per_answer"] == {"kept running": {"n": 3, "agree": 3}, "held still": {"n": 3, "agree": 3}}
