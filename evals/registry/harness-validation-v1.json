@@ -152,6 +152,12 @@
       "reason": "ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds",
       "file": "ship_rule",
       "sha256": "a038bf4fe976171995f4023d24882bf40e1fb817c8b50ab7ebe7e0fc5457e770"
+    },
+    {
+      "at": "2026-12-31T20:57:03Z",
+      "reason": "ship rule: target_check.per_answer.both_kinds (games_min 16): a check whose validation file says both_kinds and whose no-skill builds give fewer than builds_min of one answer (house-rule's own-rule check) is held on each answer over the whole validation set instead of the no-skill builds alone; target_check.decoys: a validation game with a known answer must get it from the check and the labellers; arm_builds also covers a check whose definition says arms_at_verdict",
+      "file": "ship_rule",
+      "sha256": "38f20eedcd928c5175996d6a106da7c257cba3a72f6add8909061be56382a411"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -195,6 +201,10 @@
     {
       "at": "2026-12-31T20:27:34Z",
       "reason": "changed after the first dispatch: ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds"
+    },
+    {
+      "at": "2026-12-31T20:57:03Z",
+      "reason": "changed after the first dispatch: ship rule: target_check.per_answer.both_kinds (games_min 16): a check whose validation file says both_kinds and whose no-skill builds give fewer than builds_min of one answer (house-rule's own-rule check) is held on each answer over the whole validation set instead of the no-skill builds alone; target_check.decoys: a validation game with a known answer must get it from the check and the labellers; arm_builds also covers a check whose definition says arms_at_verdict"
     }
   ]
 }

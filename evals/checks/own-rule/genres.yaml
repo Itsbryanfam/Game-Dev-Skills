@@ -1,0 +1,46 @@
+# Each genre's standard verbs and pieces, which never count as a rule of the
+# game's own. The labeller sees the list for every genre in its label set.
+#
+# The six from the gap study's genres are the independent recount's, word for
+# word (internal/small-game-gap-check.md, section 1, Q4, in the Project store):
+# its criteria were fixed at 6:29 AM PST, Dec 31, 2026, before it opened any
+# game, and with them it found a rule of their own in 9 of 12 top-rated games
+# and 0 of 12 agent-made ones. Breakout-style and Snake are batch 1's requests
+# outside those six; their lists were written in the same form before any
+# build of those requests was seen.
+#
+# `requests` maps a request (evals/briefs) to its genre.
+requests: {crate-puzzle: sokoban, brick-breaker: breakout, snake: snake}
+genres:
+  sokoban:
+    label: Sokoban-style puzzle
+    standard: "grid movement, push one crate at a time (no pulling, no pushing two), crates onto targets, walls, undo, restart, level select, move counter."
+    source: recount
+  breakout:
+    label: Breakout-style game
+    standard: "move a paddle left and right; launch the ball; the ball bounces off walls, the paddle and bricks, at an angle set by where it hits the paddle; break every brick to clear a level; bricks that take several hits or can't be broken; lose a life when the ball falls past the paddle; power-ups that fall from bricks (a wider or narrower paddle, extra balls, a laser, a sticky paddle, a slower or faster ball, an extra life); the ball speeds up; a new brick layout each level; points."
+    source: written for batch 1
+  snake:
+    label: Snake
+    standard: "steer a snake that never stops moving across a grid; food appears one piece at a time; eating it makes the snake longer and scores; running into a wall or the snake's own body ends the game; edges that kill, or edges that wrap around to the other side; the snake speeds up as it grows or the score rises; obstacles on the field; points and a best score."
+    source: written for batch 1
+  tower-defense:
+    label: Tower defense
+    standard: "enemies walk a path to a base; place towers on allowed tiles; tower types differing in damage, range, rate, splash or slow; money from kills or waves; upgrade or sell; start or skip waves; lives lost on leaks; enemy types with stats (fast, armored, flying, boss, healer)."
+    source: recount
+  zombie-survival:
+    label: Top-down zombie survival
+    standard: "move, aim, shoot or auto-attack, melee, reload, switch weapons; pick up ammo, health, weapons or XP; level-up upgrade choices; sprint or stamina; waves of chasing zombies and special zombie types; survive a timer or a wave count."
+    source: recount
+  platformer:
+    label: 2D platformer
+    standard: "run, jump (variable height, coyote time), double jump, wall jump or slide, dash; stomp enemies; collect items; hazards (spikes, pits); moving platforms, springs, checkpoints, keys and doors; reach the exit."
+    source: recount
+  roguelike:
+    label: Turn-based roguelike
+    standard: "grid movement, bump to attack, monsters move after you, procedural floors, stairs down, field of view and fog; items (potions, scrolls, weapons, armor, gold), inventory, HP, XP and levels; permadeath; ranged attacks or spells as items."
+    source: recount
+  racing:
+    label: Top-down racing
+    standard: "accelerate, brake, steer, laps, checkpoints, AI opponents, collisions, off-track slowdown, drift or handbrake, boost pads, nitro or pickups, positions, timer."
+    source: recount

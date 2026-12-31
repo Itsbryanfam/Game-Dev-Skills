@@ -35,15 +35,19 @@ def make_batch_strips(exp, events_by_brief, key_path, seed):
     return out, key, unmeasured
 
 
-def push_label_set(strips_dir, question_path, branch, repo):
-    """A branch that holds only the strips and the question."""
+def push_label_set(strips_dir, question_path, branch, repo, folder="strips", text=None):
+    """A branch that holds only the strips (or another folder of what is
+    labelled) and the question, as TASK.md: the question with its {n} filled
+    in, or text when the task is already written out."""
     tree = Path(tempfile.mkdtemp(prefix="label-set-"))
     try:
-        shutil.copytree(Path(strips_dir) / "strips", tree / "strips")
-        n = len(list((tree / "strips").glob("*.jpg")))
+        shutil.copytree(Path(strips_dir) / folder, tree / folder)
+        if text is None:
+            n = len(list((tree / folder).glob("*.jpg")))
+            text = Path(question_path).read_text().replace("{n}", str(n))
         from .sealed import NO_QUESTIONS
 
-        (tree / "TASK.md").write_text(Path(question_path).read_text().replace("{n}", str(n)).rstrip() + "\n\n" + NO_QUESTIONS + "\n")
+        (tree / "TASK.md").write_text(text.rstrip() + "\n\n" + NO_QUESTIONS + "\n")
         run = lambda *a, cwd=tree: subprocess.run(list(a), cwd=cwd, check=True, capture_output=True)
         run("git", "init", "-q", "-b", "set")
         run("git", "add", "-A")
@@ -169,10 +173,18 @@ def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
     labels rather than read from the number written beside them. For a check
     measured by the game's hooks, "check" holds the hooks' answer for each
     build (hook_strip); the file's "answers" names the two answers its
-    question offers, the one that means the failure shows first."""
+    question offers, the one that means the failure shows first.
+
+    By answer: per_answer counts the no-skill builds the labellers give each
+    answer, with the check's agreement on them. kinds counts every strip of
+    each answer, with the check's and each labeller's agreement, for a check
+    whose no-skill builds can't show one of its answers ("both_kinds" in the
+    file). Strips marked "decoy" have a known answer ("expected") and stay out
+    of every agreement; each is reported with the check's answer and the
+    shared label."""
     d = read_json(path)
     allowed = tuple(d.get("answers") or MOMENT_ANSWERS)
-    strips = d["strips"]
+    strips = {sid: s for sid, s in d["strips"].items() if not s.get("decoy")}
     names = [n for n in d["labellers"] if n != "check"]
     refs = {n: {sid: {"answer": s.get(n)} for sid, s in strips.items()} for n in names}
     check = {sid: {"answer": s.get("check")} for sid, s in strips.items()}
@@ -184,9 +196,23 @@ def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
     for a in allowed:
         sel = [s for s in unaided if res["majority"].get(s) == a]
         per[a] = {"n": len(sel), "agree": sum(answer(check, s, allowed) == a for s in sel)}
+    kinds = {}
+    for a in allowed:
+        sel = [s for s in strips if res["majority"].get(s) == a]
+        per_labeller = {n: sum(answer(refs[n], s, allowed) == a for s in sel) / len(sel) if sel else None for n in names}
+        kinds[a] = {"agree": sum(answer(check, s, allowed) == a for s in sel), "n": len(sel), "labellers": per_labeller,
+                    "labellers_meeting_min": sum(1 for v in per_labeller.values() if v is not None and v >= labellers_min)}
+    decoys = {}
+    for sid, s in d["strips"].items():
+        if s.get("decoy"):
+            votes = Counter(s.get(n) for n in names if s.get(n) in allowed)
+            top = votes.most_common(1)
+            decoys[sid] = {"expected": s.get("expected"), "check": s.get("check"),
+                           "majority": top[0][0] if top and top[0][1] >= 2 else None}
     return {"agreement": (cu["agree"] / cu["n"]) if cu["n"] else None, "n_unaided": cu["n"], "per_answer": per,
             "aided": res["check_vs_majority"]["aided"], "labellers_vs_majority": res["labellers_vs_majority"],
-            "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min)}
+            "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min),
+            "kinds": kinds, "both_kinds": d.get("both_kinds"), "decoys": decoys}
 
 
 def arm_agreement(path, arms):
@@ -208,14 +234,16 @@ def arm_agreement(path, arms):
 def validate(check, refs, groups, allowed=MOMENT_ANSWERS):
     """check: labels of the candidate check; refs: {name: labels} of the three
     reference labellers; groups: {name: [strip ids]}; allowed: the answers
-    the question offers. Returns agreements."""
+    the question offers. The shared label is the answer at least two
+    labellers gave, and more than gave any other. Returns agreements."""
     ids = sorted({s for g in groups.values() for s in g})
     majority = {}
     for s in ids:
         votes = Counter(answer(r, s, allowed) for r in refs.values())
         votes.pop(None, None)
         top = votes.most_common(2)
-        majority[s] = top[0][0] if top and (len(top) == 1 or top[0][1] > top[1][1]) else None
+        majority[s] = (top[0][0] if top and top[0][1] >= min(2, len(refs)) and (len(top) == 1 or top[0][1] > top[1][1])
+                       else None)
     res = {"labellers_vs_majority": {}, "check_vs_majority": {}, "majority_counts": {}}
     for name, r in refs.items():
         sel = [s for s in ids if majority[s]]

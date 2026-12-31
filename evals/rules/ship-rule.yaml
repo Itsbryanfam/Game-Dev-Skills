@@ -35,9 +35,13 @@ target_check:  # 0. before a check can decide anything
   per_answer:  # a check that gives the same answer every time could clear agreement_min on a lopsided set
     builds_min: 10       # no-skill builds of each answer, by the labellers' majority
     agreement_min: 0.80  # the check against the labellers within each answer
+    both_kinds:  # a check whose validation file says both_kinds, and whose no-skill builds give fewer than builds_min of one answer
+      games_min: 16      # games of each answer over the whole validation set, decoys aside, with the check at agreement_min on each
+      when: "only where the no-skill builds give fewer than builds_min of one answer (house-rule's: almost no build made without it has a rule of its own); the validation file's other games supply that answer, and every answer is then held over the whole validation set instead of the no-skill builds alone. Where the no-skill builds give builds_min of each answer, per_answer applies as written, both_kinds or not"
+  decoys: "a validation game with a known answer stays out of every agreement and must get that answer from the check and from the labellers"
   strips: "cut and marked from the input plan alone, by time and key, never from the hooks' own fields, so a hook that's wrong can't agree with itself (harness/strips.py, harness/probestrips.py)"
   hook_answers: "a hook check's answer on each labelled build is recomputed at verdict time from that build's stored capture with the registered code; a strip with no build, a missing or changed capture, or a different answer refuses the check"
-  arm_builds: [10, 12]   # a hook check, at verdict time: this many builds of every arm of the batch are labelled blind the same way, and the hooks must agree with the labels on at least agreement_min of each arm's builds
+  arm_builds: [10, 12]   # a hook check, or a check whose definition says arms_at_verdict, at verdict time: this many builds of every arm of the batch are labelled blind the same way, and the check must agree with the labels on at least agreement_min of each arm's builds (a hook check's answers recomputed from each build's capture)
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"

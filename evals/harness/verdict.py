@@ -306,10 +306,12 @@ def side_effects_v4(rows, inst, family, alpha=0.10):
 
 def _reference_family_problems(labels_path, check_model=None):
     """The reference labels must come from model families other than the
-    check labeller's own, so the check is not validated against itself."""
+    check labeller's own, so the check is not validated against itself, and,
+    when the file records the skill author's model, other than the author's."""
     from .judge import model_family
 
-    labellers = read_json(labels_path).get("labellers") or {}
+    d = read_json(labels_path)
+    labellers = d.get("labellers") or {}
     check_model = check_model or (labellers.get("check") or {}).get("model")
     if not check_model:
         return ["the check labeller's model is not recorded, so its reference labellers' families can't be checked"]
@@ -322,6 +324,11 @@ def _reference_family_problems(labels_path, check_model=None):
         out.append(f"the models of reference labellers {', '.join(unknown)} are not recorded")
     if same:
         out.append(f"reference labels come from the check labeller's own model family ({own}): {', '.join(same)}")
+    if d.get("skill_author_model"):
+        author = model_family(d["skill_author_model"])
+        theirs = sorted(f"{name} ({m})" for name, m in refs.items() if m and model_family(m) == author)
+        if theirs:
+            out.append(f"reference labels come from the skill author's model family ({author}): {', '.join(theirs)}")
     return out
 
 
@@ -333,25 +340,62 @@ def _hook_check(chk):
     return bool(chk.get("probes")) or chk.get("method") in ("probes", "state")
 
 
+def _arm_labels_needed(chk):
+    """A check the hooks measure, or one whose definition says arms_at_verdict
+    (a label check such as house-rule's), needs blind labels on every arm of
+    the batch at verdict time."""
+    return _hook_check(chk) or bool(chk.get("arms_at_verdict"))
+
+
 def _arm_label_problems(exp, chk, tc):
-    """A check the hooks measure decides a batch only if the hooks agree with
-    blind labels on 10 to 12 builds of every arm of that batch, labelled the
-    way its validation set was; the answers are recomputed from each build's
-    capture."""
+    """Such a check decides a batch only if it agrees with blind labels on 10
+    to 12 builds of every arm of that batch, labelled the way its validation
+    set was. A hook check's answers are also recomputed from each build's
+    capture; a label check's come from its labeller, so there's nothing to
+    recompute."""
     from .labelcheck import arm_agreement, hook_answer_problems
 
     path = Path(exp.out) / "arm-labels" / f"{chk['metric']}.json"
     if not path.exists():
         return [f"no blind labels on builds from every arm of the batch (arm-labels/{path.name})"]
     lo = tc["arm_builds"][0]
+    who = "the hooks" if _hook_check(chk) else "the check"
     out = []
     for arm, r in arm_agreement(path, list(exp.arms)).items():
         if r["n"] < lo:
             out.append(f"arm {arm}: {r['n']} builds blind-labelled, fewer than {lo}")
         elif r["agreement"] < tc["agreement_min"]:
-            out.append(f"arm {arm}: the hooks agree with the blind labels on {r['agreement']:.2f} of its builds, "
+            out.append(f"arm {arm}: {who} agree{'' if who == 'the hooks' else 's'} with the blind labels on "
+                       f"{r['agreement']:.2f} of its builds, below {tc['agreement_min']}")
+    return out + (hook_answer_problems(path, chk) if _hook_check(chk) else [])
+
+
+def _both_kinds_problems(r, tc):
+    """A check whose no-skill builds give fewer than per_answer.builds_min of
+    one answer (almost no build made without house-rule has a rule of its
+    own), and whose validation file says both_kinds, is held on each answer
+    over the whole validation set, decoys aside, instead of over the no-skill
+    builds alone: at least per_answer.both_kinds.games_min games of each, the
+    check at agreement_min on each, and two labellers agreeing often enough
+    within each, so a check that always gives the common answer can't pass."""
+    out, need = [], tc["per_answer"]["both_kinds"]["games_min"]
+    for a, k in r["kinds"].items():
+        if k["n"] < need:
+            out.append(f"validated on {k['n']} games the labellers answer {a!r}, fewer than {need}")
+        elif k["agree"] / k["n"] < tc["agreement_min"]:
+            out.append(f"on the games the labellers answer {a!r}, the check agrees on {k['agree']} of {k['n']}, "
                        f"below {tc['agreement_min']}")
-    return out + hook_answer_problems(path, chk)
+        if k["n"] and k["labellers_meeting_min"] < 2:
+            out.append(f"fewer than two labellers agree often enough on the games answered {a!r}; the question is unclear")
+    return out
+
+
+def _decoy_problems(r):
+    """Every decoy, a game with a known answer, must get that answer from the
+    check and from the labellers."""
+    return [f"decoy {sid} expects {p['expected']!r}: the check answered {p['check']!r} and the labellers {p['majority']!r}"
+            for sid, p in sorted((r.get("decoys") or {}).items())
+            if p["check"] != p["expected"] or p["majority"] != p["expected"]]
 
 
 def _validation_problems(tf, tc):
@@ -380,12 +424,17 @@ def _validation_problems(tf, tc):
         if r["n_unaided"] < 24:
             out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
         pa = tc["per_answer"]
-        for a, v in r["per_answer"].items():
-            if v["n"] < pa["builds_min"]:
-                out.append(f"validated on {v['n']} no-skill builds the labellers call {a!r}, fewer than {pa['builds_min']}")
-            elif v["agree"] / v["n"] < pa["agreement_min"]:
-                out.append(f"the check agrees with the labellers on {v['agree']} of the {v['n']} builds they call {a!r}, "
-                           f"below {pa['agreement_min']}")
+        short = [a for a, v in r["per_answer"].items() if v["n"] < pa["builds_min"]]
+        if r.get("both_kinds") and short:
+            out += _both_kinds_problems(r, tc)
+        else:
+            for a, v in r["per_answer"].items():
+                if v["n"] < pa["builds_min"]:
+                    out.append(f"validated on {v['n']} no-skill builds the labellers call {a!r}, fewer than {pa['builds_min']}")
+                elif v["agree"] / v["n"] < pa["agreement_min"]:
+                    out.append(f"the check agrees with the labellers on {v['agree']} of the {v['n']} builds they call {a!r}, "
+                               f"below {pa['agreement_min']}")
+        out += _decoy_problems(r)
         if method == "label":
             out += _reference_family_problems(EVALS_ROOT / val["labels"], (chk.get("labeller") or {}).get("model"))
         else:
@@ -516,10 +565,12 @@ def render_controls(res):
     return "\n".join(lines) + "\n"
 
 
-def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
+def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None, sameness=None):
     """Every clause of ship rule v4 for one skill. Refuses to give a verdict
     without an untouched registration and a validated, independently approved
-    target check."""
+    target check. sameness, for a taste skill, is harness/sameness.py's
+    result: its builds of one request may not converge on one rule, nor match
+    each other more often than no-skill builds do."""
     from . import registry
     from .skills import load_skill
 
@@ -536,7 +587,7 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         if not val.get("approved_by") or val.get("approved_by") == val.get("author"):
             why.append("the target check is not approved by someone other than the skill's author")
         why += _validation_problems(tf, tc)
-        if _hook_check(tf["check"]):
+        if _arm_labels_needed(tf["check"]):
             why += _arm_label_problems(exp, tf["check"], tc)
     if why:
         return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
@@ -627,5 +678,8 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         report["panel"] = panel
         if panel.get("counted") and panel.get("hi", 1) < 0.5:
             reasons.append("the calibrated panel significantly prefers the other build")
+    if sameness is not None:
+        report["sameness"] = sameness
+        reasons += sameness.get("reasons", [])
     return {"skill": skill.name, "status": "ships" if not reasons else "does not ship", "ships": not reasons,
             "reasons": reasons, "report": report}

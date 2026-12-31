@@ -1,0 +1,137 @@
+# The gap study's pairwise design dimensions: Measure 2 of its sameness
+# checklist, kept here byte for byte as sameness-checklist.md (frozen 5:55 AM
+# PST, Dec 31, 2026, before any top-rated game was coded; tests check the
+# hash). `frozen` is the checklist's own wording. Two games match on a
+# dimension when they made the same choice; a pair's match rate is its matches
+# over the dimensions both games have a value for (the study's pair_match).
+#
+# `compared` marks the 37 the study compared after the recount: the
+# dimensions known for both top-rated games of each genre, on which its two
+# agent-made games of one brief matched 30 times and the two top-rated games 16
+# (internal/small-game-gap.md, section 4.3, in the Project store).
+#
+# Only the Sokoban-like dimensions carry a question for the design sheet,
+# because crate-puzzle is the only one of house-rule's requests in the study's
+# six genres. Another genre's questions are written, and validated, before any
+# build of a request in it is coded.
+#
+# breakout is not the study's: brick-breaker is Breakout-style, a genre the
+# study didn't cover. Its list was written in the form of the Sokoban-like one
+# before any brick-breaker build had been seen (first pushed at 12:37 PM PST,
+# Dec 31, 2026, in commit 0889969, as a proposal), and frozen unchanged by the
+# coordinator before any build was coded. It has no checklist wording.
+checklist: sameness-checklist.md
+checklist_sha256: ef56b842c9ed5b9196560b934305c7ff96ff1f7b301b0480babed8c1cf7409af
+genres:
+  sokoban:
+    checklist_genre: Sokoban-like
+    dimensions:
+      - {id: levels, frozen: "levels (count)", compared: true, answer: count,
+         question: "How many levels does the game have? A number, from the level number it shows, its level list or its last level."}
+      - {id: undo, frozen: "undo", compared: true, answer: yes_no,
+         question: "Can the player undo a move? Yes if the game shows an undo key or button, or the player used one."}
+      - {id: restart_key, frozen: "restart key", compared: true, answer: yes_no,
+         question: "Is there a key or button that restarts the level? Yes if the game shows one or the player used one."}
+      - {id: level_select, frozen: "level select", compared: true, answer: yes_no,
+         question: "Can the player choose a level or skip to another level (a level list, a map, keys for next and previous level)?"}
+      - {id: move_counter, frozen: "move counter", compared: true, answer: yes_no,
+         question: "Does the game show how many moves the player has made?"}
+      - {id: push_counter, frozen: "push counter", compared: true, answer: yes_no,
+         question: "Does the game show how many pushes the player has made, apart from moves?"}
+      - {id: display, frozen: "display (terminal / graphical)", compared: true, answer: [terminal, graphical],
+         question: "Is it drawn as text characters in a terminal, or as graphics?"}
+      - {id: first_level_one_push, frozen: "first level teaches one push", compared: true, answer: yes_no,
+         question: "Can the first level be solved with a single push?"}
+      - {id: level_names, frozen: "level names", compared: true, answer: yes_no,
+         question: "Do the levels have names of their own, not only numbers?"}
+      - {id: extra_mechanic, frozen: "extra mechanic beyond crates", compared: true, answer: text,
+         question: "Is there a mechanic beyond pushing crates onto targets? Name it, or write none."}
+  tower-defense:
+    checklist_genre: Tower defense
+    dimensions:
+      - {id: path, frozen: "path (one fixed path / several / player-built maze)", compared: true}
+      - {id: placement, frozen: "build placement (fixed slots / free grid / free)", compared: true}
+      - {id: tower_types, frozen: "tower types (count)", compared: true}
+      - {id: starting_currency, frozen: "starting currency (value)", compared: false}
+      - {id: lives, frozen: "lives (value)", compared: true}
+      - {id: waves, frozen: "waves (count)", compared: false}
+      - {id: final_boss_wave, frozen: "final boss wave", compared: false}
+      - {id: wave_preview, frozen: "wave preview", compared: true}
+      - {id: speed_control, frozen: "speed control", compared: false}
+      - {id: upgrade_levels, frozen: "tower upgrade levels (count)", compared: false}
+      - {id: sell_refund, frozen: "sell refund", compared: false}
+  zombie-survival:
+    checklist_genre: Zombie survival
+    dimensions:
+      - {id: aim, frozen: "aim (mouse / keys / auto)", compared: true}
+      - {id: reload_key, frozen: "reload key", compared: true}
+      - {id: weapons, frozen: "weapon count", compared: true}
+      - {id: day_night, frozen: "day-night cycle", compared: false}
+      - {id: ends, frozen: "win condition (survive to an end / endless)", compared: true}
+      - {id: health_pickups, frozen: "health pickups", compared: false}
+      - {id: ammo_pickups, frozen: "ammo pickups", compared: true}
+      - {id: enemy_types, frozen: "enemy types (count)", compared: true}
+      - {id: minimap, frozen: "minimap", compared: true}
+      - {id: sprint, frozen: "sprint", compared: true}
+  platformer:
+    checklist_genre: Platformer
+    dimensions:
+      - {id: coyote_time, frozen: "coyote time", compared: false}
+      - {id: jump_buffer, frozen: "jump buffer", compared: false}
+      - {id: variable_jump, frozen: "variable jump height", compared: false}
+      - {id: air_ability, frozen: "air ability (double jump, dash, jet)", compared: true}
+      - {id: collectible_counted, frozen: "collectible counted", compared: true}
+      - {id: checkpoints, frozen: "checkpoints", compared: false}
+      - {id: stomp, frozen: "stompable enemies", compared: false}
+      - {id: moving_platforms, frozen: "moving platforms", compared: false}
+      - {id: parallax, frozen: "parallax background", compared: false}
+      - {id: levels, frozen: "level count", compared: false}
+  roguelike:
+    checklist_genre: Roguelike
+    dimensions:
+      - {id: timing, frozen: "real-time or turn-based", compared: true}
+      - {id: grid, frozen: "grid", compared: true}
+      - {id: remembered_fov, frozen: "field of view with memory", compared: true}
+      - {id: bump_attack, frozen: "bump attack", compared: false}
+      - {id: floors, frozen: "floors (count)", compared: true}
+      - {id: final_boss, frozen: "final boss", compared: true}
+      - {id: potions, frozen: "potions", compared: false}
+      - {id: level_up_choice, frozen: "level-up choice count", compared: true}
+      - {id: message_log, frozen: "message log", compared: true}
+      - {id: first_monster, frozen: "first monster type", compared: false}
+  racing:
+    checklist_genre: Racing
+    dimensions:
+      - {id: cars, frozen: "cars (count)", compared: false}
+      - {id: player_colour, frozen: "player car colour", compared: true}
+      - {id: laps, frozen: "laps (count)", compared: false}
+      - {id: countdown, frozen: "countdown before start", compared: false}
+      - {id: tracks, frozen: "tracks (count)", compared: false}
+      - {id: minimap, frozen: "minimap", compared: true}
+      - {id: lap_times, frozen: "lap times shown", compared: true}
+      - {id: boost, frozen: "boost or nitro", compared: true}
+      - {id: live_standings, frozen: "standings shown live", compared: true}
+      - {id: walls, frozen: "walls (stop / bounce / slide)", compared: false}
+  breakout:
+    genre: Breakout-style
+    dimensions:
+      - {id: levels, answer: count,
+         question: "How many levels does the game have? A number, from the level number it shows, its level list or its last level."}
+      - {id: lives, answer: count,
+         question: "How many lives does the player start with?"}
+      - {id: multi_hit_bricks, answer: yes_no,
+         question: "Are there bricks that take more than one hit to break?"}
+      - {id: unbreakable_bricks, answer: yes_no,
+         question: "Are there bricks that can't be broken at all?"}
+      - {id: power_ups, answer: yes_no,
+         question: "Do power-ups fall from broken bricks for the paddle to catch?"}
+      - {id: multiball, answer: yes_no,
+         question: "Can more than one ball be in play at once?"}
+      - {id: points_shown, answer: yes_no,
+         question: "Does the game show a points total during play?"}
+      - {id: first_level_plain_rows, answer: yes_no,
+         question: "Is the first level plain rows of ordinary bricks, with no other kind of brick?"}
+      - {id: level_names, answer: yes_no,
+         question: "Do the levels have names of their own, not only numbers?"}
+      - {id: extra_mechanic, answer: text,
+         question: "Is there a mechanic beyond breaking bricks with a ball and paddle? Name it, or write none."}

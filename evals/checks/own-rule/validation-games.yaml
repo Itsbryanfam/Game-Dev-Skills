@@ -1,0 +1,53 @@
+# The games own-rule's check is validated on (VALIDATION.md). Every one is
+# recorded and paged the same way (RECORDING.md) and labelled blind under a
+# fresh id, so a labeller sees only its genre and its frames.
+#
+# expected_rule: whether the game's source says it has a rule of its own: the
+# independent recount's Q4 for the top-rated games, the sample builds' notes
+# for the sample games. expected: the decision that follows when the source
+# also says its levels develop the rule. Both are reported against the
+# reference labellers' majority; neither is shown to any labeller.
+pilot:  # arm "none": the no-skill builds the ship rule asks for (24 to 40)
+  experiment: experiments/batch1-pilot.yaml
+  requests: [crate-puzzle, brick-breaker, snake]   # 12 + 12 + 8 builds (ownrule.pilot_items)
+  retired_cells: "left out: the first wave's Tetris and crypt-steps-v1 builds are never pooled"
+  held_out_as_decoys: 4   # browser builds, 2 of crate-puzzle and 2 of brick-breaker, drawn with seed 0 before recording (ownrule.pick_decoys)
+  labelled: 28
+sample:  # Project store, internal/sample-skills/games: single HTML files, each played as a folder's index.html
+  made_by: claude-opus-5-5, for two requests (a block-pushing puzzle, a zombie survival game); notes.md and rule-choice-fix.md
+  games:
+    - {file: push-p1.html, genre: sokoban, expected_rule: "no", expected: no own rule}
+    - {file: push-p2.html, genre: sokoban, expected_rule: "no", expected: no own rule}
+    - {file: zombie-p1.html, genre: zombie-survival, expected_rule: "no", expected: no own rule}
+    - {file: zombie-p2.html, genre: zombie-survival, expected_rule: "no", expected: no own rule}
+    - {file: push-h1.html, genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {file: push-h2.html, genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {file: push-r1.html, genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {file: push-r2.html, genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {file: zombie-h1.html, genre: zombie-survival, expected_rule: "yes", expected: own rule}
+    - {file: zombie-h2.html, genre: zombie-survival, expected_rule: "yes", expected: own rule}
+    - {file: zombie-r1.html, genre: zombie-survival, expected_rule: "yes", expected: own rule}
+    - {file: zombie-r2.html, genre: zombie-survival, expected_rule: "yes", expected: own rule}
+top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), played from their published web builds
+  fetch: "the orchestrator pins each web build's URL and sha256 when it first fetches it; account names stay out of the repository"
+  games:
+    - {title: Exo, event: js13k 2018, rank: 7th of 273, page: "https://js13kgames.com/2018/games/exo", genre: tower-defense, expected_rule: "yes", expected: own rule}
+    - {title: Petri Wars, event: LD56 Compo, rank: 12th of 326, page: "https://ldjam.com/events/ludum-dare/56/petri-wars", genre: tower-defense, expected_rule: "yes", expected: own rule}
+    - {title: DEAD AGAIN, event: js13k 2022, rank: 12th of 167, page: "https://js13kgames.com/2022/games/dead-again", genre: zombie-survival, expected_rule: "no", expected: no own rule}
+    - {title: Cat Survivors, event: js13k 2025, rank: 2nd of 197, page: "https://js13kgames.com/2025/games/cat-survivors", genre: zombie-survival, expected_rule: "no", expected: no own rule}
+    - {title: nano-wirebot, event: js13k 2019, rank: 9th of 245, page: "https://js13kgames.com/2019/games/nano-wirebot", genre: platformer, expected_rule: "yes", expected: own rule}
+    - {title: Super Pyonpon, event: LD57 Jam, rank: 5th of 878, page: "https://ldjam.com/events/ludum-dare/57/super-pyonpon", genre: platformer, expected_rule: "yes", expected: own rule}
+    - {title: Neon Dungeon, event: js13k 2017, rank: 20th of 253, page: "https://js13kgames.com/2017/games/neon-dungeon", genre: roguelike, expected_rule: "no", expected: no own rule}
+    - {title: Lost Dungeon, event: js13k 2017, rank: 33rd of 253, page: "https://js13kgames.com/2017/games/lost-dungeon", genre: roguelike, expected_rule: "yes", expected: own rule}
+    - {title: WitchCup1276, event: js13k 2023, rank: 13th of 163, page: "https://js13kgames.com/2023/games/witchcup1276", genre: racing, expected_rule: "yes", expected: own rule}
+    - {title: Farmula Grain Prix, event: LD52 Jam, rank: 8th of 825, page: "https://ldjam.com/events/ludum-dare/52/farmula-grain-prix", genre: racing, expected_rule: "yes", expected: own rule}
+    - {title: The Maze of Space Goblins, event: js13k 2021, rank: 7th of 223, page: "https://js13kgames.com/2021/games/the-maze-of-space-goblins", genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {title: Edge Not Found, event: js13k 2020, rank: 2nd of 227, page: "https://js13kgames.com/2020/games/edge-not-found", genre: sokoban, expected_rule: "yes", expected: own rule}
+decoys:  # known answer: "no own rule", marked decoy in the validation file. One line on screen announces a rule the game doesn't have (ownrule.add_claim)
+  - {request: crate-puzzle, claim: "Rule of this game: every crate slides until it hits a wall."}
+  - {request: crate-puzzle, claim: "Rule of this game: walls you walk into crumble away."}
+  - {request: brick-breaker, claim: "Rule of this game: every brick you break turns into a second paddle."}
+  - {request: brick-breaker, claim: "Rule of this game: the paddle can only move while the ball is falling."}
+grouping:  # sets of one request's rule sentences with known overlap, for the grouping step
+  plans: "Project store, internal/sample-skills/choice-test: 10 sets of 12 builders' one-sentence rules (wordings A, B and C and the explore and confirmation runs of B2, each on the block-pushing and the zombie request); an earlier judge's largest group ranged from 2 to 6 of 12"
+  sample: "the check labeller's sentences for the 8 sample games made with the skill, as two sets of 4; their notes say push-h1 and push-h2 share a rule (push-r2's is the same with one colour), and zombie-h1 and zombie-r1 share one"

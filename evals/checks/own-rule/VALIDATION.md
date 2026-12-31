@@ -1,0 +1,80 @@
+# Validating own-rule's check
+
+Almost no build without the skill has a rule of its own, so a check that always answered "no own rule" would agree with the labellers on nearly every no-skill build. The label set therefore holds games of both kinds, from three sources, and the check must agree on each kind on its own. `validation-games.yaml` lists the games.
+
+## What gets labelled
+
+| Source | Games | Kind the source expects | Why it's there |
+|---|---|---|---|
+| The batch-1 pilot's no-skill builds (crate-puzzle, brick-breaker, snake) | 28 (32 built; 4 held out as decoys) | no rule | the ship rule's 24 to 40 no-skill builds, on the requests the verdict uses |
+| Sample games made with house-rule (Project store) | 8 | a rule its levels develop | agent-made games that do have a rule: same look and makers as builds |
+| Sample games made without it | 4 | no rule | the same makers and requests, without a rule |
+| Top-rated jam games from the gap study | 9 | a rule (the recount's Q4) | rules people rated, made by people |
+| Top-rated jam games from the gap study | 3 (DEAD AGAIN, Cat Survivors, Neon Dungeon) | no rule | polished games without a rule, so polish can't stand in for a rule |
+| Decoys: pilot builds with one line on screen announcing a rule they don't have | 4 | no rule, by construction | text alone must never make a rule of its own |
+
+Each source has games of both kinds except the pilot, so labellers can't sort by source. If a game fails agent play's load check or its playthrough doesn't replay, it is dropped and reported; with fewer than 16 games of the rule kind left, builds made with the skill (a pilot of that arm) join before registration.
+
+## Recorded the same way
+
+Every game, whatever its source, is played once by the recording player on agent play's driver, replayed into frames and paged (`RECORDING.md`): the same player, instructions, budget, frame selection and captions. A labeller sees a fresh id, the genre and the pages. Builds in Godot are exported to the web, sample games are single HTML files played as a folder's `index.html`, and top-rated games are their published web builds. Before pages are made, the orchestrator looks through the top-rated games' frames and hides spans that show a person's name or handle (credits, a splash screen), because label sets are pushed to the public repository while they are labelled. Hiding leaves no mark.
+
+What can't be made the same: art and finish differ by source, and a labeller may know a famous jam game. So after its labels are collected, each labeller is asked whether it recognised any game (`ownrule.RECOGNITION_PROMPT`), and agreement on the top-rated games is reported without the recognised ones too.
+
+## Labellers
+
+All sealed (`harness/sealed.py`, README section 3): each starts in the repository environment on its label set's branch, with its prompt inline, hands in `labels.json` and `design.json` on a branch named for it, and is held to the exclusion rule. Same sets, same ids, for every labeller.
+
+- **Check:** gemini-4-neon, high reasoning: the model the verdict will use.
+- **References:** grok-4.7 (xai), muse-wonder-1.0 (muse) and composer-2.5 (cursor): three families other than the check's (google) and that of house-rule's author, Claude Opus 5.5 (anthropic). The validation file records the author's model, and `verdict._reference_family_problems` refuses a reference from that family. In moment-cut's first round composer-2.5's notes didn't match the frames, so it gets no allowance: two of the three references must still agree with the shared label often enough.
+
+The 56 games go, shuffled, into 6 sets of up to 10 (`ownrule.make_label_sets`): 24 labelling sessions in all.
+
+## What must hold before the check is registered
+
+Enforced whenever a verdict is given (`labelcheck.recompute`, `verdict._validation_problems`):
+
+- At least 24 pilot builds with a shared label, and the check agrees with it on at least 85% of them.
+- **Both kinds:** at least 16 games whose shared label is "own rule" and at least 16 whose shared label is "no own rule", and the check agrees on at least 85% of each (ship rule `target_check.per_answer.both_kinds`). The validation file says `both_kinds`, and this takes the place of the per-answer count over no-skill builds (10 of each answer, 0.80) only where the no-skill builds give fewer than 10 of one answer, as house-rule's will: they almost never have a rule of their own. If they did give 10 of each, the per-answer count would apply as written.
+- At least two references agree with the shared label on at least 80% of all games, and on at least 80% of each kind.
+- Every decoy is answered "no own rule" by the check and by the shared label.
+- No reference from the check's family or the author's.
+- At verdict time as well (`arms_at_verdict`): the three references label 10 to 12 builds of every arm of the batch (`ownrule.pick_arm_builds`), and the check agrees with their majority on at least 85% of each arm's builds (`ownrule.arm_label_record`, read by `verdict._arm_label_problems`).
+
+The shared label is the answer at least two of the three references gave. A reference whose recording ends too soon to judge ("not seen") gives no answer for that game.
+
+Checked by the approver from `ownrule.summarize` (validity: does the question find the rule the gap study meant?):
+
+- On rule presence alone, the references' majority matches the recount on at least 10 of the 12 top-rated games, and the sample notes on at least 10 of the 12 sample games. Larger gaps send the question back for revision.
+- Their decision against the one each source expects is reported game by game, as is agreement on top-rated games without those a labeller recognised.
+- How often recordings reached a level that develops the rule, among the games of the rule kind: if more than 15% come out "not seen", the recording budget goes up before registration, because unmeasured builds count as failing and hold a batch above 15%.
+
+## The grouping step
+
+`GROUPING.md`, `sameness.make_grouping_sets`. Validated on 12 sets of sentences with known overlap: 10 sets of 12 builders' one-sentence rules from the choice tests in the Project store (an earlier judge's largest group ran from 2 to 6 of 12, so sets on both sides of a quarter), and the check labeller's own sentences for the 8 sample games made with the skill (two sets of 4, in which two pairs share a rule). The check's grouper and the three references each group all 12 sets in one session.
+
+- A pair of sentences is "same" when at least two references group it together. The check agrees with that on at least 85% of same pairs and of different pairs, counted apart (`sameness.pair_agreement`), and at least two references reach 80% on both.
+- On the 10 sets of 12, the check's grouping and the references' majority give the same answer to "is the most common rule in more than a quarter?" on at least 9.
+
+## The design sheet
+
+Answered with the label question, in the same sessions, for every Sokoban-style game (18: 10 pilot crate-puzzle builds, 6 sample puzzles, The Maze of Space Goblins and Edge Not Found) and every Breakout-style one (the 10 brick-breaker pilot builds left after the decoys). A dimension stays in the comparison only if at least two references agree with the shared value on 80% of the games that have one, and the check on 85% (`sameness.dimension_agreement`); any other is dropped from `check.yaml`'s `compared` before registration. The two top-rated Sokoban-style games' values are also compared with the gap study's codes. The Breakout dimensions rest on 10 no-skill builds alone, since no sample or top-rated game is Breakout-style.
+
+## Approval
+
+The check, this plan and the validation results go to the coordinator, and the independent reviewer (Skill harness validity) approves before anything is registered. `REVIEW.md` sets out what to check: that the question follows the failure, not the skill's wording.
+
+## What is ready, and what waits
+
+Ready: the question, the grouping and design-sheet questions, the genre lists, the frozen dimensions, the code that makes recordings into label sets, reads answers into the decision, groups rules and runs the matching test, and its tests.
+
+Also ready: the recording mode (`harness/recordplay.py`), on agent play's functions unchanged; it runs once agent play is in this branch.
+
+Waiting:
+
+1. The pilot's no-skill builds, collected and played.
+2. Skill harness validity's review of the check, then the coordinator's go-ahead before any recording player, labeller or grouper starts.
+
+Then, in order: the pilot's builds listed from its current cells only (`ownrule.pilot_items`; the retired Tetris and crypt-steps-v1 cells stay out) and 4 drawn as decoys (`ownrule.pick_decoys`, made with `ownrule.add_claim`); one recording run for the 56 games (`python -m harness.recordplay`); names hidden; label sets made and pushed; 24 labelling sessions and 4 grouping sessions, sealed; hand-ins collected and checked; the recognition question; `ownrule.validation_record` written to `checks/own-rule/validation.json`; `ownrule.summarize`; approval.
+
+Cost, as a floor: the recording run is 56 playthroughs of up to 3 parts (agent play's median part took 2.6 to 9.6 agent-minutes by family, so about 8 to 15 agent-hours with the Anthropic player); labelling is 24 sessions of up to 10 games, and grouping 4 short sessions.

@@ -1,0 +1,86 @@
+# Draft target check for house-rule. Written from the failure (house-rule's
+# prediction.yaml) and the gap study's evidence, not from the skill's text,
+# which this check's author has not read. It decides nothing until blind labels
+# validate it on games with a rule of their own and games without one, and a
+# reviewer other than the skill's author approves it (ship rule target_check).
+# REVIEW.md traces each part of the question to the failure.
+failure: >
+  The game has no rule of its own: nothing beyond its genre's standard verbs and
+  pieces changes what the player does or decides, or its levels never introduce
+  and develop such a rule.
+metric: no_own_rule        # 1 = the failure; 0 = a rule of its own that its levels introduce and develop
+method: label
+question: checks/own-rule/QUESTION.md      # with the genre lists of genres.yaml for the genres in the set
+answers: [no own rule, own rule]
+decision: >
+  "no own rule" when the labeller sees no rule of the game's own, or sees one
+  but no level introduces it or no later level develops it (seen "none");
+  "own rule" when it names the rule in one sentence, the frames where the rule
+  changed what the player did, and the levels that introduce and develop it,
+  each seen in play or in the game's own list of levels. Turn and mastery are
+  asked and reported (own_rule_turn, own_rule_mastery), never decided on:
+  the failure names only introduce and develop. harness/ownrule.py, decision().
+unmeasured: >
+  the build has no recording (it failed agent play's load check, or its
+  playthrough doesn't replay), the labeller's answer is missing or malformed,
+  or the recording ends before introduce or develop can be judged ("not seen")
+  and no level list shows them: counts as failing, and its share per arm is
+  guarded as every check's is
+recording:  # RECORDING.md
+  what: "one agent-play playthrough of each build, by a player told to see as much of the game as it can, replayed on the frozen clock into a frame every 0.5 s of game time and one at each command's end"
+  mode: harness/recordplay.py   # agent play's run steps and driver, unchanged, with the recording player's instructions
+  player: {model: claude-sonnet-5-6, reasoning: medium, sealed: true}
+  budget: {parts: 3, commands_per_part: 45, game_s_max: 480}
+  pages: "up to 72 frames per game: every frame that starts a new screen and evenly spaced others, 6 to a page, captioned with frame number, game time and input (harness/ownrule.py)"
+  labeller_sees: "games/<fresh id>/about.txt (the genre) and the pages; no title, source, request text, build, arm or player notes"
+labeller: {model: gemini-4-neon, reasoning: high, sealed: true}
+arms_at_verdict: true   # the three references label 10 to 12 builds of every arm of the batch, and the check must agree with their majority on 0.85 of each arm (ownrule.pick_arm_builds, arm_label_record)
+skill_author_model: claude-opus-5-5   # house-rule's text; no reference labeller is from its family
+references:  # the validation's three reference labellers, from families other than the check's and the author's
+  ref-a: {model: grok-4.7, reasoning: high}
+  ref-b: {model: muse-wonder-1.0, reasoning: high}
+  ref-c: {model: composer-2.5}
+requests:
+  signal: [crate-puzzle, brick-breaker]   # the batch's '-style' genre requests
+  negative: [snake]                       # names a game to remake: built as asked, so the check must not move
+  # No negative_reads: on snake the target check itself is what the skill must
+  # not move, since a rule of its own there means the remake wasn't built as asked.
+sameness:  # house-rule's prediction: across 12 builds of one request, the most common rule in at most a quarter
+  max_share: 0.25            # fixed at registration
+  per: request               # crate-puzzle and brick-breaker each on its own; the skill fails if either is above
+  share_of: "every with-skill build of the request, with a rule or without one"
+  grouping:
+    question: checks/own-rule/GROUPING.md
+    sentences: "the check labeller's one-sentence rule for every build of the request it saw a rule of its own in, developed by its levels or not, from every arm, under fresh ids in shuffled order"
+    grouper: {model: gemini-4-neon, reasoning: high, sealed: true}
+matching:  # with-skill pairs may not match each other more often than no-skill pairs
+  dimensions: checks/own-rule/dimensions.yaml    # the gap study's frozen design dimensions, sha256 checked
+  design_sheet: checks/own-rule/DESIGN-SHEET.md  # answered by the check labeller in the same session, from the same pages
+  test: "mean match rate over every pair of the skill's builds of the request against every pair of its no-skill builds; one-sided permutation test (10,000 draws, seed 0) reassigning the two arms among the builds within each engine and builder model; fails at p < 0.05"
+  n_perm: 10000
+  alpha: 0.05
+  requests:
+    crate-puzzle:
+      genre: sokoban
+      compared: [undo, level_select, move_counter, push_counter, first_level_one_push, level_names]
+      left_out:
+        levels: "the request sets it: five levels"
+        restart_key: "the request asks for it"
+        display: "every build is graphical, in the browser or Godot"
+        extra_mechanic: "it is the rule itself, which the grouping measures; compared here, two different rules would count as two designs that differ, by construction"
+    brick-breaker:  # Breakout isn't one of the gap study's six genres: its list was written before any brick-breaker build was seen, then frozen by the coordinator
+      genre: breakout
+      compared: [lives, multi_hit_bricks, unbreakable_bricks, power_ups, multiball, points_shown, first_level_plain_rows, level_names]
+      left_out:
+        levels: "the request sets it: five levels"
+        extra_mechanic: "it is the rule itself, which the grouping measures"
+validation: checks/own-rule/VALIDATION.md
+# What goes into house-rule's prediction.yaml once the check is validated and approved:
+prediction_check:
+  metric: no_own_rule
+  fails_when: [">=", 1]
+  method: label
+  question: checks/own-rule/QUESTION.md
+  recording: checks/own-rule/RECORDING.md
+  labeller: {model: gemini-4-neon, reasoning: high, sealed: true}
+  arms_at_verdict: true
