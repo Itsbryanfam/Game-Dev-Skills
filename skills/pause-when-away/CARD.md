@@ -10,7 +10,7 @@
 
 **Not for** pausing turn-based games where nothing happens without input (they only let go of held keys), online play, or idle games meant to run in the background.
 
-**Evidence.** Untested: no verdict yet. Prediction: on real-time requests, the failure drops from about 80% of builds without the skill to 10% or fewer, and on a turn-based request nothing changes. The check, written by the harness owner rather than the skill's author, holds a movement key, moves focus to another window for 5 s, releases the key there and comes back. HP, lives, points, timers and positions must not change while away, and nothing may move after the return before a new press.
+**Evidence.** Untested: no verdict yet. Prediction: on real-time requests, the failure drops from about 80% of builds without the skill to 10% or fewer, and on a turn-based request nothing changes. The check, written by the harness owner rather than the skill's author, holds a movement key, moves focus to another window for 5 s, releases the key there and comes back. A build fails if HP, lives, points, timers or positions change while the player is away, or if a key still acts as if it were held after they come back. The harness sees a stuck key in the browser and in Godot, so both parts are measured from the first runs. A game that resumes on its own when focus returns doesn't fail: Meta, Valve, Phaser and Unity all do that, so waiting for the resume key is our choice, not the fault this fixes. Whether the game waited for the player is reported separately.
 
 **Playable pair.** None yet. One build without the skill and one with it, from the same request, is published with the verdict.
 
@@ -24,6 +24,6 @@
 
 **Credit.** Letting go of held keys in turn-based games too follows OpenGame's rule to time out wait-for-release latches.
 
-**What this can't show.** Whether people find the game more fun, beyond how well agent players match people's ratings. The first runs, in the browser and Godot, can show pausing but not key release: in our baseline, keys stuck only in the two Rust games, so key release waits for the Rust runs.
+**What this can't show.** Whether people find the game more fun, beyond how well agent players match people's ratings.
 
 **Cost of its verdict.** At least 150 builds and 5 agent-hours, the harness's floor from smaller games; the pilot measures the real figure, and agent play comes on top.
