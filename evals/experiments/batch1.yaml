@@ -140,6 +140,7 @@ before_registration:  # harness work, each with the reviewer's yes where it defi
   - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
   - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
   - "if playtest's agent play runs: PR #4 merged first, so the registration hashes agent play's code and its load check"
+  - "the store holds nothing a builder's tool lookup would match: the reviewer's scripts and the two sample-skill folders, still in use, are packed once their owners are done"
 
 pass_rule: >
   As ship rule v6, for each skill on its own: its target check's failure falls
@@ -158,7 +159,12 @@ isolation: >
   job, committed with hooks off and their author lines checked. All first
   attempts are dispatched together; each hand-in branch is deleted as soon as
   its copy is verified, and every collected branch is gone before any
-  replacement starts. Prompts, this file, the skills' text, the checks and
+  replacement starts. The Project store is mounted on builders' machines, so
+  before every dispatch it holds nothing a builder's lookup for chrome,
+  chromium, playwright, puppeteer or godot would match
+  (sealed.store_lookup_matches): such folders are packed into archives under
+  neutral names. In the pilot, one grok-4.7 build's whole-disk lookup for
+  Chrome showed it a store path, which excluded it. Prompts, this file, the skills' text, the checks and
   labels stay on the orchestrator's machine until every build and verdict is
   in; before that only the registry record's id, time, bundle hash and code
   hash are published.

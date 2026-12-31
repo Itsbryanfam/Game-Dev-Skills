@@ -373,3 +373,16 @@ def test_builders_are_told_to_look_for_programs_by_name():
     from harness.exclusion import LOOKUP_RULE, RULE, STARTED_RULE
 
     assert "which or command -v" in LOOKUP_RULE and LOOKUP_RULE in RULE and LOOKUP_RULE in STARTED_RULE
+
+
+def test_the_store_is_checked_for_names_a_builder_would_look_for(tmp_path):
+    from harness.sealed import store_lookup_matches
+
+    (tmp_path / "internal" / "builds" / "g1").mkdir(parents=True)
+    (tmp_path / "internal" / "builds" / "g1" / "project.godot").write_text("")
+    (tmp_path / "internal" / "ref").mkdir()
+    (tmp_path / "internal" / "ref" / "Chrome").mkdir()
+    (tmp_path / "internal" / "notes.md").write_text("")
+    (tmp_path / "internal" / "builds.tar").write_text("")
+    found = store_lookup_matches(tmp_path)
+    assert [p.replace(str(tmp_path), "") for p in found] == ["/internal/builds/g1/project.godot", "/internal/ref/Chrome"]

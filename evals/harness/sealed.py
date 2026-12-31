@@ -218,3 +218,23 @@ def delete_branches(branches, repo):
     for b in branches:
         subprocess.run(["git", "push", "-q", "origin", "--delete", b], cwd=repo, capture_output=True)
         subprocess.run(["git", "update-ref", "-d", f"refs/hand-in/{b}"], cwd=repo, capture_output=True)
+
+
+# Program names builders look for. A builder's whole-disk lookup for one of them
+# reaches the Project store, which is mounted on its machine, and a match there
+# shows the builder a store path, which excludes the run.
+LOOKED_FOR = ("chrome", "chromium", "playwright", "puppeteer", "godot")
+
+
+def store_lookup_matches(store_root, names=LOOKED_FOR):
+    """Paths in the store whose names such a lookup would match. A batch
+    dispatches only when this is empty: pack matching folders into archives
+    under neutral names first."""
+    import os
+
+    out = []
+    for dirpath, dirnames, filenames in os.walk(store_root, followlinks=False):
+        for n in dirnames + filenames:
+            if any(k in n.lower() for k in names):
+                out.append(os.path.join(dirpath, n))
+    return sorted(out)
