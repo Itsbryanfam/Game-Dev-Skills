@@ -1,279 +1,387 @@
-"""Agent players: blind, human-like play on virtual time, with a play record.
+"""Agent players: the driver every player, replay and load check uses.
 
-A player sees what a person sees (the screen, the brief, the controls), decides
-what to press for the next moment, and the session applies it the way a person
-would: after a reaction delay, with some missed or wrong presses and uneven
-holds. The record logs where the player died, stalled, got confused or gave up,
-which is what the panel later reads.
+A player sees only the screen. It gets no description of the game, no list of
+controls and nothing that says which build it is playing; it finds out what to
+do from the game, as a person who has just opened it would. It types commands
+(the calibration pilot's command language); each one plays at most
+COMMAND_CAP_MS of game time on the frozen clock and returns one image. Inputs
+are applied exactly as typed: no reaction delay or missed presses, as in the
+pilot whose players' scores tracked people's ratings.
+
+A playthrough is split into segments, each played by a fresh agent of the same
+model family, so no agent's share outgrows its context. A segment starts by
+replaying every earlier command on the frozen clock with the same seed and the
+same takeover time, then checks that the screen matches the one the previous
+agent left (a grey thumbnail within SIG_TOLERANCE). The log of every command,
+with the screen signature after it, is what the next segment, the orchestrator's
+replay check and the recordings all replay.
 """
 
 import json
-import random
+import shlex
 import time
 from pathlib import Path
 
-from .util import write_json
+COMMAND_CAP_MS = 3000.0
+VIEW_WIDTH = 768
+SIG_SIZE = (32, 18)
+SIG_TOLERANCE = 6.0  # mean absolute grey-level difference of the thumbnails, 0-255
+TAP_MS, CLICK_MS = 60.0, 60.0
+
+USAGE = """Commands (each plays at most 3 s of game time; the game is paused between commands):
+  hold <keys> <ms>          hold keys down, e.g. hold Right 500, hold Right+Space 300
+  tap <key> [<key> ...]     quick presses, one after another, e.g. tap Space, tap Up Up Left
+  seq "<keys>:<ms>,wait:<ms>,click:<x>:<y>,..."   a sequence, e.g. seq "Right:300,wait:200,Space:100"
+  click <x> <y>             click at screenshot pixel x, y
+  mousedown <x> <y> | mouseup <x> <y> | move <x> <y>
+  drag <x1> <y1> <x2> <y2> <ms>
+  type <text>               type text
+  wait <ms>                 let the game run without input
+  look                      show the screen again, without playing
+Keys: Left Right Up Down (or ArrowLeft ...), Space, Enter, Escape, Shift, Control, Tab, Backspace, letters a-z, digits 0-9."""
+
+KEY_ALIASES = {"space": "Space", " ": "Space", "enter": "Enter", "return": "Enter", "esc": "Escape", "escape": "Escape",
+               "left": "ArrowLeft", "right": "ArrowRight", "up": "ArrowUp", "down": "ArrowDown", "arrowleft": "ArrowLeft",
+               "arrowright": "ArrowRight", "arrowup": "ArrowUp", "arrowdown": "ArrowDown", "shift": "Shift", "ctrl": "Control",
+               "control": "Control", "tab": "Tab", "backspace": "Backspace", "alt": "Alt"}
 
 
-def _contact_sheet(shots, t0):
-    """Frames from one queued stretch side by side, each labelled with its game time."""
+def norm_key(k):
+    k = k.strip()
+    if k.lower() in KEY_ALIASES:
+        return KEY_ALIASES[k.lower()]
+    if len(k) == 1 and k.isalpha():
+        return "Key" + k.upper()
+    if len(k) == 1 and k.isdigit():
+        return "Digit" + k
+    return k
+
+
+def parse_keys(s):
+    keys = [norm_key(k) for k in s.replace(" ", "").split("+") if k]
+    if not keys:
+        raise ValueError("no keys given")
+    return keys
+
+
+def _ms(v):
     try:
-        from PIL import Image, ImageDraw
-
-        ims = [(t, Image.open(p).convert("RGB")) for t, p in shots if p]
-        if not ims:
-            return None
-        w, h = ims[0][1].size
-        cols = min(3, len(ims))
-        rows = (len(ims) + cols - 1) // cols
-        sheet = Image.new("RGB", (cols * w, rows * (h + 18)), (15, 15, 15))
-        draw = ImageDraw.Draw(sheet)
-        for k, (t, im) in enumerate(ims):
-            x, y = (k % cols) * w, (k // cols) * (h + 18)
-            draw.text((x + 4, y + 3), f"{((t or 0) - (t0 or 0)) / 1000:.1f} s", fill=(230, 230, 230))
-            sheet.paste(im.resize((w, h)), (x, y + 18))
-        out = str(shots[-1][1]).replace(".jpg", "-stretch.jpg")
-        sheet.save(out, quality=72)
-        return out
-    except Exception:
-        return None
+        return max(0.0, float(v))
+    except ValueError:
+        raise ValueError(f"not a number of milliseconds: {v}") from None
 
 
-def _signature(path):
-    """A 16x9 grey thumbnail of a screenshot, for telling whether the screen changed."""
+def parse_seq(s):
+    steps = []
+    for part in s.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        bits = part.split(":")
+        if bits[0].lower() == "wait":
+            steps.append(("wait", _ms(bits[1])))
+        elif bits[0].lower() == "click":
+            steps.append(("click", float(bits[1]), float(bits[2])))
+        else:
+            steps.append(("hold", parse_keys(bits[0]), _ms(bits[1]) if len(bits) > 1 else 100.0))
+    return steps
+
+
+def parse_command(argv):
+    """argv: the command words, e.g. ["hold", "Right", "500"]. Returns
+    {"cmd": "act"|"look", "steps": [...], "raw": text}; raises ValueError."""
+    if not argv:
+        raise ValueError("no command")
+    cmd, args = argv[0].lower(), list(argv[1:])
+    raw = shlex.join([cmd] + args)
     try:
-        from PIL import Image
+        if cmd == "look":
+            return {"cmd": "look", "steps": [], "raw": raw}
+        if cmd == "hold":
+            steps = [("hold", parse_keys(args[0]), _ms(args[1]))]
+        elif cmd == "tap":
+            if not args:
+                raise ValueError("tap needs a key")
+            steps = [("tap", [norm_key(k) for a in args for k in a.split("+") if k])]
+        elif cmd == "seq":
+            steps = parse_seq(" ".join(args))
+        elif cmd == "wait":
+            steps = [("wait", _ms(args[0]))]
+        elif cmd in ("click", "mousedown", "mouseup", "move"):
+            steps = [(cmd, float(args[0]), float(args[1]))]
+        elif cmd == "drag":
+            steps = [("drag", float(args[0]), float(args[1]), float(args[2]), float(args[3]), _ms(args[4]))]
+        elif cmd == "type":
+            if not args:
+                raise ValueError("type needs text")
+            steps = [("type", " ".join(args))]
+        else:
+            raise ValueError(f"unknown command {cmd}")
+    except IndexError:
+        raise ValueError(f"{cmd}: missing arguments") from None
+    if not steps:
+        raise ValueError(f"{cmd}: nothing to do")
+    return {"cmd": "act", "steps": steps, "raw": raw}
 
-        with Image.open(path) as im:
-            return list(im.convert("L").resize((16, 9)).getdata())
-    except Exception:
-        return None
 
-# Tunable defaults. Simple visual reaction is about 200-250 ms; choosing what
-# to do in a game adds to it, and novices are slower and sloppier.
-SKILL = {
-    "novice": {"reaction_ms": [420, 90], "miss": 0.10, "wrong": 0.05, "hold_jitter": 0.30},
-    "average": {"reaction_ms": [300, 60], "miss": 0.05, "wrong": 0.02, "hold_jitter": 0.20},
-    "expert": {"reaction_ms": [220, 40], "miss": 0.02, "wrong": 0.01, "hold_jitter": 0.10},
-}
-NEIGHBOR = {"ArrowLeft": "ArrowRight", "ArrowRight": "ArrowLeft", "ArrowUp": "Space", "Space": "ArrowUp",
-            "KeyA": "KeyD", "KeyD": "KeyA", "KeyW": "KeyS", "KeyS": "KeyW"}
-DEATH_EVENTS = {"hit", "death", "game_over", "die", "lose", "dead"}
-WIN_EVENTS = {"goal", "win", "level_complete"}
-DEATH_DEDUPE_MS = 100   # "hit" then "game_over" for one crash is one death
-STALL_MS = 1500         # no movement while a direction is held
-DIRECTION_KEYS = {"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS"}
+def compile_steps(steps, scale=1.0, cap_ms=COMMAND_CAP_MS):
+    """Steps -> ([(offset_ms, action)], total_ms). Screenshot pixels are divided
+    by scale to give page pixels. Anything past cap_ms is cut, and keys or the
+    mouse button still held are released at cap_ms."""
+    tl, t = [], 0.0
+
+    def px(v):
+        return v / scale
+
+    for st in steps:
+        kind = st[0]
+        if kind == "hold":
+            for k in st[1]:
+                tl.append((t, ("down", k)))
+            t += st[2]
+            for k in st[1]:
+                tl.append((t, ("up", k)))
+        elif kind == "tap":
+            for k in st[1]:
+                tl.append((t, ("down", k)))
+                tl.append((t + TAP_MS, ("up", k)))
+                t += 2 * TAP_MS
+        elif kind == "wait":
+            t += st[1]
+        elif kind == "click":
+            tl += [(t, ("move", px(st[1]), px(st[2]))), (t, ("mdown",)), (t + CLICK_MS, ("mup",))]
+            t += CLICK_MS + 90
+        elif kind == "mousedown":
+            tl += [(t, ("move", px(st[1]), px(st[2]))), (t, ("mdown",))]
+            t += 50
+        elif kind == "mouseup":
+            tl += [(t, ("move", px(st[1]), px(st[2]))), (t, ("mup",))]
+            t += 50
+        elif kind == "move":
+            tl.append((t, ("move", px(st[1]), px(st[2]))))
+            t += 50
+        elif kind == "drag":
+            x1, y1, x2, y2, ms = st[1:]
+            n = max(4, int(ms // 50))
+            tl += [(t, ("move", px(x1), px(y1))), (t, ("mdown",))]
+            for i in range(1, n + 1):
+                tl.append((t + ms * i / n, ("move", px(x1 + (x2 - x1) * i / n), px(y1 + (y2 - y1) * i / n))))
+            tl.append((t + ms, ("mup",)))
+            t += ms + 50
+        elif kind == "type":
+            tl.append((t, ("type", st[1])))
+            t += 100
+        else:
+            raise ValueError(f"unknown step {kind}")
+    total = min(t, cap_ms)
+    if t <= cap_ms:
+        return tl, total
+    kept = [(o, a) for o, a in tl if o < cap_ms]
+    held, button = set(), False
+    for _, a in kept:
+        if a[0] == "down":
+            held.add(a[1])
+        elif a[0] == "up":
+            held.discard(a[1])
+        elif a[0] == "mdown":
+            button = True
+        elif a[0] == "mup":
+            button = False
+    kept += [(cap_ms, ("up", k)) for k in sorted(held)]
+    if button:
+        kept.append((cap_ms, ("mup",)))
+    return kept, total
+
+
+def marks_for(total_ms):
+    """Moments within a command that a player is shown (each second), besides its end.
+    Replays draw the same frames, so a game whose look depends on earlier draws
+    replays alike."""
+    return [m for m in (1000.0, 2000.0) if m < total_ms - 1e-6]
+
+
+# ---------- screens ----------
+
+def signature(path):
+    """A small grey thumbnail of a screenshot, as hex, for checking that a replay
+    reached the same screen."""
+    from PIL import Image
+
+    with Image.open(path) as im:
+        return im.convert("L").resize(SIG_SIZE, Image.BILINEAR).tobytes().hex()
+
+
+def sig_diff(a, b):
+    if not a or not b or len(a) != len(b):
+        return 255.0
+    x, y = bytes.fromhex(a), bytes.fromhex(b)
+    return sum(abs(p - q) for p, q in zip(x, y)) / len(x)
+
+
+def _view(src, dst, width):
+    from PIL import Image
+
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        if im.width > width:
+            im = im.resize((width, round(im.height * width / im.width)), Image.BILINEAR)
+        im.save(dst, quality=75)
+    return str(dst)
+
+
+def _grid(cells, dst, cell_w=480, cols=2):
+    """Labelled frames side by side: [(label, path)]."""
+    from PIL import Image, ImageDraw
+
+    ims = []
+    for label, p in cells:
+        with Image.open(p) as im:
+            im = im.convert("RGB")
+            ims.append((label, im.resize((cell_w, round(im.height * cell_w / im.width)), Image.BILINEAR)))
+    cols = min(cols, len(ims))
+    rows = (len(ims) + cols - 1) // cols
+    h, cap, gap = ims[0][1].height, 18, 4
+    sheet = Image.new("RGB", (cols * cell_w + (cols - 1) * gap, rows * (h + cap) + (rows - 1) * gap), (25, 25, 25))
+    d = ImageDraw.Draw(sheet)
+    for i, (label, im) in enumerate(ims):
+        x, y = (i % cols) * (cell_w + gap), (i // cols) * (h + cap + gap)
+        d.text((x + 4, y + 3), label, fill=(235, 235, 235))
+        sheet.paste(im, (x, y + cap))
+    sheet.save(dst, quality=75)
+    return str(dst)
+
+
+def _event_text(events):
+    happened = []
+    for e in events:
+        v = e.get("v")
+        if happened and happened[-1][0] == e["e"]:
+            happened[-1][2] = v
+            happened[-1][3] += 1
+        else:
+            happened.append([e["e"], v, v, 1])
+    return [f"{n} {a} to {b}" if a is not None and k > 1 else (f"{n} {a}" if a is not None else (n if k == 1 else f"{n} x{k}"))
+            for n, a, b, k in happened[-8:]]
 
 
 class Session:
-    def __init__(self, stepper, brief, skill, seed, record_dir, max_ms=40000, max_steps=40):
-        self.stepper = stepper
-        self.brief = brief
-        self.skill = skill
-        self.prof = SKILL[skill]
-        self.rng = random.Random(f"player|{seed}|{skill}")
-        self.dir = Path(record_dir)
-        self.dir.mkdir(parents=True, exist_ok=True)
-        self.max_ms = max_ms
-        self.max_steps = max_steps
-        self.steps = 0
-        self.t0 = None
-        self.log = []
-        self.deaths, self.wins, self.stalls, self.confusion, self.errors = [], [], [], [], []
-        self.last_move_t = None
-        self.last_pos = None
+    """One segment of a playthrough on a stepper (harness/stepper.py)."""
+
+    def __init__(self, stepper, out_dir, view_width=VIEW_WIDTH, cap_ms=COMMAND_CAP_MS):
+        self.s = stepper
+        self.dir = Path(out_dir)
+        (self.dir / "shots").mkdir(parents=True, exist_ok=True)
+        self.view_width = view_width
+        self.cap_ms = cap_ms
+        self.scale = min(1.0, view_width / float(stepper.viewport[0]))
+        self.log = []          # this segment's commands
+        self.t = 0.0           # game ms since the takeover
+        self.restore = None
         self.wall0 = time.time()
 
-    def begin(self):
-        obs = self.stepper.start()
-        self.t0 = obs["t"]
-        self._note_obs(obs, [], 0.0, "")
-        return self._public(obs)
+    def _shot_name(self, tag):
+        return self.dir / "shots" / f"{len(self.log) + 1:04d}-{tag}.jpg"
 
-    def act(self, intents, window_ms=1000, note="", confused=None, frames=1):
-        """intents: [{"key": "ArrowLeft", "hold_ms": 300, "at_ms": 0}, ...]
-
-        frames > 1 queues a longer stretch (up to 4 s): the inputs are played as
-        planned, and the observation is one image with `frames` evenly spaced
-        frames from that stretch, so a player sees what happened without a
-        look per second. Fewer looks means fewer model turns per session."""
-        frames = max(1, min(6, int(frames)))
-        window_ms = max(200, min(4000 if frames > 1 else 2000, float(window_ms)))
-        if confused:
-            self.confusion.append({"t": self._t(), "why": confused})
-        mu, sd = self.prof["reaction_ms"]
-        reaction = max(120.0, self.rng.gauss(mu, sd))
-        applied, dropped = [], []
-        for it in intents or []:
-            if it.get("click"):
-                # A click, for games inside a page that need focus or a button press.
-                if self.rng.random() < self.prof["miss"]:
-                    dropped.append({"click": it["click"], "why": "missed"})
+    def open(self, history=None, expect_sig=None, previously=6):
+        """Start the game, replay the earlier segments' commands, and check the
+        screen against the signature the previous agent left."""
+        obs = self.s.start()
+        self.t = obs.get("t") or 0.0
+        shots = []
+        history = list(history or [])
+        if history:
+            marks = {round(i * (len(history) - 1) / max(1, previously - 1)) for i in range(previously)} if previously else set()
+            for i, raw in enumerate(history):
+                cmd = parse_command(shlex.split(raw))
+                if cmd["cmd"] != "act":
                     continue
-                at = reaction + max(0.0, float(it.get("at_ms", 0)))
-                if at < reaction + window_ms:
-                    applied.append((round(at, 1), "Click", [float(v) for v in it["click"][:2]]))
-                continue
-            key = it.get("key")
-            if not key:
-                continue
-            if self.rng.random() < self.prof["miss"]:
-                dropped.append({"key": key, "why": "missed"})
-                continue
-            if key in NEIGHBOR and self.rng.random() < self.prof["wrong"]:
-                dropped.append({"key": key, "why": f"pressed {NEIGHBOR[key]} instead"})
-                key = NEIGHBOR[key]
-            hold = float(it.get("hold_ms", 150)) * (1 + self.rng.uniform(-1, 1) * self.prof["hold_jitter"])
-            at = reaction + max(0.0, float(it.get("at_ms", 0)))
-            if at >= reaction + window_ms:
-                continue
-            end = min(at + max(40.0, hold), reaction + window_ms)
-            applied += [(round(at, 1), key, True), (round(end, 1), key, False)]
-        obs = self._play(applied, reaction + window_ms, frames)
-        self.steps += 1
-        self._note_obs(obs, applied, reaction, note, intents=intents, dropped=dropped)
-        done = self.steps >= self.max_steps or (obs.get("t") is not None and obs["t"] - self.t0 >= self.max_ms) or obs.get("ended")
-        return {**self._public(obs), "done": bool(done)}
+                tl, total = compile_steps(cmd["steps"], self.scale, self.cap_ms)
+                obs = self.s.step(tl, total, draw_at=marks_for(total))
+                self.t += total
+                if i in marks and obs.get("shot"):
+                    shots.append((self.t, obs["shot"]))
+            sig = signature(obs["shot"])
+            diff = sig_diff(sig, expect_sig) if expect_sig else None
+            self.restore = {"commands": len(history), "game_ms": round(self.t, 1), "diff": None if diff is None else round(diff, 2),
+                            "matched": diff is None or diff <= SIG_TOLERANCE}
+        view = _view(obs["shot"], self._shot_name("open"), self.view_width)
+        sheet = _grid([(f"{t / 1000:.0f} s", p) for t, p in shots], self.dir / "previously.jpg", 320, 3) if shots else None
+        return {"t_s": round(self.t / 1000, 1), "screen": view, "previously": sheet, "restore": self.restore,
+                "errors": obs.get("errors", [])[-3:], "load": dict(self.s.info)}
 
-    def _play(self, applied, total_ms, frames):
-        if frames == 1:
-            return self.stepper.step(applied, total_ms)
-        cuts = [total_ms * (k + 1) / frames for k in range(frames)]
-        shots, events, errors, obs, start = [], [], [], None, 0.0
-        for end in cuts:
-            part = [(a[0] - start, a[1], a[2]) for a in applied if start <= a[0] < end or (end == cuts[-1] and a[0] >= end)]
-            obs = self.stepper.step(part, end - start)
-            shots.append((obs.get("t"), obs.get("shot")))
-            events += obs.get("events", [])
-            errors += obs.get("errors", [])
-            start = end
-            if obs.get("ended"):
-                break
-        sheet = _contact_sheet(shots, self.t0)
-        return {**obs, "shot": sheet or obs.get("shot"), "events": events, "errors": errors}
-
-    def _t(self):
-        return round((self.log[-1]["t"] if self.log else 0.0) / 1000, 2)
-
-    def _note_obs(self, obs, applied, reaction, note, intents=None, dropped=None):
-        t = (obs["t"] - self.t0) if obs.get("t") is not None and self.t0 is not None else None
-        rec = {"step": self.steps, "t": t, "reaction_ms": round(reaction, 1), "intents": intents or [], "applied": applied,
-               "noise": dropped or [], "player": obs.get("player"), "events": obs.get("events", []),
-               "errors": obs.get("errors", []), "shot": obs.get("shot"), "note": note}
+    def run(self, argv):
+        cmd = parse_command(argv)
+        if cmd["cmd"] == "look":
+            shot = self.s.screenshot()
+            return {"t_s": round(self.t / 1000, 1), "screen": _view(shot, self._shot_name("look"), self.view_width), "look": True}
+        tl, total = compile_steps(cmd["steps"], self.scale, self.cap_ms)
+        marks = marks_for(total)
+        t0 = self.t
+        obs = self.s.step(tl, total, shots_at=marks)
+        self.t += total
+        final = obs["shot"]
+        if obs.get("shots"):
+            cells = [(f"+{off / 1000:.1f} s", p) for off, p in obs["shots"]] + [(f"+{total / 1000:.1f} s (now)", final)]
+            view = _grid(cells, self._shot_name("cmd"))
+        else:
+            view = _view(final, self._shot_name("cmd"), self.view_width)
+        rec = {"n": len(self.log) + 1, "raw": cmd["raw"], "t0": round(t0, 1), "t1": round(self.t, 1), "sig": signature(final),
+               "events": _event_text(obs.get("events", [])), "errors": obs.get("errors", [])[:3]}
         self.log.append(rec)
-        with open(self.dir / "steps.jsonl", "a") as f:
+        with open(self.dir / "commands.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
-        for e in obs.get("events", []):
-            if e["e"] in DEATH_EVENTS:
-                et = e.get("t_ms", t)
-                last = self.deaths[-1] if self.deaths else None
-                if last is not None and last.get("_t_ms") is not None and et is not None and abs(et - last["_t_ms"]) <= DEATH_DEDUPE_MS:
-                    last["events"].append(e["e"])
-                    continue
-                self.deaths.append({"t": round((t or 0) / 1000, 2), "event": e["e"], "events": [e["e"]], "_t_ms": et,
-                                    "at": obs.get("player"), "shot": obs.get("shot")})
-            if e["e"] in WIN_EVENTS:
-                self.wins.append({"t": round((t or 0) / 1000, 2), "event": e["e"]})
-        self.errors += obs.get("errors", [])
-        pos = obs.get("player")
-        if pos is None and obs.get("shot"):
-            # No position hook (a game by URL, say): use the screen. A screen that
-            # doesn't change while a direction is held reads as no movement.
-            sig = _signature(obs["shot"])
-            if sig is not None:
-                prev = getattr(self, "_last_sig", None)
-                self._last_sig = sig
-                changed = prev is None or sum(abs(a - b) for a, b in zip(sig, prev)) / len(sig) > 1.5
-                pos = {"x": float(self.steps * 10 if changed else getattr(self, "_screen_x", 0.0)), "y": 0.0}
-                self._screen_x = pos["x"]
-        moving_keys = [a for a in applied if a[2] is True and a[1] in DIRECTION_KEYS]
-        if pos and self.last_pos is not None:
-            moved = abs(pos["x"] - self.last_pos["x"]) + abs(pos["y"] - self.last_pos["y"]) > 2
-            if moved or not moving_keys:
-                self.last_move_t = t
-            elif self.last_move_t is not None and t is not None and t - self.last_move_t >= STALL_MS:
-                if not self.stalls or self.stalls[-1]["until"] < self.last_move_t / 1000:
-                    self.stalls.append({"from": round(self.last_move_t / 1000, 2), "until": round(t / 1000, 2), "at": pos, "shot": obs.get("shot")})
-                else:
-                    self.stalls[-1]["until"] = round(t / 1000, 2)
-        if pos:
-            if self.last_pos is None:
-                self.last_move_t = t
-            self.last_pos = pos
+        return {"t_s": round(self.t / 1000, 1), "screen": view, "happened": rec["events"], "errors": rec["errors"],
+                "frames": len(obs.get("shots") or []) + 1}
 
-    def _public(self, obs):
-        happened = []
-        for e in obs.get("events", []):
-            v = e.get("v")
-            if happened and happened[-1][0] == e["e"]:
-                happened[-1][2] = v
-                happened[-1][3] += 1
-            else:
-                happened.append([e["e"], v, v, 1])
-        text = []
-        for name, first, last, n in happened[-10:]:
-            if first is not None and n > 1:
-                text.append(f"{name} {first} to {last}")
-            elif first is not None:
-                text.append(f"{name} {first}")
-            else:
-                text.append(name if n == 1 else f"{name} x{n}")
-        return {
-            "t_s": round(((obs.get("t") or 0) - (self.t0 or 0)) / 1000, 2),
-            "screen": obs.get("shot"),
-            "you": obs.get("player"),
-            "happened": text,
-            "errors": obs.get("errors", [])[-3:],
-        }
+    def final_signature(self):
+        if self.log:
+            return self.log[-1]["sig"]
+        return None
 
-    def finish(self, player, notes="", rating=None, gave_up=None):
+    def close(self):
         try:
-            self.stepper.close()
+            self.s.close()
         except Exception:
             pass
-        rec = {
-            "player": player,
-            "skill": self.skill,
-            "profile": self.prof,
-            "steps": self.steps,
-            "virtual_s": round(((self.log[-1]["t"] or 0) if self.log else 0) / 1000, 2),
-            "wall_s": round(time.time() - self.wall0, 1),
-            "deaths": self.deaths,
-            "wins": self.wins,
-            "stalls": self.stalls,
-            "confusion": self.confusion,
-            "gave_up": gave_up,
-            "errors": sorted(set(self.errors))[:20],
-            "rating": rating,
-            "notes": notes,
-        }
-        write_json(self.dir / "record.json", rec)
-        return rec
 
 
-def summarize_record(rec, steps=None, label="Player"):
-    """Text the panel reads: what happened, not how it looked."""
-    lines = [f"{label} ({rec['skill']} player): played {rec['virtual_s']} s of game time in {rec['steps']} moves."]
-    if rec["deaths"]:
-        lines.append("Died or was hit at: " + ", ".join(f"{d['t']} s ({d['event']})" for d in rec["deaths"][:12]))
-    else:
-        lines.append("Never died or got hit.")
-    if rec["wins"]:
-        lines.append("Reached the goal at: " + ", ".join(f"{w['t']} s" for w in rec["wins"]))
-    if rec["stalls"]:
-        lines.append("Stalled (pressing keys, not moving): " + ", ".join(f"{s['from']}-{s['until']} s" for s in rec["stalls"]))
-    if rec["confusion"]:
-        lines.append("Got confused: " + "; ".join(f"at {c['t']} s: {c['why']}" for c in rec["confusion"][:6]))
-    if rec.get("gave_up"):
-        lines.append(f"Gave up: {rec['gave_up']}")
-    if rec.get("errors"):
-        lines.append(f"Game errors seen: {len(rec['errors'])}")
-    if rec.get("rating") is not None:
-        lines.append(f"Rated the game {rec['rating']} out of 5.")
-    if rec.get("notes"):
-        lines.append(f"In their words: {rec['notes']}")
-    if steps:
-        moments = [s for s in steps if s.get("note")][:10]
-        if moments:
-            lines.append("Notes while playing: " + " | ".join(f"{(s['t'] or 0) / 1000:.1f} s: {s['note']}" for s in moments))
-    return "\n".join(lines)
+def replay(build, seed, viewport, takeover_ms, commands, work_dir, every_ms=None, view_width=VIEW_WIDTH):
+    """Replays a playthrough's commands on the same clock and seed. Returns the
+    screen signature after every command, and with every_ms a frame at that
+    interval of game time (for recordings)."""
+    from .stepper import open_stepper
+
+    s = open_stepper(build, Path(work_dir) / "raw", seed, viewport=viewport, takeover_ms=takeover_ms)
+    scale = min(1.0, view_width / float(s.viewport[0]))
+    out = {"sigs": [], "frames": [], "errors": [], "takeover": None}
+    try:
+        obs = s.start()
+        out["takeover"] = dict(s.info)
+        t = 0.0
+        if every_ms:
+            out["frames"].append((0.0, obs["shot"], ""))
+        for raw in commands:
+            cmd = parse_command(shlex.split(raw))
+            if cmd["cmd"] != "act":
+                continue
+            tl, total = compile_steps(cmd["steps"], scale)
+            marks = [m for m in _marks(t, total, every_ms)] if every_ms else []
+            obs = s.step(tl, total, shots_at=[m - t for m in marks], draw_at=marks_for(total))
+            for (off, p) in obs.get("shots") or []:
+                out["frames"].append((t + off, p, raw))
+            t += total
+            out["sigs"].append(signature(obs["shot"]))
+            if every_ms:
+                out["frames"].append((t, obs["shot"], raw))
+            out["errors"] += obs.get("errors", [])[:2]
+        out["game_ms"] = round(t, 1)
+    finally:
+        s.close()
+    return out
+
+
+def _marks(t, total, every):
+    k = int(t // every) + 1
+    while k * every < t + total - 1e-6:
+        yield k * every
+        k += 1

@@ -1,0 +1,85 @@
+# Held-out test of the agent-play set-ups: do three agent players' summed
+# scores pick the game people rated higher? Fixed before any player runs. One
+# run tests two set-ups, and each result is keyed to its own set-up id
+# (harness/panel.py, setup_config): the same player models, reasoning,
+# budgets, pick bar, driver files, player instructions and play protocol
+# (load check, replacements, exclusion, when a part follows, which score
+# counts). Any change to those is a new set-up that needs a new test.
+id: heldout-v1
+written: 2026-12-31
+revised: 2026-12-31   # after the validity review of PR #4, before any held-out game was played
+
+setups:
+  full: "playthroughs of up to 3 parts, scored by their last part (setup_config(3))"
+  one_part: "the same run's playthroughs scored by their first part alone (setup_config(1)); part 1 is the same in both, since its player is not told how many parts there are"
+  use: "if the one-part set-up passes, a fix skill's verdict needs only one part per player; a taste skill's verdict uses the full set-up"
+
+setup:
+  players: {anthropic: claude-sonnet-5-6, google: gemini-4-neon, xai: grok-4.7}
+  reasoning: medium
+  started_as: "a fresh cloud agent per part, from the harness's jobs (panel_cmd jobs): model named on every start, never a fork; the model each agent ran as is read from its run record and a mismatch is replaced"
+  description_given: none   # no title, description, controls or theme; nothing that says which game of a pair it is
+  questions: "the prompt says nobody can answer questions while they play, so players decide for themselves"
+  driver: "the players' own driver, apart from the stage-1 adapter: harness/stepper.py, players.py, playkit.py, player_probe.js and webexport.py. Headless Chrome with SwiftShader, muted; the page loads on the real clock, the clock is taken over at a fixed game time, Math.random reseeded; then the game moves only while a command runs"
+  command: "at most 3,000 ms of game time; real keyboard and mouse input as typed, no reaction delay or noise"
+  playthrough: "up to 3 parts of 45 commands, each part a fresh agent of the same family that replays the earlier commands on the frozen clock; at most 480 s of game time. A part's prompt says which part it is, not how many there are"
+  continue_only_if: "the player did not stop (`--stop`: would stop playing, or the game is finished), and the playthrough replays on the orchestrator's machine to the screen the player left"
+  score: "1 to 5, with the prompt saying what 1, 3 and 5 mean: 1 = you would quit within a minute (broken, you can't tell what to do, or nothing to it); 3 = a typical small game of its kind (works, fine for a while, nothing stands out); 5 = one of the best small games you have played. The full set-up takes the last part that stands and was not void, the one-part set-up the first"
+  originality: "once `end` has saved the score, play.py asks a question the prompt never mentions: how original the game is next to others of its kind (1 = a familiar template, 5 = built around an idea you haven't seen), and its own rule in one sentence or none. The answer stays out of later parts' notes; it is reported, never counted"
+  never_started: "a player whose game never got past a loading, blank or error screen, or froze so that nothing they tried changed the screen, says so with `end --never-started` in place of a score; that part has no score and counts as missing"
+  pick: "the build whose three scores sum higher; equal sums count half"
+  video_judge: "may run on recordings of the Anthropic playthroughs; reported, never counted"
+  one_setup: "every part is played on the set-up the run was planned on (panel_cmd jobs refuses a changed one); a run that changed set-up is never recorded"
+
+pairs:
+  what: "pairs of games people already rated, each within one event, division and genre, defined as in the calibration pilot (internal/calibration/preregistration.md): clear pairs are the decisive ones; close pairs are played and reported"
+  from: "the held-out pairs of the pilot (Ludum Dare 60, js13kGames 2026), topped up with more clear pairs of the same kind if fewer than 50 decisive pairs pass the load check"
+  order: "before the load check, the worker who owns the pairs fixes one seeded random order of the decisive pairs across events, not grouped by source, with any top-up pairs last, and one of the close pairs; it hands the pairs over in that order with their group (decisive or close) and without the ratings"
+  kept_from_the_run: "the ratings and which game of a pair people preferred stay with the worker that owns the pairs; the player run gets only the games, and the truth file only after every playthrough is in (panel_cmd score --truth)"
+  load_check: "every game is loaded on the players' driver first and judged by metrics' launch check without its response test (panel_cmd plan --heldout, panel_cmd._launch): a game fails when it doesn't load, stays blank, shows an error or loading text, asks for WebGPU, or can't run on the frozen clock, and when its screen never changes after the first keys while the page throws an uncaught error. A screen that only doesn't react to the first keys (a title screen waiting for a click on a button or another key) passes and is marked. In each group the first pairs in order whose games both pass are played, and the rest wait, in that order, as replacements"
+
+run:                   # read by panel_cmd plan --heldout
+  play: {decisive: 50, close: 6}   # at most; the sequential rule below usually stops sooner
+  first_block: 25      # the first 25 decisive pairs go out with the 6 close ones
+  block: 5             # then blocks of 5 decisive pairs, each sent out after a look that leaves a set-up undecided
+  looks: "after each block, the worker who holds the ratings works out each undecided set-up's look (panel_cmd look) and tells the orchestrator only continue, pass or fail (panel_cmd decide). A look counts only the first n decisive pairs in order, once every play of them is in: six full playthroughs, or six part-1 plays for the one-part set-up"
+  two_setups: "the full set-up and the one-part set-up are each judged on their own scores. Playthroughs go at full depth while the full set-up is undecided; once it is decided and the one-part set-up is not, the pairs still to be played get part 1 only. The run ends when both are decided"
+  never_started:
+    load_ms: 60000
+    rule: "decided blind, before the ratings are opened, once all of a game's playthroughs are in (panel_cmd recheck). When one or two families' players say in part 1 that it never started, just their playthroughs are played again from the start, once, with 60 s on the real clock before the clock is taken over instead of about 10. When all three say so, the game is loaded again with that load; if it then passes the load check, all three playthroughs are played again with it, once, and if not, the game fails. A game that every player still can't start after that fails too. A game that fails is not played, and its pair is replaced by the next pair waiting in its group"
+  split: "the pairs may be split between orchestrating agents, each with its own run folder planned on the same set-up, and scored as one (panel_cmd score --run R1 --run R2 ...)"
+
+isolation:
+  rule: "harness/sealed.py and harness/exclusion.py as for builders, plus the players' own rule (panel_cmd.game_access): a part whose transcript opens, decodes or searches the game's files is excluded"
+  replacement: "an excluded, wrong-model or never-handed-in part is redone by a fresh agent of the same family from the same point, at most twice; then the playthrough ends at the last part that stands"
+  quotes: "a part whose transcript shows search, browsing or MCP calls is asked sealed.QUOTE_PROMPT and judged on its answer"
+
+criteria:              # read by panel.sequential: the first look whose bound a set-up's points reach decides it
+  # Agreement points over the first n decisive pairs in order: 1 when the higher sum is the game people
+  # preferred, 0.5 for equal sums or a missing score, 0 otherwise. The pass bound is 0.6n + 8 rounded up
+  # to a half point, the later fail bounds 0.6n + 0.5 rounded down; at 50 pairs 36 points pass, where the
+  # 90% Wilson bound reaches 0.60. Chosen in internal/harness-validation/agent-play-and-edge-probes-review/
+  # review.md: against the fixed test on 50 pairs, false passes rise by 0.01 points and power falls by 0.08
+  # points, at tie rates of 5% to 25%. A set-up whose decisive pairs run out before a look decides has not passed.
+  looks:
+    - {pairs: 25, pass_at: 23, fail_at: 15}
+    - {pairs: 30, pass_at: 26, fail_at: 18.5}
+    - {pairs: 35, pass_at: 29, fail_at: 21.5}
+    - {pairs: 40, pass_at: 32, fail_at: 24.5}
+    - {pairs: 45, pass_at: 35, fail_at: 27.5}
+    - {pairs: 50, pass_at: 36, fail_at: 35.5}
+
+reported_not_judged:
+  - "the look at which each set-up stopped, next to its agreement there; after an early pass that agreement overstates the true rate by about one point on average"
+  - "share of decisive pairs whose sums differ by 2 or more, and how often those are right"
+  - "close pairs: how often their sums differ by 2 or more (people barely separated these games)"
+  - "per family: agreement of its own scores, and how its scores spread"
+  - "players' originality against people's originality or innovation ratings, where the ratings have them"
+  - "how far players got: parts played, game seconds, their own progress notes; why each playthrough ended"
+  - "cost: agents and agent minutes per game; replay and load-check machine time"
+  - "the video judge's agreement, if it ran"
+  - "games any player said never started, and what their recheck or second play found"
+  - "agreement with and without the pairs that hold a game the load check marked for not reacting to its first keys"
+  - "pairs sent out but not counted, because their set-up was decided first"
+
+what_it_cannot_show: "whether people find a game more fun beyond how well agent players match these ratings; how well picks between two builds of one brief (the harness's use) match people, since these pairs are different games on one theme"
