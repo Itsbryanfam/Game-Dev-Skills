@@ -2,6 +2,7 @@
 
   register  EXP                 freeze an experiment before any run
   verify    EXP                 check nothing frozen has changed
+  placebo   EXP                 each placebo's exact text and sha256, for its review
   plan      EXP --out DIR       create paired jobs and builder prompts
   build     EXP --out DIR       run builders (CLI or scripted runners)
   dispatch  EXP --out DIR --root PATH   write prompts for an external runner
@@ -91,6 +92,15 @@ def main(argv=None):
         from .trigger import run_trigger
 
         print(json.dumps(run_trigger(a.target, a.runner, a.model, a.out), indent=2))
+        return
+    if cmd == "placebo":
+        from .arms import build_arms
+        from .util import EVALS_ROOT, read_yaml, resolve
+
+        for aid, arm in build_arms(read_yaml(resolve(a.target)), EVALS_ROOT).items():
+            if arm.kind == "placebo" and "twin_of" not in arm.info:
+                print(f"## {aid}: placebo of {arm.info['placebo_of']}\nsha256 {arm.info['text_sha256']}; "
+                      f"review: {arm.info.get('review') or 'none recorded'}\n\n{arm.skills[0].render()}\n")
         return
 
     exp = Experiment(a.target, a.out)
@@ -183,11 +193,6 @@ def main(argv=None):
         res = hookcheck.check_plays(exp)
         print(f"position hook agrees with the video on {res['agreeing']} of {res['judged']} builds judged "
               f"(agreement {res['agreement']}); details in {exp.out / 'analysis' / 'hook-validation.json'}")
-    elif cmd == "placebo":
-        for aid, arm in exp.arms.items():
-            if arm.kind == "placebo" and "twin_of" not in arm.info:
-                print(f"## {aid}: placebo of {arm.info['placebo_of']}\nsha256 {arm.info['text_sha256']}; "
-                      f"review: {arm.info.get('review') or 'none recorded'}\n\n{arm.skills[0].render()}\n")
     elif cmd == "analyze":
         from . import verdict
 

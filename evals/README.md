@@ -158,7 +158,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m harness play experiments/<exp>.yaml --out runs/<exp> --workers 3
 .venv/bin/python -m harness analyze experiments/<exp>.yaml --out runs/<exp>    # controls, effects, results.md (--pilot for a held batch)
 .venv/bin/python -m harness hookcheck experiments/<exp>.yaml --out runs/<exp>  # position hook against the video, per build
-.venv/bin/python -m harness placebo experiments/<exp>.yaml --out runs/<exp>    # each placebo's exact text and sha256, for its review
+.venv/bin/python -m harness placebo experiments/<exp>.yaml                     # each placebo's exact text and sha256, for its review
 .venv/bin/python -m harness verdict experiments/<exp>.yaml --out runs/<exp> --skill <arm> [--look futility]
 .venv/bin/python -m harness recompute experiments/<exp>.yaml --out runs/<exp>  # metrics from stored captures
 ```

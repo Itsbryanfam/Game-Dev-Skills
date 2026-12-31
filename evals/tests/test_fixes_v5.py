@@ -151,6 +151,14 @@ def test_review_by_meaning_drops_items_and_approves_an_exact_text(tmp_path, monk
     assert arms_mod.build_arms(spec, tmp_path)["placebo"].info["review"] == approval
 
 
+def test_the_placebo_command_prints_the_text_to_review_without_an_output_folder(capsys):
+    from harness.__main__ import main
+
+    main(["placebo", "experiments/harness-validation.yaml"])
+    out = capsys.readouterr().out
+    assert out.startswith("## placebo: placebo of clear-feedback\nsha256 ") and "# General practice" in out
+
+
 # 6. The position hook checked against the video.
 def synthetic_play(d, draw_lag_ms):
     d.mkdir(parents=True)
