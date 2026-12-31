@@ -721,6 +721,10 @@ def test_the_grouping_settings_match_check_yaml():
     games = read_yaml(CHECK / "validation-games.yaml")["sample"]["games"]
     with_rule = {"sample-" + Path(x["file"]).stem for x in games if x["expected_rule"] == "yes"}
     assert {i for groups in v["planned"].values() for grp in groups for i in grp} <= with_rule
+    known = {frozenset((a, b)) for groups in v["planned"].values() for grp in groups for a in grp for b in grp if a < b}
+    assert known == {frozenset(("sample-" + a, "sample-" + b)) for a, b in (
+        ("push-h1", "push-h2"), ("push-h1", "push-r2"), ("push-h2", "push-r2"), ("zombie-h1", "zombie-r1"))}, \
+        "the sample sets' known answers, set before any labelling: these 4 share a rule and every other pair differs"
 
 
 # -- matching on the frozen design dimensions --------------------------------------------------

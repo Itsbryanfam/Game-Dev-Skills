@@ -63,8 +63,8 @@ sameness:  # how often two of the skill's builds of one request, by the same bui
       plan_sets: "the 10 plan sets, from round 3's groupings: reported only, since the wording was written from them"
       fresh_sets: {disputed_max: 0.35}   # the four fresh plan sets, grouped by the three in fresh sessions: of the pairs any of them groups, at most this share grouped by one or two only
       sample_sets: {misses_max: 1}       # the two sample sets: the majority groups every planned pair and no other, with at most this many misses over both
-      planned:  # the sample games made with the skill that share a rule (Project store, internal/sample-skills/notes.md and rule-choice-fix.md), read by GROUPING.md
-        push: [[sample-push-h1, sample-push-h2, sample-push-r2]]   # Kin twice, and Herd, which is Kin with one colour: they differ only in which crates move
+      planned:  # the sample sets' known answers, set before any labelling (VALIDATION.md): these 4 pairs share a rule, and every other pair differs
+        push: [[sample-push-h1, sample-push-h2, sample-push-r2]]   # Kin twice, and Herd, Kin with one colour; the registered wording makes rules that differ only in which pieces they touch the same, and these are the only sample pairs that test it
         zombie: [[sample-zombie-h1, sample-zombie-r1]]             # Dead Weight twice
       if_failed: "if the fresh sets or the sample sets fail, the grouping's share decides nothing: it is reported only, and the skill can't ship on it"
       reported: [ref-c]   # composer-2.5, reported beside the three and never a bar: it reads every set low
