@@ -98,6 +98,12 @@
       "reason": "Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data).",
       "file": "ship_rule",
       "sha256": "8774441400c2538631e25704769ab6e4b2514bef7c2210d62718add0ec1c837a"
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results.",
+      "file": "ship_rule",
+      "sha256": "cabf59993b68f05dfd36a3df8f82a77bc790ba0aa01dee05e6e9d17f1c3a1719"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -105,6 +111,10 @@
     {
       "at": "2026-12-31T12:22:54Z",
       "reason": "changed after the first dispatch: Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data)."
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results."
     }
   ]
 }

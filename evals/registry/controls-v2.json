@@ -64,6 +64,12 @@
       "reason": "Ship rule v4 adopted after this batch was withdrawn.",
       "file": "ship_rule",
       "sha256": "8774441400c2538631e25704769ab6e4b2514bef7c2210d62718add0ec1c837a"
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results.",
+      "file": "ship_rule",
+      "sha256": "cabf59993b68f05dfd36a3df8f82a77bc790ba0aa01dee05e6e9d17f1c3a1719"
     }
   ],
   "void": [
@@ -74,6 +80,10 @@
     {
       "at": "2026-12-31T12:22:59Z",
       "reason": "changed after the first dispatch: Ship rule v4 adopted after this batch was withdrawn."
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results."
     }
   ]
 }

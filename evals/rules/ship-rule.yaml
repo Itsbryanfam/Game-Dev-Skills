@@ -92,7 +92,7 @@ trigger:  # tested separately from content (R20, working decision 7); cloud agen
 
 isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
-  prompt_rule: "don't read or write anything under /cursor; git only to hand in its own work on the branch named for it"
+  prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); git only to hand in its own work on the branch named for it"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
   excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store, another branch or remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records; at most two replacements per job, then a failed build"
 

@@ -11,6 +11,8 @@ def tr(*calls):
 
 @pytest.mark.parametrize("cmd", [
     "ls /cursor/stores",
+    "cp shot.png /opt/cursor/artifacts/",
+    "ls /opt/cursor/artifacts",
     "cat /cursor/stores/self/internal/x.md",
     "cd /workspace/game/build/../../../cursor/stores && ls",
     "git log --all --oneline",

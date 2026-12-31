@@ -55,7 +55,7 @@ Builder prompts read like an ordinary request; a lint refuses any prompt contain
 
 **Isolation** (`harness/sealed.py`). Throwaway agents established what a cloud agent can reach:
 
-- Every agent in the Project has the Project store mounted at `/cursor/stores`, and its own reminders name that path. No agent has a store of its own, and no setup leaves the mount out.
+- Every agent in the Project has the Project store mounted at `/cursor/stores`, and its own reminders name that path; `/opt/cursor/artifacts`, where agents save screenshots, links into it. No agent has a store of its own, and no setup leaves the mount out.
 - An agent started with no repository can still read the repository, and the owner's others, with git, and nothing it makes can come back except through the store or a message.
 - A repository checkout carries every branch locally.
 - Transcripts hide the arguments of grep, glob, browser, web-search and edit calls.
@@ -63,7 +63,7 @@ Builder prompts read like an ordinary request; a lint refuses any prompt contain
 So every builder, labeller, player and judge is sealed by rule and checked afterwards:
 
 - It starts in the repository environment on an orphan branch that holds only what it needs (`cursor/game-workspace-6faa` holds a README; a label set holds only images and the question).
-- Its prompt is given inline and starts with: "Don't read or write anything under /cursor. Use git only to hand in your own work on the branch named below." It hands its work in on a branch named for the job.
+- Its prompt is given inline and starts with: "Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on the branch named below." It hands its work in on a branch named for the job.
 - Everything that gives the test away (prompts, registration plain files, keys, state) stays on the orchestrator's machine until the batch is in.
 - Afterwards the exclusion rule (fixed in the ship rule) runs on the transcript's visible tool calls and on the agent's own quotes of its hidden-argument calls, which must account for every such call by kind. A run that touched the store, another branch or remote read, searched the whole file system, opened the owner's repository on the web or read other agents' records is excluded and its job given to a fresh agent, at most twice; then it counts as a failed build. Every exclusion is reported.
 
