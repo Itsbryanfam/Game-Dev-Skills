@@ -229,3 +229,45 @@ def test_each_verdict_shows_what_its_guardrails_can_catch(tmp_path):
     p24 = verdict.guardrail_power(24)
     assert (p24["caught_half"], round(p24["caught_quarter"], 1)) == (0.88, 0.3)
     assert p24["text"].endswith("but not one that breaks a quarter (34%).")
+
+
+def with_ordinary_play(exp, shift=None, seed=5):
+    """Adds the six ordinary-play reads to every build; shift: read -> what the
+    skill arm adds to it."""
+    rng = random.Random(seed)
+    for j in exp.jobs():
+        p = exp.out / "plays" / j["id"] / "metrics.json"
+        m = json.loads(p.read_text())
+        m.update(input_response_rate=0.9 + rng.random() * 0.1, input_latency_ms=20 + rng.random() * 10,
+                 survival_s=8 + rng.random() * 4, progress=float(rng.randint(3, 8)), restart_ok=1.0)
+        if j["arm"] == "skill":
+            for k, v in (shift or {}).items():
+                m[k] += v
+        p.write_text(json.dumps(m))
+    exp.spec["verdicts"] = {"skill": {"agent_play": "left_out"}}
+    return exp
+
+
+def test_a_skill_whose_agent_play_is_left_out_needs_ordinary_play_unchanged(tmp_path):
+    rates = {"none": 0.8, "placebo": 0.8, "skill": 0.0}
+    v = verdict.skill_verdict(with_ordinary_play(make_batch(tmp_path / "a", rates)), "skill")
+    assert v["status"] == "ships" and v["report"]["ordinary_play"]["unchanged"]
+    v = verdict.skill_verdict(with_ordinary_play(make_batch(tmp_path / "b", rates), shift={"survival_s": 5.0}), "skill")
+    assert v["status"] == "waits for agent play" and v["report"]["ordinary_play"]["moved"] == ["survival_s"]
+    exp = make_batch(tmp_path / "c", rates)
+    exp.spec["verdicts"] = {"skill": {"agent_play": "left_out"}}
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "waits for agent play" and "progress on rd" in v["report"]["ordinary_play"]["not_shown"], \
+        "a read the request can't measure counts against the exception"
+
+
+def test_ordinary_play_reads_only_the_play_before_focus_first_leaves():
+    from harness import metrics
+
+    ctx = {"events": [{"k": "pos", "t": t} for t in (100, 900, 1500)], "tel": [{"e": "start", "t": 50}, {"e": "game_over", "t": 1400}],
+           "duration": 3000, "motion": [], "compiled": {"events": [{"t": 200, "src": "x", "down": True}, {"t": 1200, "src": "x", "down": True}],
+                                                       "actions": [{"t": 1000, "focus": "away"}, {"t": 2000, "focus": "back"}]}}
+    c = metrics.before_away(ctx)
+    assert c["duration"] == 1000 and [e["t"] for e in c["events"]] == [100, 900] and [e["t"] for e in c["tel"]] == [50]
+    assert [e["t"] for e in c["compiled"]["events"]] == [200]
+    assert metrics.fn_survival(c, {"start": "start", "end": "game_over"}) == 0.95, "the round is cut where focus left"

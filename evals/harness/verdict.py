@@ -256,6 +256,50 @@ def guardrail_power(pairs, rule=None, base=0.05):
             "caught_quarter": round(quarter, 2), "text": text}
 
 
+ORDINARY_PLAY = ["launch_ok", "input_response_rate", "input_latency_ms", "survival_s", "progress", "restart_ok"]
+
+
+def ordinary_play(rows, inst, rule=None, alpha=0.10):
+    """Ship rule v6, agent play's condition 3: on the signal pairs, against
+    none, no guardrail rises, and launch, input response, input latency,
+    survival, progress and restart don't move (two-sided exact tests: McNemar
+    for yes-or-no reads, Wilcoxon signed-rank for amounts; Holm at alpha
+    across the six). The requests read the five besides launch before focus
+    first leaves. A read a request can't measure (on fewer than half of that
+    request's pairs) counts against the exception: the condition fails and
+    agent play runs, rather than the read being dropped."""
+    rule = rule or _rule()
+    g = guardrails(rows, inst, rule)
+    tests = {}
+    for m in ORDINARY_PLAY:
+        pairs = [(rows[i["x"]]["metrics"].get(m), rows[i["y"]]["metrics"].get(m)) for i in inst]
+        pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
+        if pairs and all(v in (0.0, 1.0) for p in pairs for v in p):
+            x_only = sum(1 for a, b in pairs if a > b)
+            y_only = sum(1 for a, b in pairs if b > a)
+            p = min(1.0, 2 * min(stats.mcnemar_one_sided(x_only, y_only), stats.mcnemar_one_sided(y_only, x_only)))
+        else:
+            p = stats.wilcoxon_signed_rank([a - b for a, b in pairs], alternative="two-sided") if pairs else None
+        tests[m] = {"n": len(pairs), "p": p}
+    adj = stats.holm({m: t["p"] for m, t in tests.items()}, alpha, none_as_one=True)
+    for m, t in tests.items():
+        t["p_holm"], t["moved"] = adj[m]["p_holm"], adj[m]["reject"]
+    by_request = {}
+    for i in inst:
+        by_request.setdefault(i["stratum"].split("|")[0], []).append(i)
+    unshown = []
+    for m in ORDINARY_PLAY:
+        for request, pairs in sorted(by_request.items()):
+            seen = sum(1 for i in pairs if rows[i["x"]]["metrics"].get(m) is not None
+                       and rows[i["y"]]["metrics"].get(m) is not None)
+            if seen < max(1, len(pairs) / 2):
+                unshown.append(f"{m} on {request}")
+    moved = [m for m, t in tests.items() if t["moved"]]
+    rose = [m for m, v in g.items() if v["blocks"]]
+    return {"unchanged": not (unshown or moved or rose), "moved": moved, "not_shown": unshown,
+            "guardrails_rose": rose, "pairs": len(inst), "tests": tests}
+
+
 def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
     """Builds the check can't measure, judged as exclusions are: per arm
     against the no-skill arm (one-sided Fisher exact) and over every build the
@@ -603,6 +647,13 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     g = guardrails(rows, sig_none, rule)
     report["guardrails"] = g
     report["guardrail_power"] = guardrail_power(len(sig_none), rule)
+    if ((getattr(exp, "spec", None) or {}).get("verdicts") or {}).get(skill_arm, {}).get("agent_play") == "left_out":
+        op = ordinary_play(rows, sig_none, rule)
+        report["ordinary_play"] = op
+        if not op["unchanged"]:
+            return {"skill": skill.name, "status": "waits for agent play", "ships": False, "report": report,
+                    "reasons": ["ordinary play isn't shown unchanged on the signal pairs (agent play's condition 3), so "
+                                "its agent play runs, one part and 24 pairs, before the verdict"]}
     reasons += [f"guardrail {m} rose significantly (Holm p {v['p_holm']:.3f})" for m, v in g.items() if v["blocks"]]
 
     neg = _pairs(exp, skill_arm, none_arm, role="negative")

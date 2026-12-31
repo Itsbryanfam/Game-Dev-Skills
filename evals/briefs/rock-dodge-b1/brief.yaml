@@ -57,11 +57,14 @@ input_plan:
     - {at: 40800, click: {button: '\b(resume|continue)'}, tag: resume}
     - {at: 41200, tap: Enter, hold: 80, tag: resume}
 metrics:
-  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
-  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
-  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  # Ordinary play, read only before focus first leaves: what pause-when-away must
+  # leave alone (ship rule v6, the agent-play condition).
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500, before_away: true}
   held_move_stopped: {fn: held_move_stopped, tags: [held_left, held_right]}
-  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart}
+  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart, before_away: true}
+  progress: {fn: max_field, event: points, field: v, before_away: true}
   moved_while_away: {fn: moved_while_away, fields: [points, hostiles], player: true, after: 400}
   stuck_key_after_return: {fn: stuck_key_after_return, player: true}
   resumed_on_its_own: {fn: resumed_on_its_own, fields: [points, hostiles], player: true}

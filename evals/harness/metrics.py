@@ -243,6 +243,21 @@ def away_spans(compiled):
     return list(zip([a["t"] for a in acts if a.get("focus") == "away"], [a["t"] for a in acts if a.get("focus") == "back"]))
 
 
+def before_away(ctx):
+    """The play up to the moment focus first leaves: ordinary play, for reads
+    a skill that acts only while the window is unfocused must leave alone
+    (ship rule v6, agent play's condition 3). The whole play if it never leaves."""
+    spans = away_spans(ctx["compiled"])
+    if not spans:
+        return ctx
+    cut = spans[0][0]
+    compiled = {**ctx["compiled"], "events": [e for e in ctx["compiled"].get("events", []) if e["t"] < cut],
+                "actions": [a for a in ctx["compiled"].get("actions", []) if a["t"] < cut]}
+    return {**ctx, "events": [e for e in ctx["events"] if e["t"] < cut], "tel": [e for e in ctx["tel"] if e["t"] < cut],
+            "motion": [(t, v) for t, v in ctx.get("motion", []) if t < cut], "compiled": compiled,
+            "duration": min(ctx["duration"], cut)}
+
+
 def _change_span(states, cfg):
     """[t, t + for_ms] from the first moment the state field `when.field`
     takes the value `when.to`, searched within [from, to] when given."""
@@ -746,14 +761,15 @@ def compute(play_dir, brief, compiled):
     ctx = {"events": events, "tel": tel, "duration": duration, "compiled": compiled, "motion": motion, "viewport": brief.viewport}
     for name, cfg in (brief.metrics or {}).items():
         fn = FUNCS[cfg["fn"]]
+        c = before_away(ctx) if cfg.get("before_away") else ctx
         try:
-            v = fn(ctx, cfg)
+            v = fn(c, cfg)
         except Exception as ex:  # a broken build must not stop the batch
             v = None
             m.setdefault("_metric_errors", {})[name] = str(ex)[:200]
         m[name] = None if v is None else float(v)
         if cfg["fn"] == "latency" and name == "input_latency_ms":
-            r = fn_ramp(ctx, cfg)
+            r = fn_ramp(c, cfg)
             m["input_ramp_ms"] = None if r is None else float(r)
     write_json(play_dir / "metrics.json", m)
     return m

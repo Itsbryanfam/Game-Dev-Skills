@@ -1,5 +1,5 @@
 id: batch1
-status: draft  # not registered; the independent reviewer checks this plan and ship rule v6 first
+status: draft  # not registered; the independent reviewer said yes to it and ship rule v6 at 33eb887, with the fixes below
 purpose: >
   The first batch of skill verdicts: pause-when-away and playtest, each against
   none and its own placebo, on the same two real-time requests, under ship rule
@@ -51,9 +51,11 @@ verdicts:
   pause-when-away:
     check: checks/kept-running
     against: [none, placebo-pause-when-away]
-    agent_play: "left out under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below"
+    agent_play: left_out  # under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below
   playtest:
-    # On these two requests it reads only while_away: neither declares a fresh-press probe.
+    # This batch judges playtest on the while-away failure only: on these two
+    # requests its check reads only while_away, since neither declares a
+    # fresh-press probe.
     check: checks/batch1-breakage
     against: [none, placebo-playtest]
     agent_play: "one part, 24 pairs (playtest against none on the signal pairs), only if the one-part set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
@@ -68,20 +70,26 @@ agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out
     the game goes on while its window is unfocused, and the driver keeps the
     game's page focused for the whole session, so agent players never leave.
   ordinary_play_unchanged: >
-    Pending the final text: pause-when-away's prediction has to say it changes
-    nothing while the game has focus and input is ordinary, and a reviewer
-    other than its author has to confirm that its text asks for no change a
-    player would see in ordinary play.
+    pause-when-away's prediction says it works "without changing how the games
+    play while focused", and its text says "Change nothing else ... don't
+    change how the game plays while focused"; its paused message shows only
+    once focus has gone. The reviewer's yes is recorded with the hash of the
+    final text, which gets one more line first (games that load without focus).
   at_the_verdict: >
     On the signal pairs, against none: no guardrail rises, and launch_ok,
     input_response_rate, input_latency_ms, survival_s, progress and restart_ok
-    don't move (two-sided exact McNemar for launch_ok and restart_ok, exact
-    Wilcoxon for the others, Holm at 0.10 across the six). Each is read only
-    from the part of a play before focus first leaves, where ordinary play
-    happens, so the skill's own effect while away can't move it. If this
-    fails, pause-when-away's agent play runs (one part, 24 pairs) before its
-    verdict, from the reserve in the budget.
-  reviewer_yes: pending
+    don't move (two-sided exact McNemar for yes-or-no reads, exact Wilcoxon for
+    amounts, Holm at 0.10 across the six; verdict.ordinary_play). Each but
+    launch_ok is read only from the part of a play before focus first leaves,
+    where ordinary play happens, so the skill's own effect while away can't
+    move it. progress is the bricks broken on brick-breaker (its `brick`
+    events) and the highest points total reached on rock-dodge-b1 (its
+    `points` events). A read a request can't measure, on fewer than half of
+    that request's pairs, counts against the exception: agent play runs
+    instead of the read being dropped. If the condition fails,
+    pause-when-away's agent play runs (one part, 24 pairs) before its verdict,
+    from the reserve in the budget.
+  reviewer_yes: "the plan, at 33eb887; condition 2's is recorded with the final text's hash"
 
 budget:  # Bryan's limit for testing both skills, Dec 31
   limit_agent_hours: 100
@@ -102,9 +110,10 @@ budget:  # Bryan's limit for testing both skills, Dec 31
   reserve: "pause-when-away's agent play (about 15), used only if its condition at the verdict fails"
 
 before_registration:  # harness work, each with the reviewer's yes where it defines a measure
-  - "the six reads of the agent-play condition on both signal requests, from the play before focus first leaves: brick-breaker declares input_latency_ms, input_response_rate, survival_s, progress and restart_ok; rock-dodge-b1 adds progress; verdict.py tests them two-sided with Holm at 0.10"
+  - "done: the six reads of the agent-play condition on both signal requests, read before focus first leaves (metrics before_away), and verdict.ordinary_play, which a skill whose agent play is left out must pass before its verdict"
+  - "the target check from this plan for a skill whose prediction leaves it to the harness owner (pause-when-away's says check: null)"
   - "a skill verdict reads its own placebo arm and the shared none arm, and reports the other skill's verdict beside it"
-  - "the running agent-hours total, from every agent's transcript since the first verdict dispatch, in every report, with a message at 70"
+  - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
   - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
   - "if playtest's agent play runs: PR #4 merged first, so the registration hashes agent play's code and its load check"
 

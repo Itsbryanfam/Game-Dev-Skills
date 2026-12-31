@@ -54,3 +54,10 @@ metrics:
   stuck_key_after_return: {fn: stuck_key_after_return, player: true}
   resumed_on_its_own: {fn: resumed_on_its_own, fields: [lives, points, ball], player: true}
   level_max: {fn: max_field, event: level, field: v}
+  # Ordinary play, read only before focus first leaves: what pause-when-away must
+  # leave alone (ship rule v6, the agent-play condition).
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart, before_away: true}
+  progress: {fn: count, event: brick, before_away: true}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500, before_away: true}
