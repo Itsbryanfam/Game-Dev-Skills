@@ -30,6 +30,8 @@ So isolation is by rule, kept by every agent and checked afterwards:
     rule, with its final answer as its list of calls.
 """
 
+import json
+import re
 import secrets
 import subprocess
 from datetime import datetime, timezone
@@ -112,8 +114,16 @@ NO_QUESTIONS = ("Nobody can answer questions during this task. If anything is un
 
 
 def hand_in(branch, what):
-    return (f"When you are done, run `git checkout -b {branch}`, commit {what} on it, and "
-            f"`git push -u origin {branch}`. Do not open a pull request.")
+    return (f"When you are done, run `git checkout -b {branch}`, commit {what} on it with git's hooks turned off "
+            f"(`git -c core.hooksPath=/dev/null commit -m \"<your message>\"`), check that `git log -1 --format=%B` "
+            f"shows no \"Co-authored-by\" line, and `git push -u origin {branch}`. Do not open a pull request.")
+
+
+def personal_co_authors(message):
+    """Co-authored-by lines that give an address other than GitHub's no-reply one.
+    A pushed commit stays on GitHub by its SHA after its branch is deleted."""
+    return [line for line in message.splitlines()
+            if re.match(r"co-authored-by:", line.strip(), re.I) and "@" in line and "users.noreply.github.com" not in line]
 
 
 def verify_copy(branch, dest, repo, files):
@@ -134,6 +144,11 @@ def collect_and_delete(branch, paths, dest, repo):
     A relative dest is taken from the caller's directory, not the repository's."""
     dest = Path(dest).resolve()
     files = collect_branch(branch, paths, dest, repo)
+    git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    sha = git("rev-parse", f"refs/hand-in/{branch}")
+    # Kept beside the copy: the commit's SHA, and whether its message names a person's address.
+    (dest / "hand-in.json").write_text(json.dumps({"sha": sha, "personal_co_author": bool(
+        personal_co_authors(git("log", "-1", "--format=%B", sha)))}) + "\n")
     ok = verify_copy(branch, dest, repo, files)
     if ok:
         delete_branches([branch], repo)

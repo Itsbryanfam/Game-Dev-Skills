@@ -258,6 +258,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
                 files, verified = sealed.collect_and_delete(attempt["branch"], ["game/"], landing, repo)
             except subprocess.CalledProcessError:
                 continue
+            if (landing / "hand-in.json").exists():
+                attempt.update(read_json(landing / "hand-in.json"))
             if not files or not verified:
                 attempt["collect_problem"] = "no game/ folder" if not files else "copy did not match the branch"
                 continue

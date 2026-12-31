@@ -151,3 +151,14 @@ def test_a_relative_destination_is_taken_from_the_callers_directory(tmp_path, mo
     assert ok and files == ["labels.json"]
     assert json.loads((caller / "landing" / "labels.json").read_text()) == {"s1": {"answer": "cut"}}
     assert not Path(repo / "landing").exists()
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    assert json.loads((caller / "landing" / "hand-in.json").read_text()) == {"sha": sha, "personal_co_author": False}
+
+
+def test_a_pushed_commit_that_names_a_persons_address_is_flagged():
+    msg = "Add the game\n\nCo-authored-by: Someone <someone@example.com>\n"
+    assert sealed.personal_co_authors(msg) == ["Co-authored-by: Someone <someone@example.com>"]
+    assert sealed.personal_co_authors("Add\n\nCo-authored-by: Acct <123+Acct@users.noreply.github.com>\n") == []
+    assert sealed.personal_co_authors("Add the game\n") == []
+    text = sealed.hand_in("cursor/w-1-6faa", "the `game/` folder")
+    assert "git -c core.hooksPath=/dev/null commit" in text and "Co-authored-by" in text
