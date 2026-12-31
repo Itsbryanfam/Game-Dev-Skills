@@ -10,7 +10,7 @@ An arm with `same_as` copies another arm exactly; that is how A/A twins are made
 
 from dataclasses import dataclass, field
 
-from .placebo import OPENING, make_placebo
+from .placebo import OPENING, make_placebo, reviews
 from .skills import Skill, load_skill
 from .util import resolve
 
@@ -69,8 +69,10 @@ def _build_arm(a: dict, built: dict, base) -> Arm:
             failure = pred.get("target_failure", {}).get("description")
             if not failure:
                 raise ValueError(f"arm {aid}: {target.name} has no target_failure, so the harness can't set its placebo")
+            review = reviews().get(target.name, {})
             placebo, info = make_placebo(target, frontmatter=frontmatter, seed=a.get("seed", "placebo"), failure_text=failure,
-                                         opening=OPENING)
+                                         opening=OPENING, exclude_items=review.get("exclude_items", []))
+            info["review"] = next((r for r in review.get("approved", []) if r.get("text_sha256") == info["text_sha256"]), None)
         return Arm(id=aid, kind="placebo", skills=[placebo], info={"placebo_of": target.name, **info})
     if a.get("stack"):
         skills = [load_skill(resolve(p, base)) for p in a["stack"]]

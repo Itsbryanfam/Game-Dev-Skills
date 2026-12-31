@@ -116,6 +116,12 @@
       "reason": "Ship rule v4 text, before any v4 batch registered: the exclusion cap applies to the whole batch (15% of all runs), not per arm.",
       "file": "ship_rule",
       "sha256": "bd38f16040be07e40129572bf6c285d5949c728f86fd4c2215e9bd10834b334f"
+    },
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void",
+      "file": "ship_rule",
+      "sha256": "523ceae0df374ca9af4b709a1fd8480aad1474717c5bf2c18428b8814f1d3094"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -135,6 +141,10 @@
     {
       "at": "2026-12-31T12:51:47Z",
       "reason": "changed after the first dispatch: Ship rule v4 text, before any v4 batch registered: the exclusion cap applies to the whole batch (15% of all runs), not per arm."
+    },
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "changed after the first dispatch: Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void"
     }
   ]
 }

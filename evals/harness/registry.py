@@ -63,12 +63,50 @@ def frozen_files(spec_path):
     for i, lab in enumerate(spec.get("check_labels", [])):
         files[f"labels:{i}"] = resolve(lab)
     files["placebo_pool"] = EVALS_ROOT / "placebo" / "generic-advice.yaml"
+    if (EVALS_ROOT / "placebo" / "reviews.yaml").exists():
+        files["placebo_reviews"] = EVALS_ROOT / "placebo" / "reviews.yaml"
     files["ship_rule"] = EVALS_ROOT / "rules" / "ship-rule.yaml"
     return files
 
 
+def generated(spec_path):
+    """Texts the harness generates for an experiment, hashed so that the exact
+    placebo each arm gets is registered: {key: {"sha256", "review", "author"}}."""
+    from .arms import build_arms
+
+    spec = read_yaml(spec_path)
+    out = {}
+    for aid, arm in build_arms(spec, EVALS_ROOT).items():
+        if arm.kind == "placebo" and "text_sha256" in arm.info and "twin_of" not in arm.info:
+            out[f"placebo_text:{aid}"] = {"sha256": arm.info["text_sha256"], "review": arm.info.get("review"),
+                                          "of": arm.info.get("placebo_of")}
+    return out
+
+
+def _entries_now(spec_path):
+    entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()}
+    entries.update({k: {"sha256": v["sha256"]} for k, v in generated(spec_path).items()})
+    return entries
+
+
 def code_hash():
     return sha256_tree(EVALS_ROOT / "harness", CODE_GLOBS)
+
+
+def _author_of(spec_path, skill_name):
+    from .arms import build_arms
+
+    for arm in build_arms(read_yaml(spec_path), EVALS_ROOT).values():
+        for sk in arm.skills:
+            if sk.name == skill_name:
+                return ((sk.prediction or {}).get("target_failure") or {}).get("validation", {}).get("author")
+    spec = read_yaml(spec_path)
+    for a in spec["arms"]:
+        if a.get("placebo_of") and resolve(a["placebo_of"]).name == skill_name:
+            from .skills import load_skill
+            sk = load_skill(resolve(a["placebo_of"]))
+            return ((sk.prediction or {}).get("target_failure") or {}).get("validation", {}).get("author")
+    return None
 
 
 def register(spec_path):
@@ -78,6 +116,12 @@ def register(spec_path):
         raise SystemExit(f"{path} exists: an experiment is registered once. Bump the id to change it.")
     files = frozen_files(spec_path)
     entries = {k: {"path": str(Path(v).relative_to(EVALS_ROOT)), "sha256": sha256_file(v)} for k, v in files.items()}
+    for k, g in generated(spec_path).items():
+        author = _author_of(spec_path, g["of"])
+        if not g["review"] or not g["review"].get("reviewed_by") or g["review"].get("reviewed_by") == author:
+            raise SystemExit(f"{k} (sha256 {g['sha256']}) has no review by meaning from someone other than the skill's "
+                             f"author; record one in placebo/reviews.yaml before registering")
+        entries[k] = {"path": "(generated)", "sha256": g["sha256"]}
     bundle = bundle_of(entries)
     rec = {
         "id": spec["id"],
@@ -156,8 +200,12 @@ def verify(spec_path):
     if "files" not in rec:
         # Only the hashes are published here: check the bundle from the files themselves.
         try:
-            entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()}
+            entries = _entries_now(spec_path)
             same = bundle_of(entries) == rec["bundle_sha256"]
+            if not same:
+                entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()
+                           if k != "placebo_reviews"}
+                same = bundle_of(entries) == rec["bundle_sha256"]
         except (FileNotFoundError, OSError):
             same = None
         return {"registered": True, "registered_at": rec["registered_at"], "first_dispatch_at": None,
@@ -166,7 +214,13 @@ def verify(spec_path):
                 "harness_code_changed": code_hash() != rec["harness_code_sha256"]}
     declared = {(a["file"], a["sha256"]) for a in rec.get("amendments", []) if a.get("file")}
     changed, amended, sealed_missing = [], [], []
+    gen = None
     for k, v in rec["files"].items():
+        if v["path"] == "(generated)":
+            gen = gen if gen is not None else generated(spec_path)
+            if gen.get(k, {}).get("sha256") != v["sha256"]:
+                changed.append(k)
+            continue
         p = EVALS_ROOT / v["path"]
         now = sha256_file(p) if p.exists() else None
         if now is None and rec.get("sealed"):

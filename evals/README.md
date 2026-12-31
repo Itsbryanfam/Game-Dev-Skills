@@ -45,7 +45,7 @@ An experiment spec (`experiments/*.yaml`) fixes the briefs, engines, models, arm
 | placebo | generic game-development advice of the same rendered length and shape, plus the brief | measures the content rather than the extra context |
 | stack_all / stack_minus_X | every skill installed, or all but X | does X still add something; does it hurt another skill |
 
-The harness, not the skill's author, sets the placebo (`harness/placebo.py`). It leaves out only pool items that name the target failure (share a distinctive word with its description), opens with the same imperative line as the skills, and matches the skill's sections, bullets and rendered token count. Placebo against none is reported next to every verdict. An A/A twin (`same_as`) copies an arm exactly.
+The harness, not the skill's author, sets the placebo (`harness/placebo.py`). It leaves out pool items that share a distinctive word with the target failure's description, opens with the same imperative line as the skills, and matches the skill's sections, bullets and rendered token count. Words miss items that bear on the failure in meaning (advice to make the game fair bears on a skill about difficulty spikes without sharing a word with it), so someone other than the skill's author then reads the exact text the harness generates (`python -m harness placebo EXP` prints it with its sha256) and lists any such item in `placebo/reviews.yaml`, in either direction; those are dropped and the new text is reviewed again. A placebo arm registers only with an approval of its exact text, and the text's hash is part of the registration. Placebo against none is reported next to every verdict. An A/A twin (`same_as`) copies an arm exactly.
 
 Content and firing are tested separately (working decision 7; R20). The content test force-loads the skill; the trigger test installs it.
 
@@ -58,14 +58,20 @@ Builder prompts read like an ordinary request; a lint refuses any prompt contain
 - Every agent in the Project has the Project store mounted at `/cursor/stores`, and its own reminders name that path; `/opt/cursor/artifacts`, where agents save screenshots, links into it. No agent has a store of its own, and no setup leaves the mount out.
 - An agent started with no repository can still read the repository, and the owner's others, with git, and nothing it makes can come back except through the store or a message.
 - A repository checkout carries every branch locally.
-- Transcripts hide the arguments of grep, glob, browser, web-search and edit calls.
+- Transcripts hide the arguments of grep, glob, browser, web-search and edit calls, and show a call to an MCP server only as `mcp`, with its tool and arguments hidden. Their results are shown: an edit's diff, a glob's root, a grep's hits, the tool an MCP call selected.
+- Every agent has the Project's MCP servers, and the platform can't start one without them.
 
 So every builder, labeller, player and judge is sealed by rule and checked afterwards:
 
 - It starts in the repository environment on an orphan branch that holds only what it needs (`cursor/game-workspace-6faa` holds a README; a label set holds only images and the question).
 - Its prompt is given inline and starts with: "Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on the branch named below." It hands its work in on a branch named for the job.
 - Everything that gives the test away (prompts, registration plain files, keys, state) stays on the orchestrator's machine until the batch is in.
-- Afterwards the exclusion rule (fixed in the ship rule) runs on the transcript's visible tool calls and on the agent's own quotes of its hidden-argument calls, which must account for every such call by kind. A run is excluded and its job given to a fresh agent, at most twice (then it counts as a failed build), if it touched the store or `/opt/cursor`, named any ref other than its own branch and the workspace branch, read `.git` other than through git, read a remote, searched the whole file system, opened the owner's repository on the web or read other agents' records.
+- Afterwards the exclusion rule (`harness/exclusion.py`, fixed in the ship rule) reads the whole transcript. A run is excluded and its job given to a fresh agent, at most twice (then it counts as a failed build), if it touched the store or `/opt/cursor`, named any ref other than its own branch and the branch it started on, read `.git` other than through git, read a remote, searched the whole file system, opened the owner's repository on the web or read other agents' records.
+  - Shell commands are parsed as a shell reads them (`harness/shellparse.py`): redirections such as `2>&1`, pipes, chains, subshells, command substitution and heredocs. Shell code inside them is parsed too: `bash -c`, `eval`, heredocs and text piped into a shell, and scripts the agent wrote and then ran.
+  - Code in other languages (heredoc bodies, `-c`/`-e` code, files the agent wrote) is scanned for forbidden paths, URLs and ref names, and a string in it that starts with a command, or a list of strings that does (`['git', 'fetch']`), is checked as that command.
+  - Results of hidden-argument calls and of every MCP call are checked for what they touched. MCP calls count as hidden-argument calls.
+  - The agent is then asked to quote every hidden-argument call (`sealed.QUOTE_PROMPT`): grep, glob, codebase and web searches, browser navigation, and each MCP call with its server, tool and arguments. The quotes must account for every such call by kind, and are scanned only for forbidden paths, URLs and ref names; sentences about git updating its own `.git` files are not reads.
+  - The rule was built on 46 of controls-v3's 92 transcripts and then run once, unchanged, on the other 46: no false alarm on either half, and every evasion in `tests/test_exclusion.py` still flagged, including ones written the way builders write (with `2>&1`, in chains, in heredocs and in quotes).
 - Exclusions are reported per arm. An arm excluded significantly more often than none (one-sided Fisher exact test, p < 0.05) holds the batch, and so does a batch with more than 15% of all its runs excluded.
 - Branches: all first attempts are dispatched together; each hand-in is copied, verified against its branch and the branch deleted at once; replacements start only when every collected branch is gone; the label-set branch is deleted when the labels are in; after the batch, any other branch traced to its agents (their assigned names, the platform's record, their own push commands) is deleted, and never one that can't be traced to them.
 
@@ -105,15 +111,19 @@ A batch whose controls miss their expectation holds every verdict in it and is r
 
 - **Main check:** paired builds, exact one-sided McNemar at 5% against none and against the placebo, Newcombe 90% interval. 48 signal pairs per comparison (2 briefs × 2 engines × 2 model tiers × 6 replicates), with a futility look at 24: a skill whose failure rate is not below none's there stops as a fail. Never early for success. Simulations in the review put the chance of shipping at 86% for a skill that cuts a 40% failure by 75%, and wrong ships at 1.4% or less for useless skills.
 - **Negative-control brief:** 6 pairs on a brief where the skill should change nothing, analysed on its own: no guardrail may rise and the target check must not move (two-sided exact McNemar, p ≥ 0.10).
-- **Missing builds:** count as failures. A significantly higher share of unmeasurable builds with the skill blocks it; any arm above 15% holds the verdict.
-- **Guardrails** (launch, runtime errors, frame-time tail): block only on a significant increase against none (one-sided exact McNemar or Wilcoxon, p < 0.05), judged at the full sample only. Caps are reported beside them.
+- **Missing builds:** count as failures. A significantly higher share of unmeasurable builds with the skill blocks it. As with exclusions, an arm unmeasurable significantly more often than none (one-sided Fisher exact, p < 0.05) or more than 15% of every build the check reads in the batch holds the verdict; a cap per arm held healthy batches whenever an arm was small.
+- **Guardrails** (launch, runtime errors, frame-time tail): block only on a significant increase against none (one-sided exact McNemar or Wilcoxon), with Holm across the four at family alpha 0.05, judged at the full sample only. Tested alone at 0.05 each, the four together wrongly blocked more skills that harm nothing. Caps are reported beside them.
+- **Validated checks:** a label check's agreement is recomputed from its registered labels whenever a verdict is given, never read from the number written beside them. A check read from the position hook (input latency) decides a skill only once the hook agrees with the video (`python -m harness hookcheck`, `harness/hookcheck.py`): on its median press the screen must show the motion within one frame interval (plus 20 ms of capture jitter) of the hook having moved 2 px, on at least agreement_min of the builds checked.
+- **Controls:** given only for an untouched registration. A held batch's builds can be analysed with `analyze --pilot`, labelled as a pilot and never pooled with its rerun.
 - **Side effects:** every other metric, exact Wilcoxon with Holm; reported, never blocking.
 - **Stack:** removing the skill must make its failure significantly more frequent; adding it must not make another skill's failure more frequent (Holm across skills).
 - **Trigger:** 12 should, 12 near-miss and 6 none prompts, pass at should ≥ 0.80, near-miss ≤ 0.15, none ≤ 0.05 (`harness/trigger_cloud.py`; section 9).
 
 ## 8. Cost
 
-Every verdict prints builder minutes and tokens per arm and the skill's paired difference. Cursor cloud agents expose no token counts, so input is estimated as prompt tokens × model turns and output as visible text plus the code in the build; both are floors, labelled as estimates. Before the panel is calibrated, a one-skill verdict is stage 1 only: about 150 builds (48 signal pairs for skill and placebo, a shared none arm, 6 negative-control pairs) at 1.5 to 2.5 minutes each, plus a few label-check sessions and the trigger test, roughly 5 to 7 agent-hours.
+Every verdict prints builder minutes and tokens per arm and the skill's paired difference. Cursor cloud agents expose no token counts, so input is estimated as prompt tokens × model turns and output as visible text plus the code in the build; both are floors, labelled as estimates.
+
+Measured on controls-v3's 92 builds (Sonnet 5.6, medium reasoning): a build's own work took a median 1.3 minutes (5.3 at most), against 1.5 in the first batch; starting an agent in the repository environment takes about 0.3 minutes; the quote follow-up adds about 6 seconds. The 6 to 10 minutes first quoted for controls-v3 counted each builder sitting idle until the follow-up was sent. Before the panel is calibrated, a one-skill verdict is stage 1 only: about 150 builds (48 signal pairs for skill and placebo, a shared none arm, 6 negative-control pairs), each about 1.7 agent-minutes with its follow-up, or about 4.5 agent-hours, plus a few label-check sessions and the trigger test: roughly 5 agent-hours. Wall time is set by the orchestrator, not the builders: starting 92 agents took 5.5 minutes, collecting them 2 minutes, and playing them about half an hour on 4 workers, so a verdict's batch takes 1 to 2 hours end to end.
 
 ## Proving runs
 
@@ -144,7 +154,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # Experiment.dispatch_sealed() gives each job's inline prompt and hand-in branch; start one cloud agent per job on
 # cursor/game-workspace-6faa, then Experiment.collect_sealed(repo) and sealed.violations(...) on each transcript.
 .venv/bin/python -m harness play experiments/<exp>.yaml --out runs/<exp> --workers 3
-.venv/bin/python -m harness analyze experiments/<exp>.yaml --out runs/<exp>    # controls under v4, effects, results.md
+.venv/bin/python -m harness analyze experiments/<exp>.yaml --out runs/<exp>    # controls, effects, results.md (--pilot for a held batch)
+.venv/bin/python -m harness hookcheck experiments/<exp>.yaml --out runs/<exp>  # position hook against the video, per build
+.venv/bin/python -m harness placebo experiments/<exp>.yaml --out runs/<exp>    # each placebo's exact text and sha256, for its review
 .venv/bin/python -m harness verdict experiments/<exp>.yaml --out runs/<exp> --skill <arm> [--look futility]
 .venv/bin/python -m harness recompute experiments/<exp>.yaml --out runs/<exp>  # metrics from stored captures
 ```
@@ -165,6 +177,6 @@ Requirements: Python 3.11+, Chrome or Chromium, ffmpeg; for Godot builds, Godot 
 ## Known limits
 
 - Telemetry and position come from hooks the builder writes. A build that skips one can't be measured by checks that need it, and counts as failing them.
-- Isolation is by rule and audit, not by the platform: test agents could reach the store and the repository, and only the exclusion rule keeps runs that did out of the results. Hidden-argument calls are checked against the agents' own quotes.
+- Isolation is by rule and audit, not by the platform: test agents could reach the store, the repository and the Project's MCP servers, and only the exclusion rule keeps runs that did out of the results. Hidden-argument calls are checked through their results and the agents' own quotes; code an agent runs in another language is read only for paths, URLs, ref names and command strings, so an evasion built at run time from pieces would get through.
 - Agent play is on virtual time, but CSS animations, the Web Animations API, workers and audio clocks keep real time; such builds are flagged.
 - The panel's calibration needs a set of games people have rated. Until it exists, no panel pick counts and stage 2 does not run.

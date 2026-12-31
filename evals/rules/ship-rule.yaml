@@ -13,13 +13,23 @@
 #       increase; the harness sets the placebo; a change after the first
 #       dispatch voids the verdict; the A/A is corrected for its number of
 #       checks; agent play waits for a calibrated panel.
-version: 4
+#   v5: after controls-v3 was held by false alarms (Dec 31). The exclusion
+#       rule parses shell commands and reads the results of hidden-argument and
+#       MCP calls; MCP calls count as hidden and must be quoted; the four
+#       guardrails are one Holm family; the unmeasurable-build hold is judged as
+#       exclusions are; a check's agreement is recomputed from its registered
+#       labels; control verdicts need an untouched registration; the placebo's
+#       text is hashed and reviewed by meaning; latency decides a skill only once
+#       the position hook agrees with the video.
+version: 5
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
 target_check:  # 0. before a check can decide anything
   written_or_approved_by: "an agent or person other than the skill's author"
   validated_on: "24 to 40 builds made without the skill, each labelled blind from a strip of frames around the event (harness/strips.py) by two labellers from model families other than the author's, or by people"
   agreement_min: 0.85      # check against the labellers' shared label, over every build both labelled the same way
+  agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
+  position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
@@ -37,17 +47,21 @@ fixes_its_failure:  # 1. the main result
     check: "no guardrail rises (same tests as below), and the skill's target check, where it applies, does not move (two-sided exact McNemar, p >= 0.10)"
   missing_rate:
     blocks_if: "the skill arm's share of unmeasurable builds is significantly above none's (one-sided exact McNemar, p < 0.05)"
-    holds_verdict_if_above: 0.15   # any arm: the check isn't working on these builds
+    hold_if_significantly_above_none: "any arm, one-sided Fisher exact test on unmeasurable builds, p < alpha"
+    alpha: 0.05
+    hold_if_batch_above: 0.15   # share of every build the check reads in the batch; a per-arm cap held healthy batches with small arms
 
 placebo:
   set_by: harness            # never by the skill's author
-  excludes: "only pool items that name the target failure (share a distinctive word with its description)"
+  excludes: "pool items that share a distinctive word with the target failure's description, and items a reviewer finds bear on it in meaning"
+  reviewed_by_meaning: "someone other than the skill's author reads the exact text the harness generates and lists any item that bears on the target failure in either direction (placebo/reviews.yaml); the text's sha256 is registered with the approval"
   framing: "the same imperative opening and the same number of sections and bullets as the skill"
   reported: "placebo against none, next to every verdict"
 
 guardrails:  # side effects that can block
   metrics: [launch_ok, runtime_errors, frame_time_p99_ms, time_beyond_50ms_ms]
-  blocks_if: "a significant increase against none: one-sided exact McNemar for yes/no outcomes, one-sided exact Wilcoxon signed-rank for amounts, p < 0.05"
+  blocks_if: "a significant increase against none: one-sided exact McNemar for yes/no outcomes, one-sided exact Wilcoxon signed-rank for amounts, Holm across the four guardrails at family_alpha"
+  family_alpha: 0.05   # tested alone at 0.05 each, the four together wrongly blocked more skills that harm nothing
   caps:  # reported beside the test; a cap alone does not block
     launch_failure_rate: 0.20
     runtime_errors_mean: 1.0
@@ -94,7 +108,9 @@ isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
   prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); git only to hand in its own work on the branch named for it"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
-  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the workspace branch, any access to .git except through git, a remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records; at most two replacements per job, then a failed build"
+  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records; at most two replacements per job, then a failed build"
+  read_as: "shell commands parsed as a shell reads them (redirections, pipes, chains, subshells, substitutions, heredocs, scripts the agent wrote and ran); code in other languages scanned for forbidden paths, URLs, ref names and commands in its strings; the agent's quotes scanned only for forbidden paths, URLs and ref names; results of hidden-argument and MCP calls checked for what they touched (harness/exclusion.py)"
+  mcp: "MCP calls count as hidden-argument calls, and the quotes must give each one's server, tool and arguments; the platform can't start agents without the Project's MCP servers"
   exclusions:  # judged before any verdict
     reported: per arm
     hold_if_significantly_above_none: "one-sided Fisher exact test on excluded runs, p < alpha"
@@ -114,6 +130,7 @@ scale:
     helpful: {power_min: 0.95, check: "a validated target check"}
     harmful: {pairs: 8}
   drift: "a batch whose controls miss their expectation holds every verdict in it; rerun the whole batch, never part of it"
+  control_verdicts: "given only for an untouched registration; a held batch's builds may be analysed as a pilot, labelled as one and never pooled with a rerun"
   ledger: "every batch is reported, held and aborted ones included (results/batches.md)"
 
 verdict_shows: [effect on the target failure, placebo against none, missing rate per arm, guardrails, side effects, panel preference with its calibration score once counted, cost per arm, what was not tested]

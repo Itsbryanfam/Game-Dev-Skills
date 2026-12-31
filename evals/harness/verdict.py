@@ -197,8 +197,10 @@ def _diffs(rows, inst, m):
 
 
 def guardrails(rows, inst, rule=None):
-    """Blocks only on a significant increase against the comparison arm; caps
-    are reported beside the test (ship rule v4)."""
+    """Blocks only on a significant increase against the comparison arm, with
+    Holm across the guardrail family, so that together the tests wrongly block
+    at most family_alpha of skills that harm nothing; caps are reported beside
+    the test."""
     rule = rule or _rule()
     caps = rule["guardrails"]["caps"]
     out = {}
@@ -218,9 +220,40 @@ def guardrails(rows, inst, rule=None):
             cap = {"runtime_errors": caps["runtime_errors_mean"], "frame_time_p99_ms": caps["frame_time_p99_ms"],
                    "time_beyond_50ms_ms": caps["time_beyond_50ms_ms_mean"]}[m]
         p = 1.0 if p is None else p
-        out[m] = {"p_increase": p, "blocks": p < 0.05, "level": level, "cap": cap,
-                  "above_cap": level is not None and level > cap}
+        out[m] = {"p_increase": p, "level": level, "cap": cap, "above_cap": level is not None and level > cap}
+    adj = stats.holm({m: v["p_increase"] for m, v in out.items()}, rule["guardrails"]["family_alpha"], none_as_one=True)
+    for m, v in out.items():
+        v["p_holm"], v["blocks"] = adj[m]["p_holm"], adj[m]["reject"]
     return out
+
+
+def missing_check(rows, check, arms=None, base="none", role=None, rule=None):
+    """Builds the check can't measure, judged as exclusions are: per arm
+    against the no-skill arm (one-sided Fisher exact) and over every build the
+    check reads in the batch. A cap per arm held healthy batches whenever an
+    arm was small (2 of 8 is already 25%)."""
+    rule = rule or _rule()
+    mr = rule["fixes_its_failure"]["missing_rate"]
+    by = {}
+    for r in rows.values():
+        j = r["job"]
+        if (arms is not None and j["arm"] not in arms) or (role and j.get("role", "signal") != role):
+            continue
+        d = by.setdefault(j["arm"], {"builds": 0, "missing": 0})
+        d["builds"] += 1
+        d["missing"] += int(r["metrics"].get(check["metric"]) is None)
+    b = by.get(base, {"builds": 0, "missing": 0})
+    out, holds = {}, []
+    for arm, d in sorted(by.items()):
+        p = None if arm == base else stats.fisher_one_sided(d["missing"], d["builds"], b["missing"], b["builds"])
+        out[arm] = {**d, "rate": d["missing"] / d["builds"] if d["builds"] else 0.0, "p_above_none": p}
+        if p is not None and p < mr["alpha"]:
+            holds.append(f"{arm}: {check['metric']} can't be measured significantly more often than with {base} (p {p:.3f})")
+    n = sum(d["builds"] for d in by.values())
+    k = sum(d["missing"] for d in by.values())
+    if n and k / n > mr["hold_if_batch_above"]:
+        holds.append(f"{check['metric']} can't be measured on {k} of {n} builds ({k / n:.0%}), above {mr['hold_if_batch_above']:.0%}")
+    return {"by_arm": out, "batch": {"builds": n, "missing": k, "rate": k / n if n else 0.0}, "holds": holds}
 
 
 def missing_rate(rows, inst, check):
@@ -263,6 +296,35 @@ def side_effects_v4(rows, inst, family, alpha=0.10):
     return {m: {"p": pvals[m], "p_holm": adj[m]["p_holm"], "moved": adj[m]["reject"]} for m in family}
 
 
+def _validation_problems(tf, tc):
+    """Recompute the check's agreement from its registered labels; the number
+    written in prediction.yaml is not trusted."""
+    from .labelcheck import recompute
+
+    chk, val = tf["check"], tf.get("validation") or {}
+    if chk.get("method") == "label":
+        if not val.get("labels"):
+            return ["the target check has no registered blind labels"]
+        r = recompute(EVALS_ROOT / val["labels"])
+        out = []
+        if r["agreement"] is None or r["agreement"] < tc["agreement_min"]:
+            out.append(f"the check agrees with the blind labels on {r['agreement']} of no-skill builds, below {tc['agreement_min']}")
+        if r["labellers_meeting_min"] < 2:
+            out.append("fewer than two labellers agree with the shared label often enough; the question is unclear")
+        if r["n_unaided"] < 24:
+            out.append(f"validated on {r['n_unaided']} no-skill builds, fewer than 24")
+        return out
+    if chk.get("metric") in ("input_latency_ms", "input_ramp_ms") or chk.get("method") == "hook":
+        hv = val.get("hook_validation")
+        if not hv:
+            return ["the position hook has not been validated against the video for this check"]
+        from .hookcheck import summarize
+        s = summarize(EVALS_ROOT / hv)
+        if s["agreement"] is None or s["agreement"] < tc["agreement_min"]:
+            return [f"the position hook agrees with the video on {s['agreement']} of builds, below {tc['agreement_min']}"]
+    return []
+
+
 def _check_of(skill_dir):
     from .skills import load_skill
 
@@ -270,22 +332,32 @@ def _check_of(skill_dir):
     return tf, tf["check"]
 
 
-def control_verdicts(exp):
-    """Controls under ship rule v4, from the spec's checks. The A/A puts every
+def control_verdicts(exp, pilot=False):
+    """Controls under the ship rule, from the spec's checks. The A/A puts every
     one of its checks and the whole null_check metric family into one Holm
-    family at family alpha 0.10."""
+    family at family alpha 0.10. Refuses unless the registration is untouched;
+    a pilot runs anyway and says it is not a verdict."""
+    from . import registry
+
+    ok, why = registry.verdict_allowed(exp.spec_path)
+    if not ok and not pilot:
+        return {"status": "refused", "reasons": why, "checks": [], "controls": {}, "missing_holds": [], "batch": "refused"}
     rows = analysis.load_outcomes(exp)
     spec = exp.spec
     out, aa_p, aa_rows = [], {}, []
-    missing_hold = []
+    missing_hold, by_metric = [], {}
+    for c in spec["checks"]:
+        _, chk = _check_of(c["failure"])
+        arms, _ = by_metric.setdefault(chk["metric"], (set(), chk))
+        arms |= {c["x"], c["y"]}
+    missing = {m: missing_check(rows, chk, arms=arms) for m, (arms, chk) in by_metric.items()}
+    for m in missing.values():
+        missing_hold += m["holds"]
     for c in spec["checks"]:
         tf, chk = _check_of(c["failure"])
         inst = _pairs(exp, c["x"], c["y"])
         eff = _failure_on(rows, inst, chk)
         miss = missing_rate(rows, inst, chk)
-        for arm, r in ((c["x"], miss["rate_x"]), (c["y"], miss["rate_y"])):
-            if r > _rule()["fixes_its_failure"]["missing_rate"]["holds_verdict_if_above"]:
-                missing_hold.append(f"{arm}: {r:.0%} of builds can't be measured by {chk['metric']}")
         row = {"id": c["id"], "x": c["x"], "y": c["y"], "expect": c["expect"], "failure": tf["description"], "effect": eff,
                "missing": miss}
         if c["expect"] == "same":
@@ -316,17 +388,20 @@ def control_verdicts(exp):
     }
     excl = exclusion_check(exp.exclusions_by_arm()) if hasattr(exp, "exclusions_by_arm") else {"by_arm": {}, "holds": []}
     held = (not all(controls.values())) or bool(missing_hold) or bool(excl["holds"])
-    why = ("held: a control missed its expectation, a check could not measure its builds, or exclusions track an arm"
-           if held else "controls pass")
-    return {"checks": out, "aa_family": aa, "controls": controls, "missing_holds": missing_hold, "exclusions": excl,
-            "batch": why}
+    batch = ("held: a control missed its expectation, a check could not measure its builds, or exclusions track an arm"
+             if held else "controls pass")
+    return {"status": "pilot" if pilot else "verdict", "registration": why, "checks": out, "aa_family": aa,
+            "controls": controls, "missing": missing, "missing_holds": missing_hold, "exclusions": excl, "batch": batch}
 
 
 def render_controls(res):
     def pct(v):
         return "–" if v is None else f"{v * 100:.0f}%"
 
-    lines = ["## Controls under ship rule v4", "",
+    if res.get("status") == "refused":
+        return "## Controls\n\nRefused: " + "; ".join(res["reasons"]) + ".\n"
+    title = "## Controls: pilot, not a verdict" if res.get("status") == "pilot" else "## Controls"
+    lines = [title, "",
              "| Check | Pairs | First arm fails | Second arm fails | Difference [90% CI] | Discordant | Unmeasurable (counted as failing) | p | Result |",
              "|---|---|---|---|---|---|---|---|---|"]
     for r in res["checks"]:
@@ -342,6 +417,12 @@ def render_controls(res):
               + f". Batch: {res['batch']}."]
     for h in res["missing_holds"]:
         lines.append(f"- Held: {h}")
+    for metric, mc in res.get("missing", {}).items():
+        lines.append(f"- Unmeasurable by {metric}: " + "; ".join(
+            f"{arm} {r['missing']}/{r['builds']}" + ("" if r["p_above_none"] is None else f" (p above none {r['p_above_none']:.3f})")
+            for arm, r in mc["by_arm"].items()) + f"; batch {mc['batch']['missing']}/{mc['batch']['builds']}.")
+    if res.get("status") == "pilot" and res.get("registration"):
+        lines.append("- Registration: " + "; ".join(res["registration"]) + ".")
     ex = res.get("exclusions", {})
     if ex.get("by_arm"):
         lines += ["", "Runs excluded under the isolation rule: " + "; ".join(
@@ -369,8 +450,9 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     else:
         val = tf.get("validation") or {}
         tc = rule["target_check"]
-        if (val.get("agreement") or 0) < tc["agreement_min"] or not val.get("approved_by") or val.get("approved_by") == val.get("author"):
-            why.append("the target check is not validated against blind labels and approved by someone other than the skill's author")
+        if not val.get("approved_by") or val.get("approved_by") == val.get("author"):
+            why.append("the target check is not approved by someone other than the skill's author")
+        why += _validation_problems(tf, tc)
     if why:
         return {"skill": skill.name, "status": "refused", "ships": False, "reasons": why}
     chk = tf["check"]
@@ -407,13 +489,14 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     report["missing"] = miss
     if miss["p_increase"] < 0.05:
         reasons.append(f"significantly more builds can't be measured with the skill ({miss['rate_x']:.0%} vs {miss['rate_y']:.0%})")
-    if max(miss["rate_x"], miss["rate_y"]) > fx["missing_rate"]["holds_verdict_if_above"]:
-        return {"skill": skill.name, "status": "held", "ships": False, "report": report,
-                "reasons": ["the check can't measure too many builds; the verdict is held"]}
+    mc = missing_check(rows, chk, base=none_arm, role="signal", rule=rule)
+    report["missing_by_arm"] = mc
+    if mc["holds"]:
+        return {"skill": skill.name, "status": "held", "ships": False, "report": report, "reasons": mc["holds"]}
 
     g = guardrails(rows, sig_none, rule)
     report["guardrails"] = g
-    reasons += [f"guardrail {m} rose significantly (p {v['p_increase']:.3f})" for m, v in g.items() if v["blocks"]]
+    reasons += [f"guardrail {m} rose significantly (Holm p {v['p_holm']:.3f})" for m, v in g.items() if v["blocks"]]
 
     neg = _pairs(exp, skill_arm, none_arm, role="negative")
     if neg:

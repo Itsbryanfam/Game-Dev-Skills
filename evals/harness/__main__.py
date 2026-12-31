@@ -54,6 +54,7 @@ def main(argv=None):
     ap.add_argument("--set")
     ap.add_argument("--skill", help="skill arm id for `verdict`")
     ap.add_argument("--look", default="final", choices=["final", "futility"])
+    ap.add_argument("--pilot", action="store_true", help="`analyze` a batch that can't give a verdict, labelled as a pilot")
     a = ap.parse_args(argv)
     cmd = a.command
 
@@ -170,6 +171,17 @@ def main(argv=None):
             print(r["job"], r["arm"], json.dumps(r["diffs"]))
         print(f"recomputed {len(res)} plays from their stored captures; {len(changed)} changed "
               f"(previous values kept in metrics.before-recompute.json)")
+    elif cmd == "hookcheck":
+        from . import hookcheck
+
+        res = hookcheck.check_plays(exp)
+        print(f"position hook agrees with the video on {res['agreeing']} of {res['judged']} builds judged "
+              f"(agreement {res['agreement']}); details in {exp.out / 'analysis' / 'hook-validation.json'}")
+    elif cmd == "placebo":
+        for aid, arm in exp.arms.items():
+            if arm.kind == "placebo" and "twin_of" not in arm.info:
+                print(f"## {aid}: placebo of {arm.info['placebo_of']}\nsha256 {arm.info['text_sha256']}; "
+                      f"review: {arm.info.get('review') or 'none recorded'}\n\n{arm.skills[0].render()}\n")
     elif cmd == "analyze":
         from . import verdict
 
@@ -177,7 +189,7 @@ def main(argv=None):
         reg = registry.verify(exp.spec_path)
         md = report.render(exp, res, reg)
         if exp.spec.get("checks"):
-            cv = verdict.control_verdicts(exp)
+            cv = verdict.control_verdicts(exp, pilot=a.pilot)
             (exp.out / "analysis").mkdir(parents=True, exist_ok=True)
             (exp.out / "analysis" / "controls.json").write_text(json.dumps(cv, indent=1, default=str))
             md = verdict.render_controls(cv) + "\n" + md

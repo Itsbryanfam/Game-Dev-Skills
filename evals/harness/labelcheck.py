@@ -86,6 +86,23 @@ def apply_labels(exp, labels, key, metric):
                                              "_strip": sid})
 
 
+def recompute(path, unaided_arms=("none", "none_twin"), labellers_min=0.80):
+    """A label check's agreement, recomputed from its registered per-strip
+    labels rather than read from the number written beside them."""
+    d = read_json(path)
+    strips = d["strips"]
+    names = [n for n in d["labellers"] if n != "check"]
+    refs = {n: {sid: {"answer": s.get(n)} for sid, s in strips.items()} for n in names}
+    check = {sid: {"answer": s.get("check")} for sid, s in strips.items()}
+    unaided = [sid for sid, s in strips.items() if s.get("arm") in unaided_arms]
+    groups = {"unaided": unaided, "aided": [sid for sid in strips if sid not in unaided]}
+    res = validate(check, refs, groups)
+    cu = res["check_vs_majority"]["unaided"]
+    return {"agreement": (cu["agree"] / cu["n"]) if cu["n"] else None, "n_unaided": cu["n"],
+            "aided": res["check_vs_majority"]["aided"], "labellers_vs_majority": res["labellers_vs_majority"],
+            "labellers_meeting_min": sum(1 for v in res["labellers_vs_majority"].values() if v >= labellers_min)}
+
+
 def validate(check, refs, groups):
     """check: labels of the candidate check; refs: {name: labels} of the three
     reference labellers; groups: {name: [strip ids]}. Returns agreements."""

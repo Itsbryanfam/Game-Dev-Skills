@@ -1,0 +1,17 @@
+# Placebo texts reviewed by meaning (ship rule: placebo.reviewed_by_meaning).
+#
+# The harness first drops pool items that share a distinctive word with the
+# skill's target failure. A reviewer other than the skill's author then reads
+# the exact text the harness generates and lists under exclude_items any item
+# that bears on the failure in meaning, in either direction, though it shares
+# no word with it. Those items are dropped, the text is generated again and
+# reviewed again. A placebo arm registers only with an approval of its exact
+# text: the sha256 of the rendered skill, as `python -m harness placebo EXP`
+# prints it.
+#
+# skills:
+#   <skill name>:
+#     exclude_items: ["<pool item text>", ...]
+#     approved:
+#       - {text_sha256: <hex>, reviewed_by: "<who>", at: "<UTC time>", note: "<what was read>"}
+skills: {}

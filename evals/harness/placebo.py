@@ -7,6 +7,7 @@ extra context, not against nothing. It mirrors the skill's markdown shape
 count.
 """
 
+import hashlib
 import re
 
 from .skills import Skill
@@ -14,6 +15,7 @@ from .tokens import count_tokens
 from .util import EVALS_ROOT, read_yaml, seeded_rng
 
 POOL_PATH = EVALS_ROOT / "placebo" / "generic-advice.yaml"
+REVIEWS_PATH = EVALS_ROOT / "placebo" / "reviews.yaml"
 
 GENERIC_DESCRIPTIONS = [
     "General advice for building small games carefully.",
@@ -28,11 +30,21 @@ def _shape(body: str):
     return sections, max(bullets, 1)
 
 
-def _eligible(pool, exclude_tags, failure_text=None):
+def _eligible(pool, exclude_tags, failure_text=None, exclude_items=()):
     exclude = set(exclude_tags or [])
     words = failure_words(failure_text) if failure_text else set()
+    dropped = set(exclude_items or ())
     return [it["text"] for it in pool["items"]
-            if not exclude.intersection(it.get("tags", [])) and not (words & _stems(it["text"]))]
+            if not exclude.intersection(it.get("tags", [])) and not (words & _stems(it["text"])) and it["text"] not in dropped]
+
+
+def reviews():
+    """Reviews of generated placebo texts by meaning (placebo/reviews.yaml)."""
+    return (read_yaml(REVIEWS_PATH) or {}).get("skills") or {} if REVIEWS_PATH.exists() else {}
+
+
+def text_sha256(placebo: Skill) -> str:
+    return hashlib.sha256(placebo.render().encode()).hexdigest()
 
 
 # Words too common in English or in game advice to say anything about a
@@ -71,7 +83,7 @@ OPENING = "Apply all of the following."
 
 
 def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="placebo", pool=None, failure_text=None,
-                 opening="Keep these points in mind while you work.") -> tuple[Skill, dict]:
+                 opening="Keep these points in mind while you work.", exclude_items=()) -> tuple[Skill, dict]:
     pool = pool or read_yaml(POOL_PATH)
     rng = seeded_rng(seed, skill.name)
     if frontmatter == "same":
@@ -83,7 +95,7 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     head = count_tokens(Skill(name=name, description=desc, body="").render())
     target = count_tokens(skill.render()) - head
     n_sections, n_bullets = _shape(skill.body)
-    items = _eligible(pool, exclude_tags, failure_text)
+    items = _eligible(pool, exclude_tags, failure_text, exclude_items)
     if not items:
         raise ValueError("placebo pool is empty after exclusions")
     rng.shuffle(items)
@@ -126,9 +138,11 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
         "frontmatter": frontmatter,
         "exclude_tags": list(exclude_tags or []),
         "excluded_failure_words": sorted(failure_words(failure_text)) if failure_text else [],
+        "excluded_by_review": sorted(exclude_items or ()),
         "opening": opening,
         "sections": [n_sections, len(sections) if headed else 0],
         "bullets": [n_bullets, sum(len(bs) for _, bs in sections)],
     }
     info["ratio"] = round(info["placebo_render_tokens"] / max(1, info["skill_render_tokens"]), 3)
+    info["text_sha256"] = text_sha256(placebo)
     return placebo, info
