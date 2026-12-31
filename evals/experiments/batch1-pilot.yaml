@@ -11,6 +11,8 @@ purpose: >
   of a remake. Their first-wave builds stay in their retired cells, which are
   never pooled and never dispatched again; new cells at the end hold the new
   requests, so every job keeps its cell.
+  Then grok-4.7 at medium reasoning, once per request and engine, to see whether
+  it is much faster than at high and shows the failures about as often.
 pilot: true
 cells:
   - {brief: briefs/honey-dash, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal, replicates: 3}
@@ -53,12 +55,30 @@ cells:
   - {brief: briefs/snake, engine: browser, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
   - {brief: briefs/snake, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
   - {brief: briefs/snake, engine: godot, model: grok-4.7, reasoning: high, role: negative, replicates: 2}
+  # grok-4.7 at medium reasoning, once per request and engine: is it much faster, and
+  # does it show the failures about as often as at high?
+  - {brief: briefs/honey-dash, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/honey-dash, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crypt-steps, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crypt-steps, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/comet-guard, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/comet-guard, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crate-puzzle, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/crate-puzzle, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7, reasoning: medium, role: signal, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/snake, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/snake, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
 replicates: 3
 delivery: inject
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
 builder_options:  # passed to CreateAgent as model_options
   claude-sonnet-5-6: {reasoning_effort: medium}
-  grok-4.7: {reasoning_effort: high, speed: default, context: 256k}  # as the baseline's B games
+  grok-4.7: {reasoning_effort: high, speed: default, context: 256k}  # as the baseline's B games; a cell's reasoning overrides reasoning_effort
 arms:
   - {id: none}
 isolation: >

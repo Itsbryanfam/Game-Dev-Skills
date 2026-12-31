@@ -64,9 +64,15 @@ def test_a_label_set_is_written_with_a_key_kept_apart(tmp_path):
     (short / "events.jsonl").write_text("")
     Image.new("RGB", (96, 54)).save(short / "frames" / "000000.jpg")
     (short / "frames.jsonl").write_text(json.dumps({"i": 0, "t": 0, "file": "000000.jpg"}) + "\n")
-    key, unmeasured = probestrips.make_label_set([{"job": "j1", "play_dir": play}, {"job": "j2", "play_dir": short}],
-                                                 "stuck_key", tmp_path / "set", tmp_path / "key.json", seed=1)
-    assert unmeasured == ["j2"], "a capture that ends early gets no strip"
-    (sid, rec), = key.items()
-    assert rec == {"job": "j1", "probe": "stuck_key"} and (tmp_path / "set" / "strips" / f"{sid}.jpg").exists()
+    still = tmp_path / "plays" / "j3"
+    (still / "frames").mkdir(parents=True)
+    (still / "compiled_plan.json").write_text(json.dumps(c))
+    Image.new("RGB", (96, 54)).save(still / "frames" / "000000.jpg")
+    (still / "frames.jsonl").write_text(json.dumps({"i": 0, "t": 0, "file": "000000.jpg"}) + "\n")
+    (still / "events.jsonl").write_text(json.dumps({"k": "frame", "t": c["duration_ms"]}) + "\n")
+    items = [{"job": "j1", "play_dir": play}, {"job": "j2", "play_dir": short}, {"job": "j3", "play_dir": still}]
+    key, unmeasured = probestrips.make_label_set(items, "stuck_key", tmp_path / "set", tmp_path / "key.json", seed=1)
+    assert unmeasured == ["j2"], "a capture that ends early gets no strip; a still picture that ran to the end does"
+    assert sorted(r["job"] for r in key.values()) == ["j1", "j3"] and all(r["probe"] == "stuck_key" for r in key.values())
+    assert all((tmp_path / "set" / "strips" / f"{sid}.jpg").exists() for sid in key)
     assert read_json(tmp_path / "key.json")["strips"] == key and not (tmp_path / "set" / "key.json").exists()

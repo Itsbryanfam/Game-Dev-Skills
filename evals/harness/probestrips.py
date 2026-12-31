@@ -107,9 +107,15 @@ FRAME_W, FRAME_H, LABEL_H, TITLE_H = 400, 225, 24, 34
 
 
 def make_strip(play_dir, title, marks, out_path, cols=4):
+    """False when the capture ended before the strip's last mark. A browser's
+    screencast sends a frame only when the picture changes, so a still game's
+    last frame can be long before the capture's end, which the last event
+    (an animation frame, an input, a state report) shows instead."""
     play_dir = Path(play_dir)
     meta = media.frames_meta(play_dir)
-    if not meta or marks[-1][0] > meta[-1]["t"] + 100:
+    events = read_jsonl(play_dir / "events.jsonl") if (play_dir / "events.jsonl").exists() else []
+    end = max(([meta[-1]["t"]] if meta else []) + [e["t"] for e in events if e.get("t") is not None], default=None)
+    if not meta or end is None or marks[-1][0] > end + 100:
         return False
     w, h = (FRAME_W, FRAME_H) if len(marks) <= 16 else (FRAME_W * 3 // 4, FRAME_H * 3 // 4)
     cols = cols if len(marks) <= 16 else 6
