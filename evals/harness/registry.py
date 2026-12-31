@@ -78,6 +78,15 @@ def frozen_files(spec_path):
         files.setdefault(f"check:{c['failure']}:prediction.yaml", d / "prediction.yaml")
     for i, lab in enumerate(spec.get("check_labels", [])):
         files[f"labels:{i}"] = resolve(lab)
+    # A skill verdict's check (verdicts.<arm>.check): its folder whole, question
+    # and labels included, and its validation labels, which pin each stored
+    # capture by hash (labelcheck.hook_answer_problems).
+    for v in (spec.get("verdicts") or {}).values():
+        if isinstance(v, dict) and v.get("check"):
+            files.setdefault(f"check:{v['check']}", resolve(v["check"]))
+            lab = (v.get("validation") or {}).get("labels")
+            if lab:
+                files.setdefault(f"labels:{lab}", resolve(lab))
     files["placebo_pool"] = resolve(spec.get("placebo_pool") or "placebo/generic-advice.yaml")
     if (EVALS_ROOT / "placebo" / "reviews.yaml").exists():
         files["placebo_reviews"] = EVALS_ROOT / "placebo" / "reviews.yaml"
