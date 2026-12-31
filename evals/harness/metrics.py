@@ -245,21 +245,25 @@ def away_spans(compiled):
 
 def fn_state_changed(ctx, cfg):
     """1 if any of the named fields of the game's state hook changed inside
-    the window, 0 if none did, None without state samples. The window is
-    every time away (`during: away`, the default) or [from, to] in ms; `after`
+    the window, 0 if none did, and None if it can't tell: no state samples,
+    or a named field the hook never reports in a window. The window is every
+    time away (`during: away`, the default) or [from, to] in ms; `after`
     leaves out its first ms."""
     states = [e for e in ctx["events"] if e["k"] == "state" and isinstance(e.get("v"), dict)]
     spans = away_spans(ctx["compiled"]) if cfg.get("during", "away") == "away" else [(float(cfg["from"]), float(cfg["to"]))]
     if not states or not spans:
         return None
+    unseen = False
     for a, b in spans:
         a += float(cfg.get("after", 0))
         before = [s["v"] for s in states if s["t"] <= a]
         vals = before[-1:] + [s["v"] for s in states if a < s["t"] < b]
         for f in cfg["fields"]:
-            if len({json.dumps(v.get(f), sort_keys=True) for v in vals if f in v}) > 1:
+            seen = {json.dumps(v[f], sort_keys=True) for v in vals if f in v}
+            if len(seen) > 1:
                 return 1.0
-    return 0.0
+            unseen = unseen or not seen
+    return None if unseen else 0.0
 
 
 FUNCS = {

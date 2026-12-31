@@ -80,6 +80,13 @@ def test_bad_away_spans_are_refused(steps):
         plan(steps)
 
 
+@pytest.mark.parametrize("repeat", [{"rate_hz": 0}, {"rate_hz": -5}, {"rate_hz": float("inf")}, {"rate_hz": 1000},
+                                    {"delay_ms": -1}, {"delay_ms": float("inf")}])
+def test_bad_key_repeat_settings_are_refused_rather_than_hanging(repeat):
+    with pytest.raises(ValueError):
+        plan([{"from": 0, "to": 3000, "hold_key": "ArrowLeft"}], key_repeat=repeat)
+
+
 # -- browser keys ---------------------------------------------------------------------------
 
 def test_key_messages_match_playwrights_dispatch():
@@ -140,6 +147,14 @@ def test_state_changed_reads_the_time_away():
     assert fn_state_changed(ctx([]), {"fields": ["x"]}) is None
     assert fn_state_changed(ctx(late, away=()), {"fields": ["x"]}) is None
     assert fn_state_changed(ctx(late, away=()), {"fields": ["x"], "during": "span", "from": 2000, "to": 3000}) == 1.0
+
+
+def test_a_field_the_hook_never_reports_is_unmeasured_not_unchanged():
+    no_hp = [state(0, x=1), state(3000, x=1)]
+    assert fn_state_changed(ctx(no_hp), {"fields": ["hp"]}) is None
+    assert fn_state_changed(ctx(no_hp), {"fields": ["x", "hp"]}) is None
+    moved = [state(0, x=1), state(3000, x=2)]
+    assert fn_state_changed(ctx(moved), {"fields": ["hp", "x"]}) == 1.0, "a change it can see decides"
 
 
 # -- checks made of probes ---------------------------------------------------------------------

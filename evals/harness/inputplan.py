@@ -31,6 +31,7 @@ deliver it to the game.
 from .util import seeded_rng
 
 DEFAULT_REPEAT = {"delay_ms": 500, "rate_hz": 30}
+MAX_REPEAT_HZ = 100  # keyboards repeat at most about 50 times a second
 
 
 def _rand(rng, spec):
@@ -141,6 +142,8 @@ def compile_plan(plan: dict, seed) -> dict:
     out = {"duration_ms": float(plan["duration_ms"]), "events": events, "labels": labels, "seed": str(seed)}
     if plan.get("key_repeat"):
         rep = {**DEFAULT_REPEAT, **(plan["key_repeat"] if isinstance(plan["key_repeat"], dict) else {})}
+        if not (0 < float(rep["rate_hz"]) <= MAX_REPEAT_HZ and 0 <= float(rep["delay_ms"]) < float("inf")):
+            raise ValueError(f"key_repeat needs 0 < rate_hz <= {MAX_REPEAT_HZ} and a finite delay_ms >= 0: {plan['key_repeat']}")
         out["key_repeat"] = rep
         events = sorted(events + _repeats(events, float(rep["delay_ms"]), float(rep["rate_hz"]), out["duration_ms"]),
                         key=lambda e: (e["t"], not e["down"], bool(e.get("repeat"))))
