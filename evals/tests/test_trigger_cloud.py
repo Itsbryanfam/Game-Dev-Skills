@@ -744,8 +744,10 @@ def source(tmp_path, stack):
             spec["router"] = "../skills/router"
         (r / "skills" / name / "trigger.yaml").write_text(yaml.safe_dump(spec))
     _git("init", "-q", cwd=r)
-    _git("-c", "user.name=Test Agent", "-c", "user.email=agent@example.com", "add", "-A", cwd=r)
-    _git("-c", "user.name=Test Agent", "-c", "user.email=agent@example.com", "commit", "-q", "-m", "stack", cwd=r)
+    _git("config", "user.name", "Test Agent", cwd=r)
+    _git("config", "user.email", "agent@example.com", cwd=r)
+    _git("add", "-A", cwd=r)
+    _git("commit", "-q", "-m", "stack", cwd=r)
     return r, _git("rev-parse", "HEAD", cwd=r).strip()
 
 
