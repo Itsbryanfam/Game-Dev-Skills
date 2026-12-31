@@ -627,8 +627,13 @@ def fn_hotkey_after_click(ctx, cfg):
     from the first press to the window's end, since an even number of
     toggles would end where it started. Only the clicks the plan tagged cfg
     tag (default "button") count, each matched to the nearest planned click.
-    1 if it fails after any click; None if no click found its button."""
+    A click whose window sees the round end or a life lost can't show it,
+    since the hotkey stops for a reason of its own, and neither can a game
+    whose effect field never moves in the whole play.
+    1 if it fails after any click; None if no click could show it."""
     states = _states(ctx)
+    if len({repr(s["v"].get(cfg["effect"])) for s in states}) < 2:
+        return None
     planned = [a for a in ctx["compiled"].get("actions", []) if "click" in a]
     tag = cfg.get("tag", "button")
 
@@ -648,6 +653,9 @@ def fn_hotkey_after_click(ctx, cfg):
             continue
         s0, s1 = _state_at(states, presses[0] - 1), _state_at(states, end)
         if not s0 or not s1 or cfg["effect"] not in s0 or cfg["effect"] not in s1:
+            continue
+        at_click = _state_at(states, c["t"])
+        if any(_play_ended(at_click, s["v"]) for s in states if c["t"] < s["t"] <= end):
             continue
         took = field is not None and any(field in s["v"] and s["v"][field] != s0.get(field)
                                          for s in states if presses[0] <= s["t"] <= end)

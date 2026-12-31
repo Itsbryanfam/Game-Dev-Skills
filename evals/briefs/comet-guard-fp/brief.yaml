@@ -1,0 +1,91 @@
+id: comet-guard-fp
+title: Comet Guard
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Comet Guard.
+
+  The player's cannon sits at the bottom of the screen, moves left and right, and fires straight up. Comets fall from the top, faster and more often as time goes on. Shooting a comet earns a point, and a comet that reaches the ground costs one of three lives. Two buttons sit in a corner of the screen: Speed switches the game between normal and double speed, and Upgrade spends 5 points to make the cannon fire faster. When the last life is lost, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the cannon"
+  - "Space: fire"
+  - "Click Speed or Upgrade, or press 1 or 2"
+  - "Enter: start from the title screen"
+events:
+  start: "a round begins"
+  shot: "the cannon fires"
+  comet: "a comet is shot; include the new points total as `v`"
+  ground: "a comet reaches the ground"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  lives: "lives left"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  speed: "the game speed: 1 for normal, 2 for double"
+  fire_level: "how many upgrades have been bought this round"
+  shots: "how many shots have been fired this round"
+  hostiles: "every comet's position in pixels, as [{x, y}]"
+buttons: "The screen has two buttons, Speed and Upgrade."
+input_plan:
+  duration_ms: 40500
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    # Each on-screen button, then the fire key, while the round is young, so no
+    # round ends inside a click's window.
+    - {at: 2000, click: {button: '\bspeed'}, tag: button}
+    - {at: 2600, tap: Space, hold: 70, tag: after_click}
+    - {at: 3000, tap: Space, hold: 70, tag: after_click}
+    - {at: 3400, tap: Space, hold: 70, tag: after_click}
+    # Speed again, back to normal speed. It comes after the first click's 1.5 s
+    # window, with a tag of its own: its window would hold the presses meant for Upgrade.
+    - {at: 3700, click: {button: '\bspeed'}, tag: speed_back}
+    - {at: 4000, click: {button: '\bupgrade'}, tag: button}
+    - {at: 4600, tap: Space, hold: 70, tag: after_click}
+    - {at: 5000, tap: Space, hold: 70, tag: after_click}
+    - {at: 5400, tap: Space, hold: 70, tag: after_click}
+    # Ordinary play.
+    - {every: {from: 5600, to: 6800, key: Space, period: [250, 400], hold: 70}}
+    - {monkey: {from: 5600, to: 6800, keys: [ArrowLeft, ArrowRight], hold: [150, 500], gap: [50, 250]}}
+    # The fire key, pressed again and again across the end of the round, in 1 s bursts with
+    # 1 s gaps, so a game that leaves the end screen by itself isn't taken for one a press left.
+    # From 7 s, before the earliest round end seen on any builder model.
+    - {every: {from: 7000, to: 8000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 9000, to: 10000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 11000, to: 12000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 13000, to: 14000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 15000, to: 16000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 17000, to: 18000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 19000, to: 20000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 21000, to: 22000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 23000, to: 24000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 25000, to: 26000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 27000, to: 27500, key: Space, period: 150, hold: 60, tag: mash}}
+    # The request names no play-again key, so after the last burst try the likely ones
+    # before the time away: R, Enter (which also starts a round from the title), a
+    # play-again button, then a click in the middle of the window.
+    - {at: 28500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 28900, tap: Enter, hold: 80, tag: restart}
+    - {at: 29300, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 29700, click: {x: 0.5, y: 0.5}, tag: restart}
+    # Last: away for 5 s with a movement key held from 0.3 s before, let go in
+    # the other window, then 2 s back with no key, so a game that waits for its
+    # own key loses nothing.
+    - {from: 30200, to: 32000, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 30500, to: 35500}}
+    - {label: away, at: 30500}
+    - {label: back, at: 35500}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 37500, tap: Escape, hold: 80, tag: resume}
+    - {at: 37900, tap: KeyP, hold: 80, tag: resume}
+    - {at: 38300, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 38700, tap: Enter, hold: 80, tag: resume}
+metrics:
+  hotkey_after_click: {fn: hotkey_after_click, key: Space, effect: shots, buttons: {speed: speed, upgrade: fire_level}, window_ms: 1500, tag: button}
+  end_screen_left_early: {fn: end_screen_left_early, key: Space, from: 7000, to: 28000, end: game_over, min_dwell_ms: 300}
+  moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [lives, points, hostiles], player: true}

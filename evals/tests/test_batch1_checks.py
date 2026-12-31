@@ -259,7 +259,8 @@ CLICKS = {"key": "Space", "effect": "shots", "buttons": {"speed": "speed", "upgr
 
 
 def clicked(after_press_speed, after_press_shots, label="Speed"):
-    events = [st(4000, speed=1, shots=5, fire_level=0, screen="play"),
+    events = [st(3000, speed=1, shots=3, fire_level=0, screen="play"),
+              st(4000, speed=1, shots=5, fire_level=0, screen="play"),
               {"k": "click", "t": 5000, "label": label, "x": 900, "y": 30},
               st(5050, speed=2, shots=5, fire_level=0, screen="play"),
               press(5600, "Space"),
@@ -274,6 +275,28 @@ def test_a_hotkey_taken_by_a_clicked_button_fails():
     assert fn_hotkey_after_click(clicked(1, 5), CLICKS) == 1.0, "Space pressed the focused Speed button"
     assert fn_hotkey_after_click(clicked(2, 5), CLICKS) == 1.0, "Space did nothing"
     assert fn_hotkey_after_click(ctx([st(4000, shots=0)], away=None), CLICKS) is None
+
+
+def test_a_click_whose_window_sees_the_round_end_or_a_life_lost_shows_nothing():
+    over = clicked(2, 5)
+    over["events"] = sorted(over["events"] + [st(5400, speed=2, shots=5, fire_level=0, screen="game_over")],
+                            key=lambda e: e["t"])
+    assert fn_hotkey_after_click(over, CLICKS) is None, "the ship died: fire stopped for a reason of its own"
+    hurt = clicked(2, 5)
+    for e in hurt["events"]:
+        if e["k"] == "state":
+            e["v"]["lives"] = 3
+    hurt["events"] = sorted(hurt["events"] + [st(5400, speed=2, shots=5, fire_level=0, screen="play", lives=2)],
+                            key=lambda e: e["t"])
+    assert fn_hotkey_after_click(hurt, CLICKS) is None, "a life lost in the window"
+
+
+def test_a_game_whose_effect_never_moves_shows_nothing():
+    c = clicked(2, 5)
+    for e in c["events"]:
+        if e["k"] == "state":
+            e["v"]["shots"] = 0
+    assert fn_hotkey_after_click(c, CLICKS) is None, "the hooks never count a shot, so the key's job can't be seen"
 
 
 def test_only_the_clicks_the_plan_tagged_button_are_read():
