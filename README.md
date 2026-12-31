@@ -44,7 +44,7 @@ Agents do all the testing.
 
 What this can't show: whether people find a game more fun.
 
-The harness's next version is in review in [#4](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/4).
+The first batch's checks and results come in [#6](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/6), and the router's tests in [#7](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/7).
 
 The harness is in `evals/` on `main`, merged from [#1](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/1) and [#2](https://github.com/Itsbryanfam/Game-Dev-Skills/pull/2).
 
