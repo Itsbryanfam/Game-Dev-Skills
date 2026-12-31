@@ -15,7 +15,7 @@ target_failure:
   check: null  # written and validated on blind labels by the harness owner
   expect: fewer
   predicted:
-    without_skill: about 90% of builds on real-time requests (all 51 real-time games the no-skill pilot could measure; 3 more couldn't be measured)
+    without_skill: about 90% of builds on real-time requests (all 56 real-time games in pilot rounds 1 to 5 that could be measured; 6 more couldn't be measured)
     with_skill: 10% or fewer
 negative_control:
   request: a turn-based game where nothing happens without input
@@ -32,4 +32,4 @@ reported_separately:
     is this skill's choice (conflict 6), not the fault it fixes.
 baseline: >
   5 of 6 agent-made action games, from both model families; in the no-skill
-  pilot, all 51 real-time games that could be measured, in the browser and Godot
+  pilot, all 56 real-time games that could be measured in rounds 1 to 5, in the browser and Godot

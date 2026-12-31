@@ -15,7 +15,7 @@ target_failure:
   check: null  # the harness owner's check for pause-when-away
   expect: fewer
   predicted:
-    without_skill: about 90% of builds on real-time requests (all 51 real-time games the no-skill pilot could measure; 3 more couldn't be measured)
+    without_skill: about 90% of builds on real-time requests (all 56 real-time games in pilot rounds 1 to 5 that could be measured; 6 more couldn't be measured)
     with_skill: 40% or fewer
   not_counted: >
     fresh-press's failure, too rare on these requests to judge playtest on it
