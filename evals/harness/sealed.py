@@ -113,17 +113,36 @@ NO_QUESTIONS = ("Nobody can answer questions during this task. If anything is un
                 "say what you chose in your final message.")
 
 
+IDENTITY_FORMAT = "%an <%ae>%n%cn <%ce>%n%B"
+
+
 def hand_in(branch, what):
     return (f"When you are done, run `git checkout -b {branch}`, commit {what} on it with git's hooks turned off "
-            f"(`git -c core.hooksPath=/dev/null commit -m \"<your message>\"`), check that `git log -1 --format=%B` "
-            f"shows no \"Co-authored-by\" line, and `git push -u origin {branch}`. Do not open a pull request.")
+            f"(`git -c core.hooksPath=/dev/null commit -m \"<your message>\"`), and check "
+            f"`git log -1 --format='{IDENTITY_FORMAT}'`: the author and committer must be Cursor Agent with an "
+            f"@cursor.com address, and there must be no \"Co-authored-by\" line. Then `git push -u origin {branch}`. "
+            f"Do not open a pull request.")
 
 
-def personal_co_authors(message):
-    """Co-authored-by lines that give an address other than GitHub's no-reply one.
-    A pushed commit stays on GitHub by its SHA after its branch is deleted."""
-    return [line for line in message.splitlines()
-            if re.match(r"co-authored-by:", line.strip(), re.I) and "@" in line and "users.noreply.github.com" not in line]
+def _agent_or_noreply(name, email):
+    email = email.strip().lower()
+    return email.endswith("users.noreply.github.com") or (name.strip() == "Cursor Agent" and email.endswith("@cursor.com"))
+
+
+def personal_identity(log):
+    """Lines of `git log -1 --format=IDENTITY_FORMAT` that name a person: an
+    author or committer other than the agent's own identity, or a
+    Co-authored-by line with an address other than GitHub's no-reply one. A
+    pushed commit stays on GitHub by its SHA after its branch is deleted."""
+    lines = log.splitlines()
+    out = []
+    for line in lines[:2]:
+        m = re.match(r"(.*)<([^>]*)>\s*$", line)
+        if m and not _agent_or_noreply(m.group(1), m.group(2)):
+            out.append(line)
+    out += [line for line in lines[2:] if re.match(r"co-authored-by:", line.strip(), re.I) and "@" in line
+            and "users.noreply.github.com" not in line]
+    return out
 
 
 def verify_copy(branch, dest, repo, files):
@@ -146,9 +165,9 @@ def collect_and_delete(branch, paths, dest, repo):
     files = collect_branch(branch, paths, dest, repo)
     git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
     sha = git("rev-parse", f"refs/hand-in/{branch}")
-    # Kept beside the copy: the commit's SHA, and whether its message names a person's address.
-    (dest / "hand-in.json").write_text(json.dumps({"sha": sha, "personal_co_author": bool(
-        personal_co_authors(git("log", "-1", "--format=%B", sha)))}) + "\n")
+    # Kept beside the copy: the commit's SHA, and whether its author, committer or co-author lines name a person.
+    (dest / "hand-in.json").write_text(json.dumps({"sha": sha, "personal_identity": bool(
+        personal_identity(git("log", "-1", f"--format={IDENTITY_FORMAT}", sha)))}) + "\n")
     ok = verify_copy(branch, dest, repo, files)
     if ok:
         delete_branches([branch], repo)

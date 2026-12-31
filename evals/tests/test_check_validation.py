@@ -152,13 +152,20 @@ def test_a_relative_destination_is_taken_from_the_callers_directory(tmp_path, mo
     assert json.loads((caller / "landing" / "labels.json").read_text()) == {"s1": {"answer": "cut"}}
     assert not Path(repo / "landing").exists()
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
-    assert json.loads((caller / "landing" / "hand-in.json").read_text()) == {"sha": sha, "personal_co_author": False}
+    assert json.loads((caller / "landing" / "hand-in.json").read_text()) == {"sha": sha, "personal_identity": True}, \
+        "this test's commit is by t <t@localhost>, not the agent's own identity"
 
 
-def test_a_pushed_commit_that_names_a_persons_address_is_flagged():
-    msg = "Add the game\n\nCo-authored-by: Someone <someone@example.com>\n"
-    assert sealed.personal_co_authors(msg) == ["Co-authored-by: Someone <someone@example.com>"]
-    assert sealed.personal_co_authors("Add\n\nCo-authored-by: Acct <123+Acct@users.noreply.github.com>\n") == []
-    assert sealed.personal_co_authors("Add the game\n") == []
+AGENT = "Cursor Agent <cursoragent@cursor.com>"
+
+
+def test_a_pushed_commit_that_names_a_person_is_flagged():
+    ok = f"{AGENT}\n{AGENT}\nAdd the game\n"
+    assert sealed.personal_identity(ok) == []
+    assert sealed.personal_identity(f"{AGENT}\n{AGENT}\nAdd\n\nCo-authored-by: Acct <123+Acct@users.noreply.github.com>\n") == []
+    assert sealed.personal_identity(f"{AGENT}\n{AGENT}\nAdd\n\nCo-authored-by: Someone <someone@example.com>\n") == [
+        "Co-authored-by: Someone <someone@example.com>"]
+    assert sealed.personal_identity(f"Someone <someone@example.com>\n{AGENT}\nAdd\n") == ["Someone <someone@example.com>"]
+    assert sealed.personal_identity(f"{AGENT}\nSomeone <someone@cursor.com>\nAdd\n") == ["Someone <someone@cursor.com>"]
     text = sealed.hand_in("cursor/w-1-6faa", "the `game/` folder")
-    assert "git -c core.hooksPath=/dev/null commit" in text and "Co-authored-by" in text
+    assert "git -c core.hooksPath=/dev/null commit" in text and sealed.IDENTITY_FORMAT in text and "Co-authored-by" in text
