@@ -9,8 +9,8 @@ import pytest
 from harness import registry, verdict
 from harness.skills import Skill
 
-CHECK = {"metric": "moment_cut", "fails_when": [">=", 1]}
-VALIDATED = {"description": "the death passes in an instant", "check": CHECK,
+CHECK = {"metric": "failure_seen", "fails_when": [">=", 1]}
+VALIDATED = {"description": "the target failure", "check": CHECK,
              "validation": {"agreement": 0.92, "author": "author-agent", "approved_by": "reviewer-agent"}}
 
 
@@ -31,7 +31,7 @@ class FakeExp:
 def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None, prediction=VALIDATED, seed=1):
     """rates: arm -> failure probability on signal cells. Writes metrics.json per job."""
     rng = random.Random(seed)
-    skill = Skill(name="moment", description="d", body="b", prediction={"target_failure": prediction})
+    skill = Skill(name="skill-x", description="d", body="b", prediction={"target_failure": prediction})
     arms = {"none": Arm("none"), "placebo": Arm("placebo"), "skill": Arm("skill", [skill])}
     cells = [{"brief_id": "rd", "engine": "browser", "role": "signal"}, {"brief_id": "neg", "engine": "browser", "role": "negative"}]
     jobs = []
@@ -41,12 +41,12 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
                 jid = f"{arm}-{cell}-{r}"
                 jobs.append({"id": jid, "cell": cell, "replicate": r, "arm": arm})
                 p = rates[arm] if cell == 0 else rates["none"]
-                m = {"moment_cut": 1.0 if rng.random() < p else 0.0, "launch_ok": 1.0, "runtime_errors": 0.0,
+                m = {"failure_seen": 1.0 if rng.random() < p else 0.0, "launch_ok": 1.0, "runtime_errors": 0.0,
                      "frame_time_p99_ms": 17 + rng.random(), "time_beyond_50ms_ms": 0.0}
                 if launch_fail and rng.random() < launch_fail.get(arm, 0):
                     m["launch_ok"] = 0.0
                 if missing and rng.random() < missing.get(arm, 0):
-                    m["moment_cut"] = None
+                    m["failure_seen"] = None
                 d = Path(tmp_path) / "plays" / jid
                 d.mkdir(parents=True, exist_ok=True)
                 (d / "metrics.json").write_text(json.dumps(m))
@@ -89,6 +89,34 @@ def test_a_significant_rise_in_launch_failures_blocks(tmp_path):
     v = verdict.skill_verdict(exp, "skill")
     assert v["status"] == "does not ship"
     assert any("launch_ok" in r for r in v["reasons"])
+
+
+def test_fisher_one_sided():
+    from harness.stats import fisher_one_sided
+
+    assert fisher_one_sided(0, 24, 0, 24) == 1.0
+    assert fisher_one_sided(6, 24, 0, 24) < 0.05
+    assert fisher_one_sided(2, 24, 1, 24) > 0.3
+    assert abs(fisher_one_sided(3, 10, 0, 10) - 0.105) < 0.01
+
+
+def test_exclusions_that_track_an_arm_hold_the_batch():
+    from harness.verdict import exclusion_check
+
+    even = exclusion_check({"none": {"runs": 26, "excluded": 2}, "helpful": {"runs": 26, "excluded": 2}})
+    assert even["holds"] == []
+    skewed = exclusion_check({"none": {"runs": 24, "excluded": 0}, "helpful": {"runs": 30, "excluded": 6}})
+    assert any("significantly" in h for h in skewed["holds"]) and any("above 15%" in h for h in skewed["holds"])
+    capped = exclusion_check({"none": {"runs": 10, "excluded": 2}, "placebo": {"runs": 10, "excluded": 2}})
+    assert len(capped["holds"]) == 2
+
+
+def test_skill_verdict_is_held_by_exclusions(tmp_path):
+    exp = make_batch(tmp_path, {"none": 0.8, "placebo": 0.8, "skill": 0.0})
+    exp.exclusions_by_arm = lambda: {"none": {"runs": 48, "excluded": 0}, "placebo": {"runs": 48, "excluded": 1},
+                                     "skill": {"runs": 56, "excluded": 8}}
+    v = verdict.skill_verdict(exp, "skill")
+    assert v["status"] == "held"
 
 
 def test_guardrail_noise_alone_does_not_block(tmp_path):

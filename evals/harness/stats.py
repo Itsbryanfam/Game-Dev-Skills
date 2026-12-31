@@ -153,6 +153,15 @@ def wilcoxon_signed_rank(diffs, alternative="two-sided"):
     return min(1.0, p)
 
 
+def fisher_one_sided(k1, n1, k0, n0):
+    """Exact one-sided p that group 1's rate (k1 of n1) is above group 0's (k0 of n0)."""
+    total, k = n1 + n0, k1 + k0
+    if n1 == 0 or n0 == 0 or k == 0:
+        return 1.0
+    denom = math.comb(total, k)
+    return min(1.0, sum(math.comb(n1, i) * math.comb(n0, k - i) for i in range(k1, min(n1, k) + 1)) / denom)
+
+
 def mcnemar_one_sided(x_only, y_only):
     """Exact one-sided McNemar p that x fails more often than y."""
     n = x_only + y_only

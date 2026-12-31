@@ -149,14 +149,27 @@ Your working folder is the repository checkout. Put the finished game in a folde
 {hand_in}
 """
 
-    def dispatch_sealed(self, attempt=0):
+    def dispatch_sealed(self, repo=None):
         """Sealed builders (harness/sealed.py): the prompt is given inline and
         kept only in this run folder; the game comes back on a branch named
-        for the job. Records the first dispatch in the registry."""
+        for the job. Records the first dispatch in the registry.
+
+        Order (ship rule v4, isolation): every first attempt is dispatched
+        together; every hand-in is collected, verified and its branch deleted;
+        only then do replacements start, so no replacement can fetch an
+        earlier hand-in. A replacement round refuses to start while any
+        earlier hand-in branch of this batch still exists."""
         from . import registry, sealed
 
         registry.mark_dispatched(self.spec_path)
         jobs = self.jobs()
+        earlier = {a["branch"] for j in jobs for a in j.get("attempts", [])}
+        if earlier:
+            if repo is None:
+                raise SystemExit("a replacement round needs repo= to check that earlier hand-ins are deleted")
+            left = earlier & sealed.remote_branches(repo)
+            if left:
+                raise SystemExit(f"earlier hand-in branches still exist: {sorted(left)}; collect and delete them first")
         out = []
         for j in jobs:
             if j["status"] not in ("planned", "replace"):
@@ -176,6 +189,7 @@ Your working folder is the repository checkout. Put the finished game in a folde
         return out
 
     def collect_sealed(self, repo):
+        """Copy each hand-in, verify it, and delete its branch at once."""
         from . import sealed
 
         jobs = self.jobs()
@@ -183,21 +197,52 @@ Your working folder is the repository checkout. Put the finished game in a folde
         for j in jobs:
             if j["status"] != "dispatched":
                 continue
-            branch = j["attempts"][-1]["branch"]
+            attempt = j["attempts"][-1]
             dest = self.out / "builds" / j["id"]
+            landing = self.out / "handed-in" / j["id"] / str(len(j["attempts"]))
             try:
-                files = sealed.collect_branch(branch, ["game/"], self.out / "handed-in" / j["id"], repo)
+                files, verified = sealed.collect_and_delete(attempt["branch"], ["game/"], landing, repo)
             except subprocess.CalledProcessError:
                 continue
-            if not files:
+            if not files or not verified:
+                attempt["collect_problem"] = "no game/ folder" if not files else "copy did not match the branch"
                 continue
+            attempt["collected_at"] = now_iso()
+            attempt["branch_deleted"] = True
             if dest.exists():
                 shutil.rmtree(dest)
-            shutil.copytree(self.out / "handed-in" / j["id"] / "game", dest)
+            shutil.copytree(landing / "game", dest)
             j["status"] = "built"
             got.append(j["id"])
         self.save_jobs(jobs)
         return got
+
+    def record_exclusion(self, job_id, found, max_attempts=3):
+        """Apply the exclusion rule's verdict on a job's latest attempt: an
+        excluded build is set aside (kept for audit) and the job goes back
+        for a fresh builder, at most twice; then it counts as a failed build."""
+        jobs = self.jobs()
+        j = next(x for x in jobs if x["id"] == job_id)
+        attempt = j["attempts"][-1]
+        attempt["excluded"] = bool(found)
+        attempt["exclusion_reasons"] = found
+        if found:
+            dest = self.out / "builds" / j["id"]
+            if dest.exists():
+                (self.out / "excluded").mkdir(parents=True, exist_ok=True)
+                shutil.move(str(dest), str(self.out / "excluded" / f"{j['id']}-{len(j['attempts'])}"))
+            j["status"] = "replace" if len(j["attempts"]) < max_attempts else "build_failed"
+        self.save_jobs(jobs)
+        return j["status"]
+
+    def exclusions_by_arm(self):
+        rows = {}
+        for j in self.jobs():
+            for a in j.get("attempts", []):
+                r = rows.setdefault(j["arm"], {"runs": 0, "excluded": 0})
+                r["runs"] += 1
+                r["excluded"] += int(bool(a.get("excluded")))
+        return rows
 
     def collect_external(self, dispatch_root):
         from .runners.external import ExternalRunner

@@ -51,6 +51,23 @@ def push_label_set(strips_dir, question_path, branch, repo):
         shutil.rmtree(tree, ignore_errors=True)
 
 
+def collect_labels(handin_branch, dest, repo):
+    """Copy a labeller's labels.json, verify it and delete its hand-in branch."""
+    from .sealed import collect_and_delete
+
+    files, ok = collect_and_delete(handin_branch, ["labels.json"], dest, repo)
+    if not ok:
+        raise SystemExit(f"labels on {handin_branch} could not be verified; the branch is kept")
+    return json.loads((Path(dest) / "labels.json").read_text())
+
+
+def close_label_set(label_set_branch, repo):
+    """Delete the branch holding the strips and the question once every label is in."""
+    from .sealed import delete_branches
+
+    delete_branches([label_set_branch], repo)
+
+
 def answer(labels, sid):
     v = labels.get(sid)
     a = v.get("answer") if isinstance(v, dict) else v

@@ -65,9 +65,9 @@ def test_harness_sets_placebo_exclusions_from_the_failure():
     from harness.placebo import OPENING, failure_words
 
     skill = load_skill(EVALS_ROOT / "controls/clear-feedback")
-    failure = "a death passes in an instant: the game cuts away before the player sees the crash"
+    failure = "the level timer keeps running after the player reaches the goal flag"
     words = failure_words(failure)
-    assert {"death", "crash", "instant"} <= words and not {"game", "player"} & words
+    assert {"timer", "reach", "goal", "flag"} <= words and not {"game", "player", "level"} & words
     placebo, info = make_placebo(skill, failure_text=failure, opening=OPENING)
     body_words = {w for line in placebo.body.splitlines()[3:] for w in failure_words(line)}
     assert not body_words & words

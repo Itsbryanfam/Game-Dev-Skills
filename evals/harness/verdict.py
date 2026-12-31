@@ -232,6 +232,27 @@ def missing_rate(rows, inst, check):
     return {"rate_x": sum(xm) / n, "rate_y": sum(ym) / n, "p_increase": stats.mcnemar_one_sided(x_only, y_only)}
 
 
+def exclusion_check(by_arm, base="none", rule=None):
+    """Runs excluded under the isolation rule, per arm. Holds the batch if an
+    arm's rate is significantly above the no-skill arm's (one-sided Fisher
+    exact, p < 0.05) or any arm's rate is above the cap: exclusions that track
+    an arm would bias it."""
+    rule = rule or _rule()
+    cap = rule["isolation"]["exclusions"]["hold_if_any_arm_above"]
+    alpha = rule["isolation"]["exclusions"]["alpha"]
+    out, holds = {}, []
+    b = by_arm.get(base, {"runs": 0, "excluded": 0})
+    for arm, r in sorted(by_arm.items()):
+        rate = r["excluded"] / r["runs"] if r["runs"] else 0.0
+        p = None if arm == base else stats.fisher_one_sided(r["excluded"], r["runs"], b["excluded"], b["runs"])
+        out[arm] = {**r, "rate": rate, "p_above_none": p}
+        if rate > cap:
+            holds.append(f"{arm}: {r['excluded']} of {r['runs']} runs excluded ({rate:.0%}), above {cap:.0%}")
+        if p is not None and p < alpha:
+            holds.append(f"{arm}: excluded significantly more often than {base} (p {p:.3f})")
+    return {"by_arm": out, "holds": holds}
+
+
 def side_effects_v4(rows, inst, family, alpha=0.10):
     pvals = {m: stats.wilcoxon_signed_rank(_diffs(rows, inst, m)) for m in family}
     adj = stats.holm(pvals, alpha, none_as_one=True)
@@ -289,9 +310,12 @@ def control_verdicts(exp):
         "helpful": all(r["result"] == "pass" for r in out if r["expect"] == "fewer"),
         "harmful": all(r["result"] == "pass" for r in out if r["expect"] == "more"),
     }
-    held = (not all(controls.values())) or bool(missing_hold)
-    return {"checks": out, "aa_family": aa, "controls": controls, "missing_holds": missing_hold,
-            "batch": "held: a control missed its expectation or a check could not measure its builds" if held else "controls pass"}
+    excl = exclusion_check(exp.exclusions_by_arm()) if hasattr(exp, "exclusions_by_arm") else {"by_arm": {}, "holds": []}
+    held = (not all(controls.values())) or bool(missing_hold) or bool(excl["holds"])
+    why = ("held: a control missed its expectation, a check could not measure its builds, or exclusions track an arm"
+           if held else "controls pass")
+    return {"checks": out, "aa_family": aa, "controls": controls, "missing_holds": missing_hold, "exclusions": excl,
+            "batch": why}
 
 
 def render_controls(res):
@@ -313,6 +337,13 @@ def render_controls(res):
               "", "Controls: " + ", ".join(f"{k} {'pass' if v else 'NOT PASSED'}" for k, v in res["controls"].items())
               + f". Batch: {res['batch']}."]
     for h in res["missing_holds"]:
+        lines.append(f"- Held: {h}")
+    ex = res.get("exclusions", {})
+    if ex.get("by_arm"):
+        lines += ["", "Runs excluded under the isolation rule: " + "; ".join(
+            f"{arm} {r['excluded']}/{r['runs']}" + ("" if r["p_above_none"] is None else f" (p above none {r['p_above_none']:.3f})")
+            for arm, r in ex["by_arm"].items()) + "."]
+    for h in ex.get("holds", []):
         lines.append(f"- Held: {h}")
     return "\n".join(lines) + "\n"
 
@@ -342,6 +373,11 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     rows = analysis.load_outcomes(exp)
     fx = rule["fixes_its_failure"]
     reasons, report = [], {}
+    if hasattr(exp, "exclusions_by_arm"):
+        excl = exclusion_check(exp.exclusions_by_arm())
+        report["exclusions"] = excl
+        if excl["holds"]:
+            return {"skill": skill.name, "status": "held", "ships": False, "report": report, "reasons": excl["holds"]}
 
     if look == "futility":
         inst = _pairs(exp, skill_arm, none_arm, role="signal", max_rep=None)

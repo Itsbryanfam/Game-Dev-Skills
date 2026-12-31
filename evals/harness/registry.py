@@ -6,10 +6,11 @@ and the harness code. `verify` recomputes the hashes.
 Ship rule v4: any change after the first dispatch voids the verdict. `amend`
 still records the change and its reason, but once a build has been dispatched
 the registration is marked void and only a fresh batch can give a verdict.
-While a batch runs, only this record (hashes) is published; the plain files
-stay on the orchestrator's machine until every build, play and verdict is in
-(`sealed_files` lists them), and `verify` then proves they are the ones
-registered.
+A batch registered with `publish: hash_until_done` publishes only its id,
+time, bundle hash and harness code hash; the full record (paths and per-file
+hashes) and the plain files stay on the orchestrator's machine, in the
+git-ignored registry/sealed/, until every build, play and verdict is in.
+`publish_sealed` then publishes the full record and proves it matches.
 """
 
 import hashlib
@@ -19,6 +20,25 @@ from .util import EVALS_ROOT, git_commit, now_iso, read_json, read_yaml, resolve
 
 REGISTRY = EVALS_ROOT / "registry"
 CODE_GLOBS = ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css")
+PUBLIC_WHILE_SEALED = ("id", "registered_at", "bundle_sha256", "harness_code_sha256")
+
+
+def _public(spec_id):
+    return REGISTRY / f"{spec_id}.json"
+
+
+def _sealed(spec_id):
+    """The full record of a batch that publishes hashes only; git-ignored until published."""
+    return REGISTRY / "sealed" / f"{spec_id}.json"
+
+
+def _load(spec_id):
+    p = _sealed(spec_id) if _sealed(spec_id).exists() else _public(spec_id)
+    return (read_json(p), p) if p.exists() else (None, p)
+
+
+def bundle_of(entries):
+    return hashlib.sha256("".join(f"{k}={e['sha256']}\n" for k, e in sorted(entries.items())).encode()).hexdigest()
 
 
 def frozen_files(spec_path):
@@ -53,12 +73,12 @@ def code_hash():
 
 def register(spec_path):
     spec = read_yaml(spec_path)
-    path = REGISTRY / f"{spec['id']}.json"
-    if path.exists():
+    path = _public(spec["id"])
+    if path.exists() or _sealed(spec["id"]).exists():
         raise SystemExit(f"{path} exists: an experiment is registered once. Bump the id to change it.")
     files = frozen_files(spec_path)
     entries = {k: {"path": str(Path(v).relative_to(EVALS_ROOT)), "sha256": sha256_file(v)} for k, v in files.items()}
-    bundle = hashlib.sha256("".join(f"{k}={e['sha256']}\n" for k, e in sorted(entries.items())).encode()).hexdigest()
+    bundle = bundle_of(entries)
     rec = {
         "id": spec["id"],
         "registered_at": now_iso(),
@@ -71,19 +91,37 @@ def register(spec_path):
         "ship_rule_version": read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml").get("version"),
     }
     if spec.get("publish") == "hash_until_done":
-        rec["sealed_files"] = sorted(e["path"] for k, e in entries.items() if k not in ("placebo_pool", "ship_rule")
-                                     and not k.startswith("brief:"))
+        # Until the batch is in, the published record names nothing: no paths, no per-file hashes.
+        rec["sealed"] = True
+        _sealed(spec["id"]).parent.mkdir(parents=True, exist_ok=True)
+        write_json(_sealed(spec["id"]), rec)
+        write_json(path, {k: rec[k] for k in PUBLIC_WHILE_SEALED})
+        return path
     write_json(path, rec)
     return path
+
+
+def publish_sealed(spec_path):
+    """Once every build, play and verdict is in: publish the full record and
+    check it against the hashes published at registration."""
+    spec = read_yaml(spec_path)
+    full = read_json(_sealed(spec["id"]))
+    public = read_json(_public(spec["id"]))
+    if bundle_of(full["files"]) != public["bundle_sha256"] or full["harness_code_sha256"] != public["harness_code_sha256"]:
+        raise SystemExit("the full record does not match the hashes published at registration")
+    full.pop("sealed", None)
+    full["published_at"] = now_iso()
+    write_json(_public(spec["id"]), full)
+    _sealed(spec["id"]).unlink()
+    return _public(spec["id"])
 
 
 def mark_dispatched(spec_path):
     """Record the first dispatch; from then on any amendment voids the verdict."""
     spec = read_yaml(spec_path)
-    path = REGISTRY / f"{spec['id']}.json"
-    if not path.exists():
+    rec, path = _load(spec["id"])
+    if rec is None:
         raise SystemExit(f"{spec['id']} is not registered: register before the first dispatch")
-    rec = read_json(path)
     if "first_dispatch_at" not in rec:
         rec["first_dispatch_at"] = now_iso()
         write_json(path, rec)
@@ -96,8 +134,7 @@ def amend(spec_path, reason, file_key=None, dispatched_at=None):
     After the first dispatch (or when dispatched_at says when it happened, for
     records made before this field existed) the registration becomes void."""
     spec = read_yaml(spec_path)
-    path = REGISTRY / f"{spec['id']}.json"
-    rec = read_json(path)
+    rec, path = _load(spec["id"])
     if dispatched_at and "first_dispatch_at" not in rec:
         rec["first_dispatch_at"] = dispatched_at
     entry = {"at": now_iso(), "reason": reason}
@@ -113,16 +150,26 @@ def amend(spec_path, reason, file_key=None, dispatched_at=None):
 
 def verify(spec_path):
     spec = read_yaml(spec_path)
-    path = REGISTRY / f"{spec['id']}.json"
-    if not path.exists():
+    rec, path = _load(spec["id"])
+    if rec is None:
         return {"registered": False, "changed": []}
-    rec = read_json(path)
+    if "files" not in rec:
+        # Only the hashes are published here: check the bundle from the files themselves.
+        try:
+            entries = {k: {"sha256": sha256_file(v)} for k, v in frozen_files(spec_path).items()}
+            same = bundle_of(entries) == rec["bundle_sha256"]
+        except (FileNotFoundError, OSError):
+            same = None
+        return {"registered": True, "registered_at": rec["registered_at"], "first_dispatch_at": None,
+                "changed": [] if same else (["bundle"] if same is False else []), "amended": [], "amendments": [],
+                "void": [], "sealed_not_present": [] if same is not None else ["bundle"],
+                "harness_code_changed": code_hash() != rec["harness_code_sha256"]}
     declared = {(a["file"], a["sha256"]) for a in rec.get("amendments", []) if a.get("file")}
     changed, amended, sealed_missing = [], [], []
     for k, v in rec["files"].items():
         p = EVALS_ROOT / v["path"]
         now = sha256_file(p) if p.exists() else None
-        if now is None and v["path"] in rec.get("sealed_files", []):
+        if now is None and rec.get("sealed"):
             sealed_missing.append(k)
         elif now != v["sha256"]:
             (amended if (k, now) in declared else changed).append(k)

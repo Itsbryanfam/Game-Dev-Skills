@@ -70,6 +70,12 @@
       "reason": "Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results.",
       "file": "ship_rule",
       "sha256": "cabf59993b68f05dfd36a3df8f82a77bc790ba0aa01dee05e6e9d17f1c3a1719"
+    },
+    {
+      "at": "2026-12-31T12:42:17Z",
+      "reason": "Ship rule v4 text, before any v4 batch registered: exclusion rule gaps closed, exclusions judged per arm, branch deletion order, hash-only registration record. No effect on this batch's reported results.",
+      "file": "ship_rule",
+      "sha256": "c19019ba413f2cbcac591a2eb953f6010b6569b763cd7402a13a187eaeed949f"
     }
   ],
   "void": [
@@ -84,6 +90,10 @@
     {
       "at": "2026-12-31T12:35:08Z",
       "reason": "changed after the first dispatch: Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results."
+    },
+    {
+      "at": "2026-12-31T12:42:17Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text, before any v4 batch registered: exclusion rule gaps closed, exclusions judged per arm, branch deletion order, hash-only registration record. No effect on this batch's reported results."
     }
   ]
 }
