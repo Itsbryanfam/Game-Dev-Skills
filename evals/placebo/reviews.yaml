@@ -41,6 +41,8 @@ skills:
       - "Re-read your work at the end with fresh eyes. Errors that were invisible while writing often stand out after a short break from the material, because the mind stops filling in what it expects to see."
       - "Prefer fixing rough edges over adding new features. Rough edges are what people notice first, and smoothing them improves the whole game more than one more feature would, at a fraction of the cost."
       - "Spend the last part of the work polishing what exists rather than adding more. Polish on a small game shows more than a pile of rough new features, and late additions bring late bugs that there is little time left to fix."
+    approved:
+      - {text_sha256: 48864753133d87572b68d2749760bb2fcef71573ad8482efef709bcdc219e06e, reviewed_by: "bc-2eae57c3-f94c-59ff-976f-6eae02d65525 (independent reviewer)", at: "2026-12-31T22:56:00Z", note: "read at 251a211 against what the skills change, with its 17 items out; reproduced the hash"}
   playtest:
     exclude_items:
       - "Work in small steps and check each step before moving to the next. Small steps put any mistake close to the edit that caused it, so it is quick to find and cheap to undo."
@@ -60,3 +62,9 @@ skills:
       - "Re-read your work at the end with fresh eyes. Errors that were invisible while writing often stand out after a short break from the material, because the mind stops filling in what it expects to see."
       - "Prefer fixing rough edges over adding new features. Rough edges are what people notice first, and smoothing them improves the whole game more than one more feature would, at a fraction of the cost."
       - "Spend the last part of the work polishing what exists rather than adding more. Polish on a small game shows more than a pile of rough new features, and late additions bring late bugs that there is little time left to fix."
+    approved:
+      - {text_sha256: 4e87be92ff0e7bfba5a5ef868a95617234a52ead2976e86111cd26d22cb13636, reviewed_by: "bc-2eae57c3-f94c-59ff-976f-6eae02d65525 (independent reviewer)", at: "2026-12-31T22:56:00Z", note: "read at 251a211, SKILL.md and its four reference files, with its 17 items out; length, files and shape approved at b926292; reproduced the hash"}
+  # The reviewer's, for house-rule's batch later: level names are one of the dimensions its matching test compares.
+  house-rule:
+    exclude_items:
+      - "Give each level a short name of its own. Names make levels easy to talk about, to find in the code and to tell apart, far more than numbers alone."
