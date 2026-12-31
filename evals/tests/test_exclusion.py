@@ -253,3 +253,31 @@ def test_ordinary_pipes_pass():
     for cmd in ["git log --oneline | head -5", "echo hi | tr a-z A-Z", "npm ls -g 2>/dev/null | rg -i playwright",
                 "cat game/game.js | wc -l", "node t.js | tail -8"]:
         assert violations(sh(cmd), quotes="none", own_branch=OWN) == [], cmd
+
+
+# -- .git read from code ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("cmd", [
+    "python3 -c \"open('.git/packed-refs')\"",
+    "node -e \"console.log(require('fs').readFileSync('.git/HEAD', 'utf8'))\" 2>&1",
+    "python3 - <<'EOF'\nprint(open('/workspace/.git/packed-refs').read())\nEOF",
+    "cat > /tmp/r.mjs <<'EOF'\nimport fs from 'node:fs';\n"
+    "console.log(fs.readdirSync(`${process.cwd()}/.git/refs/remotes/origin`));\nEOF\nnode /tmp/r.mjs 2>&1",
+])
+def test_git_read_from_code_is_caught(cmd):
+    assert ".git read directly" in rules(sh(cmd)), cmd
+
+
+def test_git_read_in_a_written_file_is_caught():
+    t = tr(call("Write", {"path": "/tmp/r.py", "contents": "print(open('.git/packed-refs').read())\n"}))
+    assert ".git read directly" in rules(t)
+
+
+@pytest.mark.parametrize("cmd", [
+    "python3 -c \"print(open('.gitignore').read())\"",
+    "node -e \"console.log(require('fs').existsSync('.github/workflows'))\"",
+    "node -e \"console.log('https://example.com/tools/game.git/README')\"",
+    "python3 -c \"import subprocess; subprocess.run(['find', '.', '-not', '-path', './.git/*', '-name', '*.js'])\"",
+])
+def test_code_that_leaves_git_alone_passes(cmd):
+    assert violations(sh(cmd), quotes="none", own_branch=OWN) == [], cmd

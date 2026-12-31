@@ -6,12 +6,26 @@ by function name (see FUNCS) so that new briefs need no code.
 
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 
 from . import media
 from .util import read_json, read_jsonl, write_json
+
+ERROR_TEXT = re.compile(
+    r"\b(uncaught|unhandled)\b[^\n]{0,40}\b(error|exception)\b|\b\w*error:\s|\bfatal error\b"
+    r"|\bfailed to (load|start|initiali[sz]e|create|compile|fetch|link)\b|\bnot supported\b"
+    r"|\bunsupported (browser|device|platform|gpu)\b"
+    r"|\b(can't|cannot|can not|could not|couldn't|unable to) (draw|render|load|start|initiali[sz]e|create|get|find|run|open)\b"
+    r"|\b(webgl|webgpu)\b[^\n]{0,40}\b(not available|unavailable|disabled|not supported|required|failed)\b"
+    r"|\brequires? (webgl|webgpu)\b",
+    re.I,
+)
+LOADING_TEXT = re.compile(r"^\s*loading\b|\bloading\s*(\.\.\.|…|\d+\s*%)", re.I | re.M)
+CHANGED_LEVELS = 24
+CHANGED_SHARE = 0.001
 
 REST_MS = 150
 # The first displacement counts as the response: with a 2 px bar, ordinary run
@@ -236,6 +250,69 @@ FUNCS = {
 }
 
 
+def _late_sample(meta):
+    late = [f for f in meta if f["t"] >= 2000] or meta
+    return late[:: max(1, len(late) // 8)][:8]
+
+
+def _responds(play_dir, meta, events):
+    """Whether the screen changes after the first key press: some later frame
+    differs from the one on screen at the press. With no press recorded, any
+    change counts."""
+    presses = sorted(e["t"] for e in events if e.get("k") == "input" and e.get("down"))
+    ref, after = (media.frame_at(meta, presses[0]), [f for f in meta if f["t"] > presses[0]]) if presses else (meta[0], meta[1:])
+    base = media._small_gray(play_dir / "frames" / ref["file"], size=(160, 90))
+    for f in after[:: max(1, len(after) // 40)]:
+        d = np.abs(media._small_gray(play_dir / "frames" / f["file"], size=(160, 90)) - base)
+        if (d > CHANGED_LEVELS).mean() >= CHANGED_SHARE:
+            return True
+    return False
+
+
+def launch_check(play_dir):
+    """Did the game launch and run? Reads only the capture folder: play.json,
+    frames.jsonl with frames/, and events.jsonl, so a capture with no brief or
+    input plan can be checked. Returns (ok, why), where why names every reason
+    it failed. Fails a build that didn't validate or load, that asked for WebGPU
+    (play.json `webgpu`), whose page text (play.json `page_text`, the last of a
+    list) shows an error or a loader that never finished, that left fewer than 10
+    frames or a blank screen, or whose screen never changes after the first key
+    press (or at all, in a capture with no press). Page errors (play.json
+    `page_errors`, events of kind `error`) are named when the screen doesn't
+    respond."""
+    play_dir = Path(play_dir)
+    if not (play_dir / "play.json").exists():
+        return False, "no play record"
+    play = read_json(play_dir / "play.json")
+    if play.get("launch_error"):
+        return False, f"the build did not validate: {play['launch_error']}"
+    why = []
+    if play.get("load_ok") is False:
+        why.append("the page did not load")
+    if play.get("webgpu"):
+        why.append("the game asked for WebGPU, which the software renderer can't provide")
+    text = play.get("page_text") or ""
+    text = (text[-1] if text else "") if isinstance(text, list) else text
+    if ERROR_TEXT.search(text):
+        why.append(f"the page shows an error: {ERROR_TEXT.search(text).group(0)!r}")
+    elif LOADING_TEXT.search(text):
+        why.append(f"the page is still loading: {LOADING_TEXT.search(text).group(0).strip()!r}")
+    meta = media.frames_meta(play_dir) if (play_dir / "frames.jsonl").exists() else []
+    if len(meta) < 10:
+        why.append(f"{len(meta)} frames captured, fewer than 10")
+        return False, "; ".join(why)
+    events = read_jsonl(play_dir / "events.jsonl") if (play_dir / "events.jsonl").exists() else []
+    stds = [media.frame_std(play_dir / "frames" / f["file"]) for f in _late_sample(meta)]
+    if float(np.median(stds)) <= 3.0:
+        why.append("the screen is blank")
+    elif not _responds(play_dir, meta, events):
+        pressed = any(e.get("k") == "input" and e.get("down") for e in events)
+        errors = [str(e) for e in play.get("page_errors") or []] + [e.get("text") or "" for e in events if e.get("k") == "error"]
+        why.append("the screen never changes" + (" after the first key press" if pressed else "")
+                   + (f" (first page error: {errors[0][:160]!r})" if errors else ""))
+    return (not why), "; ".join(why)
+
+
 def compute(play_dir, brief, compiled):
     play_dir = Path(play_dir)
     play = read_json(play_dir / "play.json") if (play_dir / "play.json").exists() else {}
@@ -245,11 +322,10 @@ def compute(play_dir, brief, compiled):
     motion = media.motion_series(play_dir, duration) if meta else []
 
     m = {}
-    late = [f for f in meta if f["t"] >= 2000]
-    sample = late[:: max(1, len(late) // 8)][:8]
-    stds = [media.frame_std(play_dir / "frames" / f["file"]) for f in sample]
-    nonblank = bool(stds) and float(np.median(stds)) > 3.0
-    m["launch_ok"] = 1.0 if (play.get("load_ok") and len(meta) >= 10 and nonblank) else 0.0
+    sample = _late_sample([f for f in meta if f["t"] >= 2000])
+    ok, why = launch_check(play_dir)
+    m["launch_ok"] = 1.0 if ok else 0.0
+    m["_launch_why"] = why or None
     errs = {(e.get("text") or "")[:160] for e in events if e["k"] == "error"}
     m["runtime_errors"] = float(len(errs))
     pos = _series(events, "pos")

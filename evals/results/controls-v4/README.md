@@ -17,7 +17,7 @@ The moment-cut check is the registered label check: one fixed question ([`checks
 
 ## How the batch ran
 
-- 92 builders (Sonnet 5.6, medium reasoning) were all dispatched between 14:17 and 14:22, each from `cursor/game-workspace-6faa` with its prompt inline. Every transcript's first message is byte for byte its sealed prompt (`data/dispatch.json`).
+- 92 builders (Sonnet 5.6, medium reasoning) were all dispatched between 14:17 and 14:22, each from `cursor/game-workspace-6faa` with its prompt inline. Every builder's first message is its sealed prompt (`data/dispatch.json`) byte for byte, except for the one trailing newline the platform trims; the labeller's prompt, which has none, arrived unchanged.
 - Every hand-in branch was copied, verified against the branch and deleted at once. No builder pushed another branch or made an MCP call.
 - The registered exclusion rule (`harness/exclusion.py`) found nothing in any builder's transcript or quotes, nor in the labeller's.
 - Play: all 92 builds loaded. The position hook agrees with the video on 91 of 92 builds (0.99; the other is a no-skill build), so the latency check is valid (`hook-validation.json`).
@@ -36,7 +36,7 @@ The moment-cut check is the registered label check: one fixed question ([`checks
 | `data/jobs.json` | Every job: arm, brief, replicate, seed, hand-in branch and the exclusion decision |
 | `data/dispatch.json` | Each job's exact sealed prompt and branch |
 | `data/agents.json`, `data/labeller.json` | The cloud agent behind each job; the labeller's prompt, branches and rule check |
-| `data/exclusion-checks.json` | Per run: whether the prompt was exact, whether the agent's quotes came back, the branches it pushed, and the rule's findings |
+| `data/exclusion-checks.json` | Per run: whether the prompt arrived intact (`prompt_exact`, compared without leading and trailing whitespace), whether the agent's quotes came back, the branches it pushed, and the rule's findings |
 | `data/metrics.json`, `data/plays.json`, `data/runs.json` | Per build: every play metric, the play record, and build time and token estimates |
 | `data/labels.json`, `data/strip-key.json`, `data/strips/` | The labeller's raw answers by strip, the key from strip to build and event, and the 89 strips it saw |
 | `data/moment_cut.json` | The label each build got (none for a build without a strip, which counts as failing) |
@@ -47,7 +47,9 @@ The raw transcripts are not published. They hold agent internals and, in one cas
 
 ## Recompute it
 
-From `evals/`, at the commit that published this folder (its harness code is the code registered with the batch):
+controls-v4 stays tied to the harness code it was registered with, and it is never judged again with later code. The launch check (`metrics.launch_check`) and the exclusion rule's reading of `.git/` paths in code came after its verdict, so they apply from the next registered batch on.
+
+From `evals/`, at fb3e941, the commit that published this folder (its harness code is the code registered with the batch):
 
 ```bash
 .venv/bin/python results/recompute.py results/controls-v4 --exclusions
