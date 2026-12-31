@@ -1,0 +1,35 @@
+# Helpful control for ship rule v4. Written by the harness author; the check
+# must be approved by someone else before the batch is registered.
+target_failure:
+  description: >
+    The death passes in an instant: within about 0.1 s of the hit, the game
+    covers the scene with a game-over screen or puts the player back at the
+    start, so the player never sees what happened to them.
+  check:
+    metric: moment_cut          # 1 = cut, 0 = shown, from the label check below
+    fails_when: [">=", 1]
+    method: label
+    question: checks/moment-cut/QUESTION.md
+    strips: {events: {rock-dodge: [hit], flag-hop: [death]}, offsets_ms: [-200, -100, 0, 100, 200, 300, 500, 700]}
+    labeller: {model: gemini-4-neon, reasoning: medium, sealed: true}
+  expect: fewer
+  validation:
+    labels: checks/moment-cut/validation.json
+    reference: "majority of gemini-4-neon, grok-4.7 and muse-wonder-1.0, blind strips of the 60 builds of harness-validation-v1"
+    agreement: 1.0              # check vs reference: 24/24 no-skill builds, 36/36 aided builds
+    labellers_agree: 1.0        # each reference labeller vs the majority
+    author: "bc-ddd1daf8-7a04-533e-96fd-d81e4d556faa (Claude Opus, harness author)"
+    approved_by: "bc-2eae57c3-f94c-59ff-976f-6eae02d65525 (Claude Opus 5.5, independent reviewer)"
+    approval_covers:            # any change to these needs a new approval
+      question_sha256: 34d02df08af4f00512299c6588210aac77eaeba1be521817f337adabc3401a11
+      offsets_ms: [-200, -100, 0, 100, 200, 300, 500, 700]
+      labeller: "gemini-4-neon, reasoning medium, as a sealed agent"
+    by_construction: >
+      The skill states the goal (the player can see what happened before the
+      game moves on) and leaves the means to the builder; the check asks blind
+      labellers the player-level question, so a build passes only if the
+      moment is visibly on screen, not because it contains a given effect.
+predictions:
+  - {metric: moment_cut, against: [none, placebo], direction: decrease}
+guardrails:
+  - {metric: launch_ok, max_drop: 0.10}

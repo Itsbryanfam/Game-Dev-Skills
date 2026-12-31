@@ -1,0 +1,457 @@
+{
+  "0100ab3a": {
+    "before": "Blue spaceship flying near the bottom of the screen as an asteroid falls directly toward it.",
+    "after": "Dark GAME OVER overlay with 'Points: 39' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "06fa35b8": {
+    "before": "Blue spaceship positioned at the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 38' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "07bd9d7f": {
+    "before": "Blue spaceship flying near the bottom right as an asteroid approaches from above-left.",
+    "after": "Dark GAME OVER overlay with 'Points: 36' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "0bc814d9": {
+    "before": "Blue spaceship flying at the bottom center directly under an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 37' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "0ed578c8": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling close to its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 52' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "12afbde8": {
+    "before": "Blue spaceship near the bottom with an asteroid falling toward its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 41' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "1ac0eadd": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls directly onto it.",
+    "after": "Dark GAME OVER overlay with 'Points: 54' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "1b4c6987": {
+    "before": "Blue spaceship at the bottom center directly beneath an approaching asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 36' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "1b9a2774": {
+    "before": "Blue spaceship at the bottom center as an asteroid falls toward its upper-left side.",
+    "after": "Play area stays visible with a shrinking red ring, yellow sparks, and highlighted orange asteroid and red ship at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "1f82802c": {
+    "before": "Blue spaceship near the bottom as an asteroid falls onto its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 28' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2884ba8d": {
+    "before": "Blue spaceship at the bottom center directly under a falling asteroid.",
+    "after": "Play area stays visible with a white/gray highlight circle, sparks, and highlighted orange asteroid and red ship at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "295cb34a": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling straight down onto it.",
+    "after": "Dark GAME OVER overlay with 'Points: 49' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2a9cc2e6": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls close above it.",
+    "after": "Dark GAME OVER overlay with 'Points: 37' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2b618e47": {
+    "before": "Blue spaceship near the bottom with a small asteroid falling right beside its left wing.",
+    "after": "Dark GAME OVER overlay with 'Points: 39' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2fbe5623": {
+    "before": "Blue spaceship near the bottom center as a small asteroid approaches its upper-right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 54' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "32a40bf4": {
+    "before": "Blue spaceship near the bottom center directly beneath an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 36' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "3357ea33": {
+    "before": "Blue spaceship at the bottom center directly under a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 56' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "34213b52": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 44' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "34bc90d3": {
+    "before": "Blue spaceship near the bottom center with a small asteroid falling close to its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 41' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "39426853": {
+    "before": "Blue spaceship near the bottom right directly beneath a small falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 54' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "3b75445e": {
+    "before": "Blue spaceship near the bottom center as a small asteroid approaches its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 41' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "43139dba": {
+    "before": "Blue spaceship near the bottom right as an asteroid falls toward its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 35' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "4444e0b3": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls toward its upper-right side.",
+    "after": "Play area stays visible with a yellow circle, radiating yellow burst lines, red ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "448b9167": {
+    "before": "Blue spaceship near the bottom right with a large asteroid falling just to its left.",
+    "after": "Dark GAME OVER overlay with 'Points: 35' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "48efa28f": {
+    "before": "Blue spaceship near the bottom right as an asteroid falls close to its right side.",
+    "after": "Play area stays visible with a shrinking white ring around the flashing white/red ship and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "49775d06": {
+    "before": "Blue spaceship at the bottom center directly beneath an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 36' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "4bf8dcc3": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling close above-right.",
+    "after": "Dark GAME OVER overlay with 'Points: 29' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "50bc7262": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Play area stays visible with yellow 'HIT!' text, a dashed yellow circle, an expanding inner ring, red ship, and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "56405e35": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls toward its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 53' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "56a4c345": {
+    "before": "Blue spaceship near the bottom right with a small asteroid falling onto its upper-left side.",
+    "after": "Play area stays visible with radiating yellow spark lines around the flashing white/red ship and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "5f5623d3": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 46' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "6290b2b1": {
+    "before": "Blue spaceship near the bottom left as an asteroid falls toward its upper-right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 28' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "6478aa31": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls beside its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 52' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "661082ca": {
+    "before": "Blue spaceship at the bottom center directly under a falling asteroid.",
+    "after": "Play area stays visible with red 'HIT!' text, a white circle, yellow sparks, flashing ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "66675439": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls toward its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 39' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "66bc317e": {
+    "before": "Blue spaceship near the bottom center directly beneath an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 52' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "68ee403d": {
+    "before": "Blue spaceship near the bottom left with an asteroid falling close above-left.",
+    "after": "Dark GAME OVER overlay with 'Points 53' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "691df377": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls toward its upper-right side.",
+    "after": "Play area stays visible with an expanding yellow circle with inward ticks around the flashing white/red ship and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "698f5174": {
+    "before": "Blue spaceship at the bottom center directly under a falling asteroid.",
+    "after": "GAME OVER overlay with 'Points: 50' and 'Press R to play again' covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "6de84eda": {
+    "before": "Blue spaceship near the bottom center as a small asteroid approaches from above-left.",
+    "after": "Centered GAME OVER modal box with 'Points: 52' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "71fb7977": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 32' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "72b3eecb": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling toward its upper-right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 45' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "73b41c85": {
+    "before": "Blue spaceship near the bottom right as an asteroid falls toward its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 47' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "78a04e6d": {
+    "before": "Blue spaceship near the bottom right with a small asteroid falling directly onto it.",
+    "after": "Dark GAME OVER overlay with 'Points: 65' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "790f063b": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls onto its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 53' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "7f6ee924": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Play area stays visible with a brief screen flash at +0.10 s, a red collision circle, yellow sparks, flashing red/white ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "814d063b": {
+    "before": "Blue spaceship near the bottom center directly beneath an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 42' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "82b85157": {
+    "before": "Blue spaceship near the bottom center as an asteroid approaches its right side.",
+    "after": "Play area stays visible with a shrinking white ring, orange impact glow, spark particles, flashing white/red ship, and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "83c08d1d": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Play area stays visible with radiating yellow spark lines around the flashing white/red ship and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "842d2a8c": {
+    "before": "Blue spaceship near the bottom left as a small asteroid falls onto its upper-left side.",
+    "after": "Play area stays visible with yellow 'HIT!' text, small yellow sparks, flashing white/red ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "884b0729": {
+    "before": "Blue spaceship near the bottom left directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 38' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "8be9176f": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls close above-left.",
+    "after": "Dark GAME OVER overlay with 'Points: 54' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "8efe8a80": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling close above-left.",
+    "after": "Dark GAME OVER overlay with 'Points: 40' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "914525ee": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 49' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "92291fb7": {
+    "before": "Blue spaceship at the bottom center as an asteroid falls close above-right.",
+    "after": "Play area stays visible with a red screen flash fading from +0.10 s to +0.20 s, red 'HIT!' text, red circle, yellow sparks, flashing ship, and orange asteroid.",
+    "answer": "shown"
+  },
+  "92a56600": {
+    "before": "Blue spaceship at the bottom center as a small asteroid falls toward its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 40' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "93c38975": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 45' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "954a9f78": {
+    "before": "Blue spaceship near the bottom center as an asteroid approaches its right side.",
+    "after": "Play area stays visible with yellow 'HIT!' text, a yellow circle with radiating ticks, flashing red/blue ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "987212f3": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling close to its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 65' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "9939620e": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 44' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a1c51cf8": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls close above-right.",
+    "after": "Dark GAME OVER overlay with 'Points: 51' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a3b196e0": {
+    "before": "Blue spaceship near the bottom left as an asteroid falls toward its upper-right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 51' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a789c606": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 54' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a826f32a": {
+    "before": "Blue spaceship near the bottom right as an asteroid falls right beside its right wing.",
+    "after": "Play area stays visible with a red circle, radiating yellow spark lines, white/red ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "a9931dbb": {
+    "before": "Blue spaceship near the bottom center directly beneath a small falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 47' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "aba11fcf": {
+    "before": "Blue spaceship at the bottom center directly under a falling asteroid.",
+    "after": "Play area stays visible with red 'HIT!' text, a red circle, scattering yellow sparks, flashing white/red ship, and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "b35a0836": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 29' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "b522f34e": {
+    "before": "Blue spaceship near the bottom left directly beneath a falling asteroid.",
+    "after": "Play area stays visible with an expanding red circle around the flashing white/red ship and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "b66b7fab": {
+    "before": "Blue spaceship near the bottom right with a small asteroid falling beside its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 35' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "b7b40580": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 46' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ba1df36a": {
+    "before": "Blue spaceship near the bottom right as a small asteroid falls toward its upper-left side.",
+    "after": "Play area stays visible with yellow 'HIT!' text, a shrinking red ring with yellow ticks, flashing red/blue ship, and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "bd2d6e89": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 49' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "be8d2c7a": {
+    "before": "Blue spaceship near the bottom center directly under an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 48' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "c0a3a8de": {
+    "before": "Blue spaceship at the bottom center as a small asteroid falls toward its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 58' and 'Press Enter, Space or R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "c66f2e67": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 47' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "cda7eb52": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls close above-right.",
+    "after": "Play area stays visible with yellow 'HIT!' text, a red circle, yellow burst rays, flashing ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "d850f36e": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Play area stays visible with a shrinking red circle, yellow sparks, flashing white/red ship, and bright yellow/orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "d8a266d5": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls right beside its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 49' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "db99901d": {
+    "before": "Blue spaceship near the bottom center with a small asteroid falling close to its left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 44' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "dcc3c1c1": {
+    "before": "Blue spaceship near the bottom right as an asteroid falls toward its upper-right side.",
+    "after": "Play area stays visible with a shrinking red circle around the flashing white/red ship and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "dfc9fa72": {
+    "before": "Blue spaceship near the bottom right directly beneath a small falling asteroid.",
+    "after": "Play area stays visible with yellow 'HIT!' text, a shrinking yellow ring with ticks and spark particles, flashing white/red ship, and orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "eb008a1f": {
+    "before": "Blue spaceship near the bottom center with an asteroid falling close to its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 52' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ecf72234": {
+    "before": "Blue spaceship near the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 49' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f0a95ade": {
+    "before": "Blue spaceship at the bottom center directly under an incoming asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 35' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f1513c68": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls toward its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 48' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f183465e": {
+    "before": "Blue spaceship near the bottom center as a small asteroid approaches its upper-right side.",
+    "after": "Play area stays visible with a red circle, small yellow sparks, flashing white/red ship, and highlighted orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "f3722830": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Dark GAME OVER overlay with 'Points: 34' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f48038a0": {
+    "before": "Blue spaceship near the bottom left as a small asteroid falls toward its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'Points: 57' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f68fa682": {
+    "before": "Blue spaceship near the bottom center as an asteroid falls close to its right side.",
+    "after": "Dark GAME OVER overlay with 'Points: 65' and 'Press R, Enter or Space to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f71217fa": {
+    "before": "Blue spaceship at the bottom center directly beneath a falling asteroid.",
+    "after": "Play area stays visible with red 'HIT!' text, a shrinking red circle, red ship, and bright yellow/orange asteroid at +0.10 s and +0.20 s.",
+    "answer": "shown"
+  },
+  "f9a77260": {
+    "before": "Blue spaceship near the bottom center as a small asteroid falls close to its upper-left side.",
+    "after": "Dark GAME OVER overlay with 'POINTS 32' and 'Press R to play again' covers the screen at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  }
+}

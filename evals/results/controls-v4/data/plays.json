@@ -1,0 +1,1566 @@
+{
+ "007b1f2a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 44,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 938584035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "056c18b1": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 36,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3171300302,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "059dfcac": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 38,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 1216338236,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "0735181b": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 34,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3250291400,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "114dae1e": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 42,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2592,
+  "seed": 1497056316,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "115b1674": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 85,
+  "load_ok": true,
+  "play_wall_s": 45.0,
+  "raf_frames": 2594,
+  "seed": 23920982,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "1484d5eb": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 44,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 1662958295,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "150d07b3": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 41,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 938584035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "151cad70": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 43,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2359085603,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "16dd7d89": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 69,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 2034870160,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "18e67c5d": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 41,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 548479762,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "1a0fafcc": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 52,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 4062337050,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "1bf7435a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 83,
+  "load_ok": true,
+  "play_wall_s": 45.0,
+  "raf_frames": 2595,
+  "seed": 23920982,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "1dfcbba8": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 58,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 4019106811,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "2291a372": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 60,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 1274987035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "24f868d0": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 49,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 984251170,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "27b82387": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 61,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 2965163276,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "2826f18f": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 53,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 984251170,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "2d96810a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 35,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 466717226,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "342c1b6e": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 53,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2595,
+  "seed": 4015720075,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "3779eef9": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 47,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 466717226,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "37a5553c": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 51,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 23920982,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "3c699001": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 46,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 2359085603,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "3e5ee1ee": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 38,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 916342448,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "3e67e096": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 40,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 548479762,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "400dd448": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 784713189,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "4022ebbc": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 61,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 1216338236,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "42399e3d": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 74,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 916342448,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "4a1bcc15": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 67,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 2805657175,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "4f8555fb": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 79,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2597,
+  "seed": 784713189,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "5094ed02": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 35,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2805657175,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "57ab368e": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 40,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 4015720075,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "58660ae7": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 31,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 868540739,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "5d81ed76": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 37,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 4062337050,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "610912a3": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2805657175,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "67f9e030": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 44,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 4015720075,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "690aa14e": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 46,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 938584035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "6e2526dd": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 34,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3171300302,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "6e4d8b27": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 32,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 784713189,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "708b673a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 47,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2595,
+  "seed": 2034870160,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "71e7dba9": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 49,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 916342448,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "76c0802d": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 61,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 3822792931,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "77053cc7": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 36,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2965163276,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "77dd54e0": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 41,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 1216338236,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "84ace16d": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 29,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 1662958295,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "84d65012": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 48,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 916342448,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "85d2ec9a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 37,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2593,
+  "seed": 1274987035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "87634e0f": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 42,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 868540739,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "8e66a9b7": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 59,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 984251170,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "8f34dc6a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 39,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 1497056316,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "9fdf141f": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 41,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 3250291400,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "a05de5af": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 40,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2359085603,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "a64e28ac": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 31,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 1497056316,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ab10a45a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 50,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 4019106811,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ab6cc901": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 36,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 2772471252,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ac11dfbf": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 53,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 916342448,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "aecbc18b": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 4062337050,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "b11bf6aa": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2596,
+  "seed": 2772471252,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "b2c140d3": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 52,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3250291400,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "b5333296": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 55,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 2304092116,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "b59ffd79": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 48,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2965163276,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ba5fb672": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 56,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 548479762,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "bdfaaf31": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 33,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2595,
+  "seed": 4019106811,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "be9c7f2a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 51,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2304092116,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "bfd3625b": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 40,
+  "load_ok": true,
+  "play_wall_s": 44.8,
+  "raf_frames": 2594,
+  "seed": 2359085603,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "c2d94564": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 46,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2965163276,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "c79b38f3": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 30,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2805657175,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ca4894e6": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 41,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3822792931,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ca58c22a": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 34,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2304092116,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "cc3889b5": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 548479762,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "cf57afa6": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 61,
+  "load_ok": true,
+  "play_wall_s": 44.9,
+  "raf_frames": 2595,
+  "seed": 784713189,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "d0522a73": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 43,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3171300302,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "d220b440": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 69,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2593,
+  "seed": 3822792931,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "d292fd76": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 35,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 784713189,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "d2d0a38d": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 30,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2805657175,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "d5e922db": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 45,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 466717226,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "dc4e6b80": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 42,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 868540739,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "dc7b941c": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 49,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 1274987035,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "dea0690c": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 58,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 2359085603,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e1640aa0": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 50,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2595,
+  "seed": 2772471252,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e18faa0f": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 52,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 3171300302,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e1a9e4aa": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 55,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 4019106811,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e28621e4": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 77,
+  "load_ok": true,
+  "play_wall_s": 45.0,
+  "raf_frames": 2595,
+  "seed": 23920982,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e42f9fa4": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 32,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2593,
+  "seed": 2034870160,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "e9ec3a40": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 48,
+  "load_ok": true,
+  "play_wall_s": 44.4,
+  "raf_frames": 2594,
+  "seed": 466717226,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ec0c9367": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 100,
+  "load_ok": true,
+  "play_wall_s": 45.0,
+  "raf_frames": 2595,
+  "seed": 23920982,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "ed92837c": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 35,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3822792931,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "f06b5a91": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 39,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 4019106811,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "f183ea54": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 37,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 3822792931,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "f501967f": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 36,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 1662958295,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "fafea346": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1299,
+  "load_ms": 31,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2594,
+  "seed": 2965163276,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ },
+ "fc3cb407": {
+  "adapter": "browser",
+  "blocked_sample": [],
+  "duration_ms": 42000.0,
+  "external_requests_blocked": 0,
+  "frames_captured": 1300,
+  "load_ms": 39,
+  "load_ok": true,
+  "play_wall_s": 44.3,
+  "raf_frames": 2595,
+  "seed": 1497056316,
+  "settle_ms": 1200,
+  "viewport": [
+   960,
+   540
+  ]
+ }
+}

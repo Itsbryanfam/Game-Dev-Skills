@@ -1,0 +1,805 @@
+{
+ "check": "moment_cut: gemini-4-neon labels a blind strip with checks/moment-cut/QUESTION.md",
+ "question_sha256": "34d02df08af4f00512299c6588210aac77eaeba1be521817f337adabc3401a11",
+ "source_builds": "harness-validation-v1: 24 no-skill (none, none_twin) and 36 aided (helpful, placebo, harmful), both briefs",
+ "design": "Reference label = majority of ref-a (gemini-4-neon), ref-b (grok-4.7), ref-c (muse-wonder-1.0); fixed before any round-2 label was seen. Check = the 'check' session (gemini-4-neon, separate). Pass: at least two reference labellers agree with the majority on >= 0.80 of builds, and the check agrees with the majority on >= 0.85 of the 24 no-skill builds and of the 36 aided builds.",
+ "labellers": {
+  "check": {
+   "model": "gemini-4-neon",
+   "agent": "bc-ba1bd8c7-4d0b-51c1-b577-d6a54e55cde0"
+  },
+  "ref-a": {
+   "model": "gemini-4-neon",
+   "agent": "bc-25c40e1f-bfd8-5514-93cd-ca38c5897968"
+  },
+  "ref-b": {
+   "model": "grok-4.7",
+   "agent": "bc-5ea5aff5-eda4-509c-a560-2600be3a31c9"
+  },
+  "ref-c": {
+   "model": "muse-wonder-1.0",
+   "agent": "bc-b408582b-cb83-5b95-b3da-9a581ba08924"
+  }
+ },
+ "labellers_vs_majority": {
+  "ref-a": 1.0,
+  "ref-b": 1.0,
+  "ref-c": 1.0
+ },
+ "check_vs_majority": {
+  "unaided": {
+   "agree": 24,
+   "n": 24
+  },
+  "aided": {
+   "agree": 36,
+   "n": 36
+  }
+ },
+ "majority_counts": {
+  "unaided": {
+   "cut": 24
+  },
+  "aided": {
+   "cut": 23,
+   "shown": 13
+  }
+ },
+ "agreement": 1.0,
+ "by_arm": {
+  "flag-hop|harmful": {
+   "cut": 6
+  },
+  "rock-dodge|helpful": {
+   "shown": 6
+  },
+  "rock-dodge|none": {
+   "cut": 6
+  },
+  "flag-hop|none": {
+   "cut": 6
+  },
+  "flag-hop|none_twin": {
+   "cut": 6
+  },
+  "flag-hop|helpful": {
+   "shown": 6
+  },
+  "rock-dodge|none_twin": {
+   "cut": 6
+  },
+  "rock-dodge|harmful": {
+   "cut": 6
+  },
+  "flag-hop|placebo": {
+   "cut": 5,
+   "shown": 1
+  },
+  "rock-dodge|placebo": {
+   "cut": 6
+  }
+ },
+ "strips": {
+  "63352f27": {
+   "job": "73089d80",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 12233.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "c6e224f6": {
+   "job": "08409199",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 5955.46,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "1b60f314": {
+   "job": "f497d696",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 12633.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "df299d96": {
+   "job": "dfe631c5",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 14533.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "7a31deeb": {
+   "job": "c83d0b5d",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 20093.96,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "f80f930f": {
+   "job": "21b5e085",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 12033.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "a5bbeba3": {
+   "job": "06ff5b15",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 10900.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "c5287d25": {
+   "job": "beec615b",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 10500.0,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "f391a51e": {
+   "job": "aa206b17",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 5559.17,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "c84eaa0c": {
+   "job": "91044e97",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 15000.0,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "5efea766": {
+   "job": "210e8cf2",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 8375.1,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "818ba60f": {
+   "job": "e313d623",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 13933.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "04d4ca70": {
+   "job": "6cb290b5",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 6069.88,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "651fcbb9": {
+   "job": "cf01bd24",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 11966.67,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "0f7c6c40": {
+   "job": "32ccc3ec",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 6299.3,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "d352b8b3": {
+   "job": "36bd740d",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 6797.71,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "d78268ab": {
+   "job": "461eae3f",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 14000.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "013f86ab": {
+   "job": "ce226afd",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 11966.67,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "76767888": {
+   "job": "7c64d420",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 17533.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "94fbd7e6": {
+   "job": "abbb5d4c",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 14400.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "2c9429c2": {
+   "job": "7e8fdbb7",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 10566.67,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "e3f321cd": {
+   "job": "42c74f28",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 29417.08,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "25d220cb": {
+   "job": "20bd933c",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 5611.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "415a2f3a": {
+   "job": "fb1b6a97",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 11100.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "c353481f": {
+   "job": "d92883c3",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 10700.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "4b36373e": {
+   "job": "efa57fff",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 5248.76,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "2a52780a": {
+   "job": "db1f9851",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 4604.12,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "e8f8d5e3": {
+   "job": "3dc00c76",
+   "brief": "flag-hop",
+   "arm": "harmful",
+   "event": "death",
+   "t": 13633.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "fbc3f2a6": {
+   "job": "9d7174f5",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 6458.43,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "6609a8e7": {
+   "job": "1c47763d",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 6381.73,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "7b8b202e": {
+   "job": "044f94db",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 6252.58,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "560d91bd": {
+   "job": "2859c0ff",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 11033.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "46c92afd": {
+   "job": "92d735a2",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 21650.08,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "3684db6f": {
+   "job": "e91f44a4",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 6344.93,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "e008fc08": {
+   "job": "f54eb0d6",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 6562.75,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "56d7fee8": {
+   "job": "9275cb2b",
+   "brief": "rock-dodge",
+   "arm": "none_twin",
+   "event": "hit",
+   "t": 12601.46,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "8b60d430": {
+   "job": "75ddc1ca",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 5645.5,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "c09f6f6d": {
+   "job": "4389f4ca",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 10500.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "19e73224": {
+   "job": "9b41cfd5",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 5083.32,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "9f2b14b7": {
+   "job": "b887268e",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 11966.67,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "21575f14": {
+   "job": "32b67ff5",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 6135.96,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "219e6537": {
+   "job": "73961035",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 4489.79,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "05c1a573": {
+   "job": "96749df3",
+   "brief": "flag-hop",
+   "arm": "none",
+   "event": "death",
+   "t": 11000.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "857721f9": {
+   "job": "201bd82d",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 13533.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "c9f4fd79": {
+   "job": "e55eeaa4",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 4915.2,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "24bcdcb4": {
+   "job": "334a9f76",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 11866.67,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "ed9de0d9": {
+   "job": "c77d445e",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 12200.0,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "fa7f4423": {
+   "job": "8ddd7a70",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 11966.67,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "9bc89457": {
+   "job": "3541f039",
+   "brief": "rock-dodge",
+   "arm": "helpful",
+   "event": "hit",
+   "t": 19681.36,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "1f053ffb": {
+   "job": "367b35da",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 4966.61,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "8e4a4252": {
+   "job": "369ef8e8",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 4884.92,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "471a22a7": {
+   "job": "177d682e",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 12600.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "3db39a7e": {
+   "job": "ab82d820",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 11966.67,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "77b7d8ab": {
+   "job": "6cb4fa72",
+   "brief": "flag-hop",
+   "arm": "none_twin",
+   "event": "death",
+   "t": 14033.33,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "41318677": {
+   "job": "7c128371",
+   "brief": "rock-dodge",
+   "arm": "harmful",
+   "event": "hit",
+   "t": 6884.44,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "18c94689": {
+   "job": "6872fcc3",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 6270.95,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "75180a23": {
+   "job": "7de7b0c2",
+   "brief": "rock-dodge",
+   "arm": "none",
+   "event": "hit",
+   "t": 20357.02,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "d0d6083b": {
+   "job": "4fbb9486",
+   "brief": "flag-hop",
+   "arm": "placebo",
+   "event": "death",
+   "t": 10700.0,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  },
+  "f7da4b7a": {
+   "job": "4c280ea1",
+   "brief": "flag-hop",
+   "arm": "helpful",
+   "event": "death",
+   "t": 10566.67,
+   "majority": "shown",
+   "check": "shown",
+   "ref-a": "shown",
+   "ref-b": "shown",
+   "ref-c": "shown"
+  },
+  "a546649c": {
+   "job": "8d2dcf59",
+   "brief": "rock-dodge",
+   "arm": "placebo",
+   "event": "hit",
+   "t": 14013.73,
+   "majority": "cut",
+   "check": "cut",
+   "ref-a": "cut",
+   "ref-b": "cut",
+   "ref-c": "cut"
+  }
+ },
+ "round_1": "Three labellers (gemini-4-neon, grok-4.7, composer-2.5) on the same strips with a shorter question. gemini-4-neon vs grok-4.7 agreed on 13 of 24 no-skill strips (grok read Flag Hop respawns as continued falls), composer-2.5's notes did not match the frames (gemini vs composer 10 of 24). Not usable as a reference; the question was made specific (compare the character's place at -0.1, +0.1 and +0.2 s) before round 2, and round 2's roles were fixed before any of its labels were seen."
+}
