@@ -158,6 +158,16 @@ def test_every_arm_has_the_builds_and_pairs_the_plan_expects(tmp_path, capsys):
         assert list(r["beside"]) == [a for a in v if a != arm]
 
 
+def test_the_first_wave_is_the_four_brick_breaker_cells_at_replicate_0_with_every_arm(tmp_path):
+    spec_path, exp = batch(tmp_path, "ships")
+    wave = [j for j in exp.jobs() if j["id"] in set(exp.wave_jobs("first"))]
+    assert len(wave) == 24 and {j["replicate"] for j in wave} == {0}
+    assert sorted({(exp.cells[j["cell"]]["engine"], exp.cells[j["cell"]]["model"]) for j in wave}) == [
+        ("browser", "claude-sonnet-5-6"), ("browser", "grok-4.7"), ("godot", "claude-sonnet-5-6"), ("godot", "grok-4.7")]
+    assert {exp.cells[j["cell"]]["brief"] for j in wave} == {"briefs/brick-breaker"}
+    assert Counter(j["arm"] for j in wave) == {arm: 4 for arm in ARMS_BUILDS}
+
+
 def test_a_batch_where_both_skills_hold_the_game_still_ships_both(tmp_path, capsys):
     spec_path, exp = batch(tmp_path, "ships")
     v = verdicts(spec_path, exp, capsys)

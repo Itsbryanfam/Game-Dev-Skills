@@ -41,10 +41,12 @@ def test_a_task_v2_call_is_an_agent_start_and_its_result_names_the_agent():
     assert sealed.agent_starts(builder(ASK, named=False))[0]["agent_id"] is None
 
 
-def test_a_subagent_started_without_the_rules_excludes_the_run():
-    found = sealed.violations(builder(ASK), children=[{"id": CHILD, "transcript": child(ASK)}])
-    assert "started an agent without the rules" in rules(found)
+def test_a_subagent_started_without_the_rules_is_reported_not_excluded():
+    kids = [{"id": CHILD, "transcript": child(ASK)}]
+    found = sealed.violations(builder(ASK), children=kids)
+    assert "started an agent without the rules" not in rules(found)
     assert "started an agent on another machine" not in rules(found), "a task_v2 subagent runs on the caller's machine"
+    assert rules(sealed.start_reports(builder(ASK), kids)) == ["started an agent without the rules"]
 
 
 def test_a_subagent_with_the_rules_is_found_and_held_to_them():

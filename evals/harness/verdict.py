@@ -366,7 +366,8 @@ def exclusion_check(by_arm, base="none", rule=None):
 def exclusions_detail(exp, role=None):
     """Runs the exclusion rule removed and runs replaced for any other cause
     (Experiment.record_replacement), per arm and by cause (each rule a run
-    broke, or the cause it was replaced for), over the cells of one role when
+    broke, or the cause it was replaced for), and what was reported without
+    excluding a run (exclusion.start_reports), over the cells of one role when
     given."""
     out = {}
     for j in exp.jobs():
@@ -375,8 +376,10 @@ def exclusions_detail(exp, role=None):
         for a in j.get("attempts") or []:
             if "excluded" not in a and not a.get("replaced_for"):
                 continue
-            r = out.setdefault(j["arm"], {"runs": 0, "excluded": 0, "replaced": 0, "by_cause": {}})
+            r = out.setdefault(j["arm"], {"runs": 0, "excluded": 0, "replaced": 0, "by_cause": {}, "reported": {}})
             r["runs"] += 1
+            for cause in sorted({x.get("rule") for x in a.get("reported") or []}):
+                r["reported"][cause] = r["reported"].get(cause, 0) + 1
             if a.get("replaced_for"):
                 r["replaced"] += 1
                 r["by_cause"][a["replaced_for"]] = r["by_cause"].get(a["replaced_for"], 0) + 1
@@ -703,6 +706,9 @@ def render_skill_verdict(v):
     if causes:
         lines.append("- By cause: " + "; ".join(f"{a}: " + ", ".join(f"{k} {n}" for k, n in sorted(c.items()))
                                                 for a, c in sorted(causes.items())) + ".")
+    if ex.get("reported"):
+        lines.append("- Reported, not excluded: " + "; ".join(f"{a}: " + ", ".join(f"{k} {n}" for k, n in sorted(c.items()))
+                                                              for a, c in sorted(ex["reported"].items())) + ".")
     for arm, m in (r.get("main") or {}).items():
         b = m.get("exclusion_bound")
         if b:
@@ -846,6 +852,7 @@ def skill_verdict(exp, skill_arm, none_arm=None, placebo_arm=None, look="final",
         detail = exclusions_detail(exp)
         report.setdefault("exclusions", {})["by_cause"] = {a: r["by_cause"] for a, r in detail.items()}
         report["exclusions"]["replaced"] = {a: {"replaced": r["replaced"], "runs": r["runs"]} for a, r in detail.items()}
+        report["exclusions"]["reported"] = {a: r["reported"] for a, r in detail.items() if r["reported"]}
         for other, b in exclusion_bound(main, exclusions_detail(exp, role="signal"), skill_arm).items():
             main[other]["exclusion_bound"] = b
             if main[other]["pass"] and not b["pass"]:

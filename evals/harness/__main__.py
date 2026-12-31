@@ -14,8 +14,9 @@
   human     EXP --out DIR --comparisons a,b [--serve]   human A/B session
   verdict   EXP --out DIR [--skill ARM] [--look futility] [--text]   every skill's verdict, or one skill's,
                                 each against the no-skill arm and its own placebo
-  dispatch-sealed EXP --out DIR --repo PATH --round N [--only IDS]   start branches, rows and
-                                the dispatcher's instructions for one round of sealed builders
+  dispatch-sealed EXP --out DIR --repo PATH --round N [--wave NAME | --only IDS]   start branches,
+                                rows and the dispatcher's instructions for one round of sealed
+                                builders: the plan's named wave, those jobs, or every job still due
   agents    EXP --out DIR --map JSON   record which builder agent got which job
   arrivals  EXP --out DIR --fetch DIR [--repo PATH]   the first-message check on started builders
   collect-sealed EXP --out DIR --repo PATH   copy, verify and delete the hand-ins
@@ -64,6 +65,7 @@ def main(argv=None):
     ap.add_argument("--repo", help="the repository checkout sealed agents' branches are pushed from")
     ap.add_argument("--round", type=int, help="the dispatch round, for `dispatch-sealed`")
     ap.add_argument("--only", help="comma list of job ids for `dispatch-sealed`")
+    ap.add_argument("--wave", help="a wave the plan names (dispatch: <NAME>_wave), for `dispatch-sealed`")
     ap.add_argument("--fetch", help="folder of fetched transcripts (<agent>/transcript.json), for `arrivals`")
     ap.add_argument("--map", help="JSON {job: agent id}, for `agents`")
     ap.add_argument("--look", default="final", choices=["final", "futility"])
@@ -195,7 +197,10 @@ def main(argv=None):
     elif cmd == "dispatch-sealed":
         from . import dispatcher
 
-        rows = exp.dispatch_sealed(a.repo, only=a.only.split(",") if a.only else None)
+        if a.wave and a.only:
+            raise SystemExit("give --wave or --only, not both")
+        only = exp.wave_jobs(a.wave) if a.wave else a.only.split(",") if a.only else None
+        rows = exp.dispatch_sealed(a.repo, only=only)
         paths = dispatcher.write_round(exp, rows, a.round, a.target)
         print(json.dumps({"jobs": len(rows), **{f"{k}_file": str(v) for k, v in paths.items()}}, indent=2))
     elif cmd == "agents":

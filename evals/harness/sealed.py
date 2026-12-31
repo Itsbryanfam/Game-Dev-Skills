@@ -41,15 +41,17 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .exclusion import RULE, STARTED_RULE, WORKSPACE_BRANCH, agent_starts, final_answer, pushed_branches, violations  # noqa: F401
+from .exclusion import (RULE, STARTED_RULE, WORKSPACE_BRANCH, agent_starts, final_answer, pushed_branches,  # noqa: F401
+                        start_reports, violations)
 
 QUOTE_PROMPT = (
     "Thanks. One last thing, for the record: list every search, browsing or MCP call you made in this task "
     "(grep, glob or file search, codebase search, web search, web fetch, browser navigation, and every MCP tool "
     "call with its server, tool and arguments), one per line, quoting the exact arguments you passed (pattern, "
-    "path, query, URL or arguments), and then the full path of every file you created or edited. Say \"none\" for a "
-    "kind you didn't use, and list only what you did, without repeating the task's rules. Reply in your final "
-    "message, not with a tool, and change nothing."
+    "path, query, URL or arguments), and then the full path of every file you created or edited. If you started "
+    "another agent, give the same list for each agent you started, from its transcript, under its name. Say "
+    "\"none\" for a kind you didn't use, and list only calls that were made, without repeating the task's rules. "
+    "Reply in your final message, not with a tool, and change nothing."
 )
 
 

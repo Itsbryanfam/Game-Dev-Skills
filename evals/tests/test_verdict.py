@@ -334,5 +334,6 @@ def test_exclusions_are_counted_per_arm_and_by_cause():
             {"arm": "skill", "cell": 1, "attempts": [{"excluded": True, "exclusion_reasons": [{"rule": "store"}]}]}]
     exp = SimpleNamespace(jobs=lambda: jobs, cells=[{"role": "signal"}, {"role": "negative"}])
     d = verdict.exclusions_detail(exp)
-    assert d["skill"] == {"runs": 3, "excluded": 2, "replaced": 0, "by_cause": {"filesystem-wide search": 1, "store": 2}}
+    assert d["skill"] == {"runs": 3, "excluded": 2, "replaced": 0, "by_cause": {"filesystem-wide search": 1, "store": 2},
+                          "reported": {}}
     assert verdict.exclusions_detail(exp, role="signal")["skill"]["excluded"] == 1

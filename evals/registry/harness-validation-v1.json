@@ -194,6 +194,12 @@
       "reason": "Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6.",
       "file": "ship_rule",
       "sha256": "d0204b7520902282527334b1f8602fd9e7047f3956c3ca43f881f745b14eed1a"
+    },
+    {
+      "at": "2026-12-31T23:24:21Z",
+      "reason": "ship rule v6: a started agent's prompt without the rules is reported per arm and by cause, not excluded; its calls are accounted for by its own list or the sealed agent's list for it; first attempts go out in waves of whole cells. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "6bccc86c6232c7b7e083b16aa157d0f23bd4a391a98a6387cd97d6d550424b03"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -265,6 +271,10 @@
     {
       "at": "2026-12-31T22:54:39Z",
       "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T23:24:21Z",
+      "reason": "changed after the first dispatch: ship rule v6: a started agent's prompt without the rules is reported per arm and by cause, not excluded; its calls are accounted for by its own list or the sealed agent's list for it; first attempts go out in waves of whole cells. This batch is void and nothing it reads changes."
     }
   ]
 }

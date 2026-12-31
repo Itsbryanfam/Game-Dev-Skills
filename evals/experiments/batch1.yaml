@@ -89,13 +89,24 @@ builder_options:  # passed to CreateAgent as model_options; both at medium (ship
 dispatch:
   silence_minutes: 60  # a builder that says nothing this long after it starts is reported by its dispatcher
   silence_minutes_by_arm: {playtest: 90}  # playtest's trial builds ran 34 to 53 minutes
+  waves: "dispatch first attempts in waves, the first a small one; each wave holds whole cells, every arm's build of each cell in it, so that every pair is built within one wave; collect, verify and delete every hand-in branch of a wave before the next wave or any replacement starts; between waves nothing is read but what dispatch, arrivals, exclusions and collection need, and no build is played or scored before the last wave is in"
+  first_wave:  # every arm's build of each of these four cells at replicate 0: 24 builds
+    replicate: 0
+    cells:
+      - {brief: briefs/brick-breaker, engine: browser, model: claude-sonnet-5-6}
+      - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7}
+      - {brief: briefs/brick-breaker, engine: godot, model: claude-sonnet-5-6}
+      - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7}
   steps: >
     Each round, from evals/ on the orchestrator's machine. (1) `python -m
     harness dispatch-sealed experiments/batch1.yaml --out runs/batch1 --repo ..
-    --round N` refuses while the store scan finds anything, makes and checks
-    each attempt's start branch, and writes the round's rows and its
-    dispatcher's instructions (harness/dispatcher.py), each row with its own
-    start branch, model options and silence limit. (2) A dispatcher on the
+    --round N`, with `--wave first` for the first wave and nothing for the
+    second, which holds every job still due, refuses while the store scan
+    finds anything, while an earlier hand-in branch still exists or when a wave
+    leaves out part of a cell; it makes and checks each attempt's start branch,
+    and writes the round's rows and its dispatcher's instructions
+    (harness/dispatcher.py), each row with its own start branch, model options
+    and silence limit. (2) A dispatcher on the
     orchestrator's machine starts every row's builder from those instructions
     and records the agents (`python -m harness agents`). (3) Within minutes of
     each start, the orchestrator fetches the started builders' transcripts and
@@ -105,8 +116,10 @@ dispatch:
     (4) The dispatcher sends each finished builder the follow-up for its
     quotes, and reports any that says nothing for longer than its row's limit.
     (5) `python -m harness collect-sealed` copies, verifies and deletes each
-    hand-in; the exclusion rule reads every transcript with its quotes; and
-    replacements start only once every hand-in branch of the round is gone.
+    hand-in; the exclusion rule reads every transcript with its quotes, and
+    those of the agents a builder started (exclusion.start_reports gives the
+    starts reported without excluding); and the next wave or any replacement
+    starts only once every hand-in branch of the round is gone.
     (6) After every build is in and played, `python -m harness verdict
     experiments/batch1.yaml --out runs/batch1 --text` gives both skills'
     verdicts, each against none and its own placebo, the other's beside it.
@@ -244,10 +257,10 @@ isolation: >
   repository environment on a start branch made for each attempt
   (delivery_route), get their prompt inline with the exclusion rule and the
   no-questions line, and hand the game in on a branch named for the job,
-  committed with hooks off and their author lines checked. All first attempts
-  are dispatched together; each hand-in branch is deleted as soon as its copy
-  is verified, and every collected branch is gone before any replacement
-  starts. The Project store is mounted on builders' machines, and in the pilot
+  committed with hooks off and their author lines checked. First attempts are
+  dispatched in waves of whole cells (dispatch: waves, first_wave), and each
+  hand-in branch is deleted as soon as its copy is verified. The Project store
+  is mounted on builders' machines, and in the pilot
   one grok-4.7 build's whole-disk lookup for Chrome showed it a store path,
   which excluded it. So every arm's prompt says where Chrome and Godot are on
   PATH, and the batch dispatches only when no path in the stores mounted on

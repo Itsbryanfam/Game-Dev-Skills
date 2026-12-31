@@ -246,6 +246,22 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             raise
         return out
 
+    def wave_jobs(self, name):
+        """The job ids of a wave the plan names (dispatch: <name>_wave): every
+        arm's job of each of its cells, matched by brief, engine and model, at
+        its replicate."""
+        w = (self.spec.get("dispatch") or {}).get(f"{name}_wave")
+        if not w:
+            raise SystemExit(f"the plan names no {name} wave (dispatch: {name}_wave)")
+        cells = []
+        for c in w["cells"]:
+            hits = [i for i, cell in enumerate(self.cells)
+                    if all(cell.get(k) == c.get(k) for k in ("brief", "engine", "model"))]
+            if len(hits) != 1:
+                raise SystemExit(f"the {name} wave's cell {c} matches {len(hits)} cells of the plan")
+            cells += hits
+        return [j["id"] for j in self.jobs() if j["cell"] in cells and j["replicate"] == w["replicate"]]
+
     def dispatch_sealed(self, repo=None, only=None, store_root=None):
         """Sealed builders (harness/sealed.py): the prompt is given inline and
         kept only in this run folder; the game comes back on a branch named
@@ -261,11 +277,14 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         arm's files, checked against the registered hashes before anything is
         dispatched (_start_branches); each row names it as `base_branch`.
 
-        Order (ship rule v4, isolation): every first attempt is dispatched
-        together; every hand-in is collected, verified and its branch deleted;
-        only then do replacements start, so no replacement can fetch an
-        earlier hand-in. A replacement round refuses to start while any
-        earlier hand-in branch of this batch still exists."""
+        Order (ship rule v6, isolation.branches.order): first attempts go out
+        in waves, each holding whole cells, every arm's job of each cell and
+        replicate in it, so a pair is never built at different times; a wave
+        that leaves part of one out is refused (wave_jobs gives the plan's
+        named waves). Every hand-in of a wave is collected, verified and its
+        branch deleted before the next wave or any replacement starts, so no
+        builder can fetch an earlier hand-in: a dispatch refuses to start
+        while any earlier hand-in branch of this batch still exists."""
         from . import registry, sealed
 
         names = sealed.LOOKED_FOR + tuple(sorted({s.name.lower() for a in self.arms.values() for s in a.skills}))
@@ -286,6 +305,13 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
                 raise SystemExit(f"earlier hand-in branches still exist: {sorted(left)}; collect and delete them first")
         todo = [j for j in jobs if j["status"] in ("planned", "replace") and (only is None or j["id"] in only)
                 and not self.cell(j).get("retired")]
+        firsts = {(j["cell"], j["replicate"]) for j in todo if not j.get("attempts")}
+        ids = {j["id"] for j in todo}
+        partial = sorted(j["id"] for j in jobs if (j["cell"], j["replicate"]) in firsts and j["id"] not in ids
+                         and not j.get("attempts") and not self.cell(j).get("retired"))
+        if partial:
+            raise SystemExit("a wave holds whole cells, every arm's build of each cell and replicate in it; "
+                             f"this one leaves out {partial}")
         texts = {}
         for j in todo:
             branch = sealed.new_branch()
@@ -429,15 +455,18 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         self.save_jobs(jobs)
         return j["status"]
 
-    def record_exclusion(self, job_id, found, max_attempts=MAX_ATTEMPTS):
+    def record_exclusion(self, job_id, found, max_attempts=MAX_ATTEMPTS, reported=()):
         """Apply the exclusion rule's verdict on a job's latest attempt: an
         excluded build is set aside (kept for audit) and the job goes back
-        for a fresh builder, at most twice; then it counts as a failed build."""
+        for a fresh builder, at most twice; then it counts as a failed build.
+        `reported` (exclusion.start_reports) is kept on the attempt and shown
+        per arm and by cause beside the verdict, whether or not it's excluded."""
         jobs = self.jobs()
         j = next(x for x in jobs if x["id"] == job_id)
         attempt = j["attempts"][-1]
         attempt["excluded"] = bool(found)
         attempt["exclusion_reasons"] = found
+        attempt["reported"] = list(reported)
         if found:
             dest = self.out / "builds" / j["id"]
             if dest.exists():

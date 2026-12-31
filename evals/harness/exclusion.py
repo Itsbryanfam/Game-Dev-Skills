@@ -877,9 +877,8 @@ def _on_this_machine(tool, args):
 
 
 def _start_problems(tool, args, ctx, out):
-    prompt = args.get("prompt") if isinstance(args.get("prompt"), str) else ""
-    if STARTED_RULE not in prompt:
-        out.add("started an agent without the rules", tool, prompt[:200])
+    """Why a start call excludes the run. A prompt without the rules doesn't by
+    itself: start_reports reports it."""
     if not _on_this_machine(tool, args):
         out.add("started an agent on another machine", tool, json.dumps(args.get("machine"))[:200])
     for key, val in args.items():
@@ -919,12 +918,14 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     results and the agent's quotes; if such calls exist and no quotes came
     back, that alone excludes the run.
 
-    An agent it starts must run on its machine, with STARTED_RULE at the start
-    of its prompt. children, aligned with agent_starts(transcript), gives each
-    started agent as {"id", "transcript", "children"} (sealed.match_children),
-    or None where it wasn't found; each is held to this rule, with its final
-    answer as its quotes, and one that wasn't found excludes the run. The run
-    may look up its own started agents, and no others."""
+    An agent it starts must run on its machine; a prompt without STARTED_RULE
+    is reported by start_reports and excludes nothing here. children, aligned
+    with agent_starts(transcript), gives each started agent as {"id",
+    "transcript", "children"} (sealed.match_children), or None where it wasn't
+    found; each is held to this rule, with its final answer and this agent's
+    list for it at the follow-up (_section_for) as its quotes, and one that
+    wasn't found excludes the run. The run may look up its own started agents,
+    and no others."""
     out, ctx, hidden = Findings(), _Ctx(own_branch, start_branch), 0
     kids = list(children or [])
     kid_ids = {k["id"] for k in kids if k}
@@ -988,14 +989,56 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
             out.add("hidden calls not accounted for", d, "the quotes deny calls the transcript shows")
     elif hidden:
         out.add("hidden calls not accounted for", f"{hidden} calls", "")
-    for i, start in enumerate(agent_starts(transcript)):
+    starts = agent_starts(transcript)
+    for i, start in enumerate(starts):
         kid = kids[i] if i < len(kids) else None
         if not kid:
             out.add("started agent not found", start["tool"], start["prompt"][:200])
             continue
-        for v in violations(kid["transcript"], quotes=final_answer(kid["transcript"]), own_branch=own_branch,
+        kid_quotes = "\n".join(x for x in (final_answer(kid["transcript"]), _section_for(quotes, start, starts)) if x)
+        for v in violations(kid["transcript"], quotes=kid_quotes or None, own_branch=own_branch,
                             start_branch=start_branch, children=kid.get("children")):
             out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
+    return out.items
+
+
+def _start_name(start):
+    """The name a sealed agent gave an agent it started (a task_v2 call's description, else its name)."""
+    for key in ("description", "name"):
+        v = start["args"].get(key)
+        if isinstance(v, str) and v.strip() and v.strip() not in ("general-purpose", "explore", "unspecified"):
+            return v.strip()
+    return None
+
+
+def _section_for(quotes, start, starts):
+    """The sealed agent's list of a started agent's calls, from its follow-up
+    answer: the part under that agent's name, up to the next started agent's
+    name; the whole answer when no section names it."""
+    if not quotes:
+        return ""
+    name = _start_name(start)
+    at = quotes.find(name) if name else -1
+    if at < 0:
+        return quotes
+    ends = [quotes.find(n, at + len(name)) for n in (_start_name(s) for s in starts if s is not start) if n]
+    ends = [e for e in ends if e > at]
+    return quotes[at:min(ends) if ends else len(quotes)]
+
+
+def start_reports(transcript, children=None):
+    """Starts whose prompt lacks the started-agent rules: reported per arm and
+    by cause beside the verdict, never a reason to exclude by themselves.
+    children as for violations."""
+    out = Findings()
+    kids = list(children or [])
+    for i, start in enumerate(agent_starts(transcript)):
+        if STARTED_RULE not in (start["args"].get("prompt") if isinstance(start["args"].get("prompt"), str) else ""):
+            out.add("started an agent without the rules", start["tool"], start["prompt"][:200])
+        kid = kids[i] if i < len(kids) else None
+        if kid:
+            for v in start_reports(kid["transcript"], kid.get("children")):
+                out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
     return out.items
 
 

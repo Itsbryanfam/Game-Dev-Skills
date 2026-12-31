@@ -213,7 +213,8 @@ def test_replacements_are_counted_by_cause_and_held_to_the_exclusions_bound(tmp_
     assert e.record_replacement(demo["job"], "prompt not delivered exactly", repo) == "replace"
     assert demo["base_branch"] not in git("ls-remote", "--heads", "origin", cwd=repo)
     d = verdict.exclusions_detail(e)
-    assert d["demo"] == {"runs": 1, "excluded": 0, "replaced": 1, "by_cause": {"prompt not delivered exactly": 1}}
+    assert d["demo"] == {"runs": 1, "excluded": 0, "replaced": 1, "by_cause": {"prompt not delivered exactly": 1},
+                         "reported": {}}
     main = {"none": {"effect": {"n": 24, "failing_x_only": 0, "failing_y_only": 8}}}
     b = verdict.exclusion_bound(main, {"demo": {"excluded": 1, "replaced": 2}, "none": {"excluded": 1}}, "demo")
     assert b["none"]["k"] == 2

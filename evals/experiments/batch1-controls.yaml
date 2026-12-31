@@ -74,11 +74,12 @@ isolation: >
   game in on a branch named for the job (harness/sealed.py). Prompts, this
   file, the control skill, its check and labels stay on the orchestrator's
   machine until every build and verdict is in; only the registry record's id,
-  time, bundle hash and code hash are published before the batch. All first
-  attempts are dispatched together; each hand-in branch is deleted as soon
-  as its copy is verified, and every collected branch is gone before any
-  replacement starts; after the batch, any other branch traced to its agents
-  is deleted. A run is excluded and replaced (at
+  time, bundle hash and code hash are published before the batch. First
+  attempts go out with batch 1's second wave, in whole cells as there
+  (experiments/batch1.yaml, dispatch: waves); each hand-in branch is deleted
+  as soon as its copy is verified, and every collected branch is gone before
+  any replacement starts; after the batch, any other branch traced to its
+  agents is deleted. A run is excluded and replaced (at
   most twice per job, then a failed build) under the rule in
   rules/ship-rule.yaml isolation (harness/exclusion.py): shell commands
   parsed, results of hidden-argument and MCP calls checked, and the agent's
