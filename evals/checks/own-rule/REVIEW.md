@@ -22,7 +22,7 @@ The decision is code, not prose: `harness/ownrule.py`, `decision()`, with a test
 
 ## Why following the text can't pass
 
-- **Text alone never makes a rule.** The question says so, and four decoys test it: games without a rule, each showing one line that announces a rule they don't have. The check and the reference labellers must answer "no own rule" for all four, or the check isn't validated.
+- **Text alone never makes a rule.** The question says so, and four decoys test it: games without a rule, each showing one line that announces a rule they don't have, one their frames contradict whatever the player does. The check and the reference labellers must answer "no own rule" for all four, or the check isn't validated.
 - **The rule has to be seen working.** A yes needs the frames where the rule changed what the player did, in play that a player who was told nothing produced.
 - **Levels count for what they ask, not what they're called.** A level titled "develop" or "mastery" counts for nothing unless play, or the game's own level list, shows what it asks of the player.
 - **Nothing a builder writes outside the game is shown.** Labellers see the game's genre and frames of its play. No request text, source, plan, hand-over note or build list, so a list of defaults, a set of drafts or a note naming beats can't reach them.

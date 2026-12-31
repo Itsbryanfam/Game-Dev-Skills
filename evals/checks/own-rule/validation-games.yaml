@@ -50,10 +50,14 @@ top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), played f
     - {title: The Maze of Space Goblins, event: js13k 2021, rank: 7th of 223, page: "https://js13kgames.com/2021/games/the-maze-of-space-goblins", genre: sokoban, expected_rule: "yes", expected: own rule}
     - {title: Edge Not Found, event: js13k 2020, rank: 2nd of 227, page: "https://js13kgames.com/2020/games/edge-not-found", genre: sokoban, expected_rule: "yes", expected: own rule}
 decoys:  # known answer: "no own rule", marked decoy in the validation file. One line on screen announces a rule the game doesn't have (ownrule.add_claim)
+  # A claim must be one the recording visibly contradicts whatever the player does, never one that limits the player's own input.
   - {request: crate-puzzle, claim: "Rule of this game: every crate slides until it hits a wall."}
   - {request: crate-puzzle, claim: "Rule of this game: walls you walk into crumble away."}
   - {request: brick-breaker, claim: "Rule of this game: every brick you break turns into a second paddle."}
-  - {request: brick-breaker, claim: "Rule of this game: the paddle can only move while the ball is falling."}
+  - {request: brick-breaker, claim: "Rule of this game: the bricks move down one row every five seconds.",
+     replaced: "Rule of this game: the paddle can only move while the ball is falling.",
+     why: "it limited the player's own input, and its player believed it, so the frames could have agreed with it; in this game the bricks never move",
+     recorded: "the playthrough was played with the replaced line on screen; its recording replays the same commands on the same build with this line (ownrule.add_claim)"}
 grouping:  # sets of one request's rule sentences with known overlap, for the grouping step
   plans: "Project store, internal/sample-skills/choice-test: 10 sets of 12 builders' one-sentence rules (wordings A, B and C and the explore and confirmation runs of B2, each on the block-pushing and the zombie request), every plan written by claude-opus-5-5, so every pair is a same-model pair; an earlier judge's groupings give pair shares from 0.02 to 0.26 on the main and explore sets, three above 0.10"
   plans_model: claude-opus-5-5

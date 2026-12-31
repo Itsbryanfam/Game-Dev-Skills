@@ -298,7 +298,7 @@ def test_pilot_items_leave_out_retired_cells_other_requests_and_missing_builds(t
     picked = ownrule.pick_decoys(items, seed=0)
     assert [(it["request"], claim.split(": ")[1][:12]) for it, claim in picked] == [
         ("crate-puzzle", "every crate "), ("crate-puzzle", "walls you wa"), ("brick-breaker", "every brick "),
-        ("brick-breaker", "the paddle c")]
+        ("brick-breaker", "the bricks m")]
     assert len({it["id"] for it, _ in picked}) == 4 and all(it["engine"] == "browser" for it, _ in picked)
     assert [it["id"] for it, _ in ownrule.pick_decoys(items, seed=0)] == [it["id"] for it, _ in picked], "seeded"
 
