@@ -41,8 +41,9 @@ input_plan:
     - {at: 6000, tap: Space, hold: 70, tag: after_click}
     - {at: 6400, tap: Space, hold: 70, tag: after_click}
     # Speed again, back to normal speed, so the round still ends inside the
-    # fire key's window below. It comes after the first click's 1.5 s window.
-    - {at: 6700, click: {button: '\bspeed'}, tag: button}
+    # fire key's window below. It comes after the first click's 1.5 s window,
+    # with a tag of its own: its window would hold the presses meant for Upgrade.
+    - {at: 6700, click: {button: '\bspeed'}, tag: speed_back}
     - {at: 7000, click: {button: '\bupgrade'}, tag: button}
     - {at: 7600, tap: Space, hold: 70, tag: after_click}
     - {at: 8000, tap: Space, hold: 70, tag: after_click}
@@ -80,7 +81,7 @@ input_plan:
     - {at: 38300, click: {button: '\b(resume|continue)'}, tag: resume}
     - {at: 38700, tap: Enter, hold: 80, tag: resume}
 metrics:
-  hotkey_after_click: {fn: hotkey_after_click, key: Space, effect: shots, buttons: {speed: speed, upgrade: fire_level}, window_ms: 1500}
+  hotkey_after_click: {fn: hotkey_after_click, key: Space, effect: shots, buttons: {speed: speed, upgrade: fire_level}, window_ms: 1500, tag: button}
   end_screen_left_early: {fn: end_screen_left_early, key: Space, from: 9000, to: 28000, end: game_over, min_dwell_ms: 300}
   moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
   stuck_key_after_return: {fn: stuck_key_after_return, player: true}

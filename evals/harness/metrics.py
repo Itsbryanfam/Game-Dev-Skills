@@ -391,6 +391,22 @@ def _moving_run(pos, d, min_ms, min_px=4.0, max_gap_ms=250.0):
     return False
 
 
+def _along(p, d):
+    return p["x"] * d[0] + p["y"] * d[1]
+
+
+def _at_edge(p, d, pos, viewport, frac=0.10):
+    """The player has no room to go on in direction d: within frac of the
+    screen's side that way, or at the farthest it gets that way in the whole
+    play when that lies near the side (a wide sprite's clamp)."""
+    axis, key = (0, "x") if d[0] else (1, "y")
+    size = float((viewport or [960, 540])[axis])
+    margin, v, vals = frac * size, p[key], [q[key] for q in pos]
+    if d[axis] < 0:
+        return v <= margin or (v <= min(vals) + 2 and min(vals) <= 2 * margin)
+    return v >= size - margin or (v >= max(vals) - 2 and max(vals) >= size - 2 * margin)
+
+
 def fn_stuck_key_after_return(ctx, cfg):
     """pause-when-away, after the return: 1 if the key held down when focus
     left (the plan step tagged cfg tag, let go in the other window) still acts
@@ -399,7 +415,9 @@ def fn_stuck_key_after_return(ctx, cfg):
     (cfg count) keeps going up with no key pressed in the 300 ms before. The
     plan tries to resume after a quiet 2 s, so a game that pauses rightly but
     keeps the key held shows it once it resumes. None if play wasn't on when
-    focus left, or the hook doesn't report what it needs."""
+    focus left, the held key never moved the player (or took a turn) before
+    focus left, a wall leaves the player no room that way at the return, or
+    the hook doesn't report what it needs."""
     spans = away_spans(ctx["compiled"])
     held = [e for e in ctx["compiled"]["events"] if e.get("src") == cfg.get("tag", "away_hold")]
     if not spans or not held:
@@ -407,7 +425,7 @@ def fn_stuck_key_after_return(ctx, cfg):
     a, b = spans[-1]
     if not _in_play(ctx, cfg, a):
         return None
-    key = held[0]["code"]
+    key, down = held[0]["code"], held[0]["t"]
     up = next((e["t"] for e in held if not e["down"]), b)
     start = max(b, up) + float(cfg.get("settle", 150))
     again = [e["t"] for e in ctx["compiled"]["events"] if e.get("code") == key and e["down"] and e["t"] > start]
@@ -416,12 +434,24 @@ def fn_stuck_key_after_return(ctx, cfg):
     if cfg.get("player"):
         if key not in DIRECTIONS:
             return None
-        pos = [p for p in _series(ctx["events"], "pos") if start <= p["t"] <= end]
+        d = DIRECTIONS[key]
+        every = _series(ctx["events"], "pos")
+        before = [p for p in every if down <= p["t"] <= a]
+        if len(before) < 2 or _along(before[-1], d) - _along(before[0], d) < 4.0:
+            return None
+        back = _pos_at(every, start)
+        if back is None or _at_edge(back, d, every, ctx.get("viewport"), float(cfg.get("edge_frac", 0.10))):
+            return None
+        pos = [p for p in every if start <= p["t"] <= end]
         if len(pos) < 2:
             return None
-        return 1.0 if _moving_run(pos, DIRECTIONS[key], min_ms) else 0.0
+        return 1.0 if _moving_run(pos, d, min_ms) else 0.0
     field = cfg["count"]
     states = _states(ctx)
+    s0, s1 = _state_at(states, down - 1), _state_at(states, a)
+    if not s0 or not s1 or not isinstance(s0.get(field), (int, float)) or not isinstance(s1.get(field), (int, float)) \
+            or s1[field] <= s0[field]:
+        return None
     first = _state_at(states, start)
     vals = ([(start, first[field])] if first and field in first else []) + \
            [(s["t"], s["v"][field]) for s in states if start < s["t"] <= end and field in s["v"]]
@@ -558,10 +588,19 @@ def fn_hotkey_after_click(ctx, cfg):
     hotkey (cfg key) must still do its own job (its effect field goes up)
     and must not do the clicked button's: that button's field never changes
     from the first press to the window's end, since an even number of
-    toggles would end where it started. 1 if it fails after any click; None
-    if no click found its button."""
+    toggles would end where it started. Only the clicks the plan tagged cfg
+    tag (default "button") count, each matched to the nearest planned click.
+    1 if it fails after any click; None if no click found its button."""
     states = _states(ctx)
-    clicks = [e for e in ctx["events"] if e["k"] == "click" and e.get("label") and not e.get("missed") and not e.get("away")]
+    planned = [a for a in ctx["compiled"].get("actions", []) if "click" in a]
+    tag = cfg.get("tag", "button")
+
+    def tagged(e):
+        a = min(planned, key=lambda a: abs(a["t"] - e["t"]), default=None)
+        return a is not None and a.get("src") == tag
+
+    clicks = [e for e in ctx["events"] if e["k"] == "click" and e.get("label") and not e.get("missed")
+              and not e.get("away") and tagged(e)]
     results = []
     for c in clicks:
         field = next((f for name, f in cfg.get("buttons", {}).items()

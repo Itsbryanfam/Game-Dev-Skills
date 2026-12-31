@@ -87,7 +87,7 @@ def walk(x0, t0, t1, dx_per_s, step=33):
 
 
 def test_a_key_that_acts_as_if_still_held_after_coming_back_fails():
-    on = [st(7000, lives=3, screen="play")]
+    on = [st(7000, lives=3, screen="play")] + walk(436, 7700, 8000, -120)
     resumes_left = walk(400, 13000, 15400, 0) + walk(400, 15400, 16500, -120)
     assert fn_stuck_key_after_return(ctx(on + resumes_left, compiled_events=LEFT_HELD), STUCK) == 1.0
     right_instead = walk(400, 13000, 15400, 0) + walk(400, 15400, 16500, 120)
@@ -107,13 +107,31 @@ def test_the_stuck_key_is_unmeasured_off_play_or_without_its_hooks():
 
 
 def test_a_turn_based_count_that_keeps_going_up_with_no_key_fails():
-    base = [st(7000, moves=10, screen="play")]
-    stuck = [st(13200, moves=11), st(13400, moves=12), st(13600, moves=13)]
+    base = [st(7000, moves=10, screen="play"), st(7750, moves=11)]
+    stuck = [st(13200, moves=12), st(13400, moves=13), st(13600, moves=14)]
     assert fn_stuck_key_after_return(ctx(base + stuck, compiled_events=LEFT_HELD), {"count": "moves"}) == 1.0
-    after_keys = [st(15100, moves=11), st(15500, moves=12)]
+    after_keys = [st(15100, moves=12), st(15500, moves=13)]
     assert fn_stuck_key_after_return(ctx(base + after_keys, compiled_events=LEFT_HELD), {"count": "moves"}) == 0.0, \
         "a move right after a key is the key's"
     assert fn_stuck_key_after_return(ctx([st(7000, screen="play")], compiled_events=LEFT_HELD), {"count": "moves"}) is None
+    no_turn = [st(7000, moves=10, screen="play")] + stuck
+    assert fn_stuck_key_after_return(ctx(no_turn, compiled_events=LEFT_HELD), {"count": "moves"}) is None, \
+        "a held key that took no turn before focus left shows nothing"
+
+
+def test_the_stuck_key_is_unmeasured_when_the_key_never_moved_the_player_or_a_wall_stops_it():
+    on = [st(7000, lives=3, screen="play")]
+    keeps_left = walk(400, 13000, 15400, 0) + walk(400, 15400, 16500, -120)
+    never_moved = walk(436, 7700, 8000, 0)
+    assert fn_stuck_key_after_return(ctx(on + never_moved + keeps_left, compiled_events=LEFT_HELD), STUCK) is None
+    to_the_wall = walk(66, 7700, 8000, -120) + walk(30, 13000, 16500, 0)
+    assert fn_stuck_key_after_return(ctx(on + to_the_wall, compiled_events=LEFT_HELD), STUCK) is None, \
+        "pinned at the wall, a held key can't show"
+    wide_clamp = walk(216, 7700, 8000, -120) + walk(180, 13000, 16500, 0)
+    assert fn_stuck_key_after_return(ctx(on + wide_clamp, compiled_events=LEFT_HELD), STUCK) is None, \
+        "the farthest left it ever gets, near the side, is its wall"
+    room = walk(436, 7700, 8000, -120) + walk(400, 13000, 16500, 0)
+    assert fn_stuck_key_after_return(ctx(on + room, compiled_events=LEFT_HELD), STUCK) == 0.0
 
 
 HELD = [{"t": 8400, "code": "ArrowLeft", "down": True, "src": "held_left"},
@@ -246,7 +264,9 @@ def clicked(after_press_speed, after_press_shots, label="Speed"):
               st(5050, speed=2, shots=5, fire_level=0, screen="play"),
               press(5600, "Space"),
               st(5650, speed=after_press_speed, shots=after_press_shots, fire_level=0, screen="play")]
-    return ctx(events, away=None)
+    c = ctx(events, away=None)
+    c["compiled"]["actions"] = [{"t": 5000, "click": {"button": "\\bspeed"}, "src": "button"}]
+    return c
 
 
 def test_a_hotkey_taken_by_a_clicked_button_fails():
@@ -254,6 +274,12 @@ def test_a_hotkey_taken_by_a_clicked_button_fails():
     assert fn_hotkey_after_click(clicked(1, 5), CLICKS) == 1.0, "Space pressed the focused Speed button"
     assert fn_hotkey_after_click(clicked(2, 5), CLICKS) == 1.0, "Space did nothing"
     assert fn_hotkey_after_click(ctx([st(4000, shots=0)], away=None), CLICKS) is None
+
+
+def test_only_the_clicks_the_plan_tagged_button_are_read():
+    c = clicked(1, 5)
+    c["compiled"]["actions"][0]["src"] = "speed_back"
+    assert fn_hotkey_after_click(c, CLICKS) is None, "a click the plan tagged otherwise isn't read"
 
 
 def test_toggles_that_end_where_they_started_still_count():

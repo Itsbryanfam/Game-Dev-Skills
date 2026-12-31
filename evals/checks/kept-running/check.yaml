@@ -4,10 +4,7 @@
 # other than its author approves it (ship rule target_check, hook_checks).
 failure: >
   The game keeps running while its window is unfocused: HP, lives, points,
-  timers or positions change while the player is away. Or a key that was down
-  when focus left still acts as if held once the player is back: the player
-  keeps moving in its direction, or a turn-based game keeps taking moves, with
-  the key up.
+  timers or positions change while the player is away.
 from_catalog: "during play, switch focus away for five seconds and compare HP, lives and position before and after"
 metric: kept_running
 method: probes
@@ -17,17 +14,22 @@ probes:
   # as lost after 250 ms) until it comes back. A movement key goes down 0.3 s
   # before focus leaves and is let go in the other window.
   while_away: {metric: moved_while_away, fails_when: [">=", 1]}
-  # After the return, that key acts as if still held for 0.3 s or more with
-  # the key up: the player moves in its direction, or a turn-based game's move
-  # count goes up with no key pressed in the 0.3 s before. After a quiet 2 s
-  # the plan tries Esc, P, a click on a resume or continue button, then Enter,
-  # so a game that pauses rightly but keeps the key held shows it once it
-  # resumes. Not read on Snake, whose snake always moves along its heading.
-  stuck_key: {metric: stuck_key_after_return, fails_when: [">=", 1]}
 reported:
   # Whether the game went on by itself once the player was back, within 1.5 s
   # and before any key. Reported beside the check; not a failure.
   resumed_on_its_own: {metric: resumed_on_its_own}
+  # Reported by engine, never a failure: the pilot's builds clear held keys on
+  # blur (browser) or the engine releases them (Godot), so it can't show a
+  # skill's effect. After the return, the key held when focus left acts as if
+  # still held for 0.3 s or more with the key up: the player moves in its
+  # direction, or a turn-based game's move count goes up with no key pressed in
+  # the 0.3 s before. After a quiet 2 s the plan tries Esc, P, a click on a
+  # resume or continue button, then Enter, so a game that pauses rightly but
+  # keeps the key held shows it once it resumes. Unmeasured when the held key
+  # never moved the player (or took a turn) before focus left, or a wall
+  # leaves the player no room that way at the return. Not read on Snake, whose
+  # snake always moves along its heading.
+  stuck_key: {metric: stuck_key_after_return, fails_when: [">=", 1], by: engine}
 unmeasured: "play wasn't on when focus left, or the hooks don't report what a probe needs: counts as failing"
 requests:  # candidates; the pilot's rates decide which two the verdict uses
   signal: [honey-dash, comet-guard, brick-breaker, rock-dodge-b1, snake]   # real time: things move without input
@@ -40,7 +42,7 @@ negative_reads:
   # the build fails if the turn or the board doesn't change within 0.3 s.
   added_pause: {metric: added_pause, fails_when: [">=", 1]}
 validation:
-  questions: {while_away: checks/kept-running/QUESTION-while-away.md, stuck_key: checks/kept-running/QUESTION-stuck-key.md}
+  questions: {while_away: checks/kept-running/QUESTION-while-away.md}
   blind_labels: >
     For each probe, about 10 no-skill builds of each answer by the labellers'
     majority, from both builder models and both engines (the pilot's), from
@@ -49,4 +51,7 @@ validation:
     alone, by time and key, never from the hooks. Three labellers from three
     model families; agreement at least 0.85 overall and 0.80 within each
     answer.
-  arms_at_verdict: "10 to 12 builds of every arm of the batch, labelled blind the same way; the hooks must agree with the labels in every arm"
+  # Never dropped: validation's easy "held still" answers come from turn-based
+  # games, where nothing moves anyway; the hard ones, real-time games paused
+  # behind a message, turn up mostly in the skill's own arm.
+  arms_at_verdict: "10 to 12 builds of every arm of the batch, the skill's own included, labelled blind the same way; the hooks must agree with the labels in every arm"

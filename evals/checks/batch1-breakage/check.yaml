@@ -9,11 +9,12 @@ metric: batch1_breakage
 method: probes
 probes:
   while_away: {metric: moved_while_away, fails_when: [">=", 1]}
-  stuck_key: {metric: stuck_key_after_return, fails_when: [">=", 1]}
   repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
   repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
   end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
   hotkey: {metric: hotkey_after_click, fails_when: [">=", 1]}
+reported:
+  stuck_key: {metric: stuck_key_after_return, fails_when: [">=", 1], by: engine}  # as pause-when-away's: never a failure
 requests:  # candidates; the pilot's rates decide which two the verdict uses
   signal: [honey-dash, crypt-steps, comet-guard, brick-breaker, rock-dodge-b1, snake]
   negative: [slide-tiles]
