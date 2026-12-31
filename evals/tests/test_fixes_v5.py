@@ -217,16 +217,24 @@ def test_quote_text_finds_the_answer_to_the_follow_up():
 
 
 def test_build_minutes_count_the_build_turn_only(tmp_path):
-    from harness import transcripts
+    from harness import sealed, transcripts
 
     msgs = [{"role": "user", "text": "Make the game.", "timestamp_ms": "1000"},
             {"role": "assistant", "tool_calls": [{"tool_name": "run_terminal_cmd", "tool_args": {"command": "ls"},
                                                    "started_at_ms": "2000", "completed_at_ms": "3000"}],
              "timestamp_ms": "3000", "completed_at_ms": "3000"},
             {"role": "assistant", "text": "Done.", "timestamp_ms": "61000"},
-            {"role": "user", "text": "for the record: ...", "timestamp_ms": "400000"},
+            {"role": "user", "text": sealed.QUOTE_PROMPT, "timestamp_ms": "400000"},
             {"role": "assistant", "text": "- Grep: none", "timestamp_ms": "406000"}]
     p = tmp_path / "t.json"
     p.write_text(json.dumps({"messages": msgs}))
     s = transcripts.summarize(p)
     assert s["build_s"] == 60.0 and s["first_ms"] == 1000 and s["turns"] == 2
+
+    notice = {"role": "user", "text": "Nobody can answer questions during this task.", "timestamp_ms": "20000"}
+    late = [{"role": "assistant", "text": "Still building.", "timestamp_ms": "120000"}]
+    p.write_text(json.dumps({"messages": msgs[:2] + [notice] + late + msgs[2:]}))
+    s = transcripts.summarize(p)
+    assert s["build_s"] == 119.0 and s["turns"] == 3, "a notice sent while it builds doesn't end the build"
+    p.write_text(json.dumps({"messages": msgs[:3] + [{"role": "user", "text": "Thanks.", "timestamp_ms": "90000"}]}))
+    assert transcripts.summarize(p)["build_s"] == 60.0, "with no follow-up, the second message still ends it"
