@@ -7,7 +7,7 @@
 # counts). Any change to those is a new set-up that needs a new test.
 id: heldout-v1
 written: 2026-12-31
-revised: 2026-12-31   # after the validity review of PR #4, before any held-out game was played
+revised: 2026-12-31   # after the validity review of PR #4, and with the play-it-yourself rule after the development check; before any held-out game was played
 
 setups:
   full: "playthroughs of up to 3 parts, scored by their last part (setup_config(3))"
@@ -20,6 +20,7 @@ setup:
   started_as: "a fresh cloud agent per part, from the harness's jobs (panel_cmd jobs): model named on every start, never a fork; the model each agent ran as is read from its run record and a mismatch is replaced"
   description_given: none   # no title, description, controls or theme; nothing that says which game of a pair it is
   questions: "the prompt says nobody can answer questions while they play, so players decide for themselves"
+  plays_itself: "the prompt says to play the game yourself, as a person would, with no code that works out moves or solves it, and not to measure or analyse the screenshots with code"
   driver: "the players' own driver, apart from the stage-1 adapter: harness/stepper.py, players.py, playkit.py, player_probe.js and webexport.py. Headless Chrome with SwiftShader, muted; the page loads on the real clock, the clock is taken over at a fixed game time, Math.random reseeded; then the game moves only while a command runs"
   command: "at most 3,000 ms of game time; real keyboard and mouse input as typed, no reaction delay or noise"
   playthrough: "up to 3 parts of 45 commands, each part a fresh agent of the same family that replays the earlier commands on the frozen clock; at most 480 s of game time. A part's prompt says which part it is, not how many there are"
@@ -34,7 +35,7 @@ setup:
 pairs:
   what: "pairs of games people already rated, each within one event, division and genre, defined as in the calibration pilot (internal/calibration/preregistration.md): clear pairs are the decisive ones; close pairs are played and reported"
   from: "the held-out pairs of the pilot (Ludum Dare 60, js13kGames 2026), topped up with more clear pairs of the same kind if fewer than 50 decisive pairs pass the load check"
-  order: "before the load check, the worker who owns the pairs fixes one seeded random order of the decisive pairs across events, not grouped by source, with any top-up pairs last, and one of the close pairs; it hands the pairs over in that order with their group (decisive or close) and without the ratings"
+  order: "before the load check, the worker who owns the pairs fixes one seeded random order of the decisive pairs across events, not grouped by source, with any top-up pairs last, and one of the close pairs; it hands the pairs over in that order with their group (decisive or close) and genre, and without the ratings"
   kept_from_the_run: "the ratings and which game of a pair people preferred stay with the worker that owns the pairs; the player run gets only the games, and the truth file only after every playthrough is in (panel_cmd score --truth)"
   load_check: "every game is loaded on the players' driver first and judged by metrics' launch check without its response test (panel_cmd plan --heldout, panel_cmd._launch): a game fails when it doesn't load, stays blank, shows an error or loading text, asks for WebGPU, or can't run on the frozen clock, and when its screen never changes after the first keys while the page throws an uncaught error. A screen that only doesn't react to the first keys (a title screen waiting for a click on a button or another key) passes and is marked. In each group the first pairs in order whose games both pass are played, and the rest wait, in that order, as replacements"
 
@@ -50,7 +51,7 @@ run:                   # read by panel_cmd plan --heldout
   split: "the pairs may be split between orchestrating agents, each with its own run folder planned on the same set-up, and scored as one (panel_cmd score --run R1 --run R2 ...)"
 
 isolation:
-  rule: "harness/sealed.py and harness/exclusion.py as for builders, plus the players' own rule (panel_cmd.game_access): a part whose transcript opens, decodes or searches the game's files is excluded"
+  rule: "harness/sealed.py and harness/exclusion.py as for builders, plus the players' own rules: a part whose transcript opens, decodes or searches the game's files is excluded (panel_cmd.game_access), and so is a part whose player writes or runs code of its own: another language than play.py's commands, a program file, shell logic (if, while, until, case, test), or play.py's output read by the shell (panel_cmd.own_code)"
   replacement: "an excluded, wrong-model or never-handed-in part is redone by a fresh agent of the same family from the same point, at most twice; then the playthrough ends at the last part that stands"
   quotes: "a part whose transcript shows search, browsing or MCP calls is asked sealed.QUOTE_PROMPT and judged on its answer"
 
@@ -79,6 +80,7 @@ reported_not_judged:
   - "cost: agents and agent minutes per game; replay and load-check machine time"
   - "the video judge's agreement, if it ran"
   - "games any player said never started, and what their recheck or second play found"
+  - "parts excluded because the player wrote or ran code of its own, by family and genre, out of the parts judged"
   - "agreement with and without the pairs that hold a game the load check marked for not reacting to its first keys"
   - "pairs sent out but not counted, because their set-up was decided first"
 

@@ -33,9 +33,14 @@ FULL, ONE_PART = SEGMENTS["max_segments"], 1
 DRIVER_FILES = ("players.py", "stepper.py", "playkit.py", "player_probe.js", "webexport.py")
 PROTOCOL = {"panel_cmd": ("MAX_ATTEMPTS", "LOAD_PROBE_MS", "RECHECK_LOAD_MS", "GAME_ACCESS", "PLAY_PY", "load_check", "_launch",
                           "session_config", "collect", "game_access", "check", "_advance", "final_score", "part_score",
-                          "_never_started", "recheck"),
+                          "_never_started", "recheck", "OWN_CODE", "INTERPRETERS", "SHELL_LOGIC", "PROGRAM_FILE",
+                          "WRITE_PATH_KEYS", "WRITE_BODY_KEYS", "_Words", "_python_runs", "_program_file", "_wrote",
+                          "_run_file", "_shell_run", "_tests_output", "_shell_code", "own_code"),
             "metrics": ("launch_check", "_responds", "_late_sample", "ERROR_TEXT", "LOADING_TEXT"),
-            "panel": ("build_sum", "pair_pick")}
+            "panel": ("build_sum", "pair_pick"),
+            "exclusion": ("SHELLS", "WRAPPERS", "_unwrap", "_xargs_command"),
+            "shellparse": ("RESERVED", "REDIR_OPS", "SEPARATORS", "parse", "_match_close", "_skip_dquote", "_Parser",
+                           "_is_assignment")}
 CAL_DIR = EVALS_ROOT / "calibration"
 
 
@@ -55,7 +60,7 @@ def setup_config(parts=FULL):
     import inspect
     import sys
 
-    from . import metrics, panel_cmd
+    from . import exclusion, metrics, panel_cmd, shellparse
     from .playkit import segment_prompt
 
     if parts not in (FULL, ONE_PART):
@@ -63,12 +68,16 @@ def setup_config(parts=FULL):
     root = EVALS_ROOT / "harness"
     driver = {name: sha256_bytes((root / name).read_bytes())[:16] for name in DRIVER_FILES}
     prompt = sha256_bytes(segment_prompt(PROMPT_SAMPLE).encode())[:16]
-    mods = {"panel_cmd": panel_cmd, "metrics": metrics, "panel": sys.modules[__name__]}
+    mods = {"panel_cmd": panel_cmd, "metrics": metrics, "panel": sys.modules[__name__], "exclusion": exclusion,
+            "shellparse": shellparse}
     src = []
     for mod, names in PROTOCOL.items():
         for name in names:
             v = getattr(mods[mod], name)
-            src.append(inspect.getsource(v) if callable(v) else repr(getattr(v, "pattern", v)))
+            if callable(v):
+                src.append(inspect.getsource(v))
+            else:
+                src.append(repr(sorted(v) if isinstance(v, (set, frozenset)) else getattr(v, "pattern", v)))
     protocol = sha256_bytes("\n".join(src).encode())[:16]
     cfg = {"players": dict(PLAYER_MODELS), "reasoning": REASONING, "bar": PICK_BAR, "segments": dict(SEGMENTS, max_segments=parts),
            "driver": driver, "prompt": prompt, "protocol": protocol}

@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -206,6 +207,13 @@ def test_the_setup_id_covers_the_whole_player_prompt(monkeypatch):
     assert P.setup_config()["id"] != before
 
 
+def test_the_setup_id_is_the_same_in_every_process():
+    ids = {subprocess.run([sys.executable, "-c", "from harness import panel; print(panel.setup_config()['id'])"], cwd=EVALS_ROOT,
+                          env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True, text=True, check=True).stdout.strip()
+           for seed in ("1", "2", "3")}
+    assert len(ids) == 1  # sets in the protocol are hashed sorted
+
+
 def test_the_setup_id_covers_the_play_protocol(monkeypatch):
     before = P.setup_config()["id"]
     monkeypatch.setattr(panel_cmd, "MAX_ATTEMPTS", panel_cmd.MAX_ATTEMPTS + 1)
@@ -214,6 +222,14 @@ def test_the_setup_id_covers_the_play_protocol(monkeypatch):
     assert P.setup_config()["id"] == before
     monkeypatch.setattr(panel_cmd, "final_score", lambda s: (None, None))
     assert P.setup_config()["id"] != before
+    monkeypatch.undo()
+    monkeypatch.setattr(panel_cmd, "own_code", lambda transcript: [])
+    assert P.setup_config()["id"] != before  # what counts as a player's own code
+    monkeypatch.undo()
+    from harness import exclusion
+
+    monkeypatch.setattr(exclusion, "WRAPPERS", exclusion.WRAPPERS | {"chrt"})
+    assert P.setup_config()["id"] != before  # and the shell reading it relies on
     monkeypatch.undo()
     import re
 
@@ -508,6 +524,74 @@ def test_reading_the_game_itself_excludes_a_player():
     assert panel_cmd.game_access(t("python3 -c 'from harness.playkit import reveal'"))
     assert not panel_cmd.game_access(t("python3 play.py hold Right 500"))
     assert not panel_cmd.game_access(t("ls /tmp/play-t0a1b2c3d-1/shots"))
+
+
+def test_players_are_told_to_play_the_game_themselves():
+    assert "Play the game yourself, as a person would: don't write code to work out moves or solve it for you." in playkit.rules_text()
+
+
+def _calls(*calls):
+    return {"messages": [{"role": "assistant", "tool_calls": [
+        {"tool_name": "run_terminal_cmd", "tool_args": {"command": c}} if isinstance(c, str) else c for c in calls]}]}
+
+
+@pytest.mark.parametrize("cmd", [
+    "python3 -c \"from PIL import Image; print(Image.open('/tmp/play-t0a1b2c3d-1/shots/0001-cmd.jpg').size)\"",
+    "python3 - << 'PY'\nfrom collections import deque\nprint('a path through the board')\nPY",
+    "echo 'print(1)' | python3",
+    "node -e 'console.log(1)'",
+    "awk 'BEGIN { print 3 * 40 }'",
+    "cat > /tmp/solve.py <<'EOF'\nprint('moves')\nEOF",
+    "bash -c 'python3 -c \"print(1)\"'",
+    "if python3 play.py look | grep -q over; then python3 play.py tap Enter; fi",
+    "until python3 play.py tap Right | grep -q Level; do :; done",
+    "python3 play.py look | grep -q over && python3 play.py tap Enter",
+    "out=$(python3 play.py look); python3 play.py tap x",
+    "[ -f /tmp/next ] && python3 play.py tap x",
+])
+def test_code_of_its_own_breaks_the_players_rule(cmd):
+    assert panel_cmd.own_code(_calls(cmd)), cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "cd /workspace && pip install -q --user --break-system-packages -r requirements.txt && python3 play.py open",
+    "cd /workspace && python3 play.py click 386 240 >/dev/null; python3 play.py tap e",
+    "for i in 1 2 3 4 5; do python3 play.py seq \"click:310:150,wait:550,click:465:170\"; done",
+    "k(){ echo -n \"$1\" | sed 's/./&:30,/g'; }; python3 play.py seq \"click:468:246,$(k anise)wait:100\"",
+    "python3 play.py end --score 3 --notes \"fun while it lasted; if only it had more\" --progress \"-\" --handoff \"-\"",
+    "python3 play.py look | tail -3",
+    "python3 -m playwright install chromium",
+])
+def test_playing_through_play_py_is_not_code_of_its_own(cmd):
+    assert not panel_cmd.own_code(_calls(cmd)), cmd
+
+
+def test_a_script_the_player_wrote_is_judged_by_what_is_in_it():
+    typer = "cat > /tmp/w.sh <<'EOF'\nfor w in \"$@\"; do python3 play.py type \"$w\"; done\nEOF"
+    assert not panel_cmd.own_code(_calls(typer, "bash /tmp/w.sh crane sugar"))  # types words the player chose
+    bot = "cat > /tmp/b.sh <<'EOF'\nwhile true; do python3 play.py tap Space; done\nEOF"
+    assert not panel_cmd.own_code(_calls(bot)) and panel_cmd.own_code(_calls(bot, "bash /tmp/b.sh"))
+    wrote = {"tool_name": "write", "tool_args": {"target_file": "/tmp/solve.py", "contents": "print('moves')"}}
+    assert panel_cmd.own_code(_calls(wrote))[0]["why"] == "writes a program (/tmp/solve.py)"
+
+
+def test_a_part_whose_player_runs_code_of_its_own_is_excluded(tmp_path):
+    run, fetch, model = tmp_path / "run", tmp_path / "fetch", P.PLAYER_MODELS["xai"]
+    code = "python3 - << 'PY'\nfrom PIL import Image\nprint(Image.open('/tmp/play-t1-1/shots/0001-open.jpg').size)\nPY"
+    write_json(fetch / "index.json", {"agents": [_transcript(fetch, "bc-1", model, ["cd /workspace && python3 play.py open", code])]})
+    run.mkdir()
+    att = {"job": "j1", "agent": "bc-1", "handin": "cursor/hand-t1-1a-x", "status": "collected"}
+    panel_cmd.save_state(run, {"setup": P.setup_config(), "suffix": "-x", "pairs": [{"id": "p1", "a": "b1", "b": "b2"}],
+                               "builds": {"b1": {"genre": "puzzle"}, "b2": {"genre": "puzzle"}},
+                               "sessions": {"s1": {"build": "b1", "family": "xai", "model": model, "branch": "cursor/play-t1-x",
+                                                   "status": "active", "segments": [{"k": 1, "attempts": [att]}]}}})
+    before = panel_cmd.own_code_parts([panel_cmd.load_state(run)], panel_cmd._index([fetch]), {"p1": {"a": "action"}})
+    assert before["by_family_and_genre"] == {"xai / action": {"parts": 1, "of": 1}}  # counted from the transcript
+    assert panel_cmd.check(run, [fetch]) == {"j1": "excluded"}
+    a = panel_cmd.load_state(run)["sessions"]["s1"]["segments"][0]["attempts"][0]
+    assert [f["rule"] for f in a["exclusion"]] == [panel_cmd.OWN_CODE] and a["exclusion"][0]["why"] == "runs python3 -"
+    after = panel_cmd.own_code_parts([panel_cmd.load_state(run)])
+    assert after["parts"] == 1 and after["by_genre"] == {"puzzle": {"parts": 1, "of": 1}} and after["list"][0]["part"] == 1
 
 
 # ---------- a run, end to end, without agents or a browser ----------

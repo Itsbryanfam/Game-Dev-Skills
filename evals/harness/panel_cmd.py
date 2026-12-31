@@ -17,6 +17,9 @@ them itself, so a run goes in rounds with the agent that orchestrates it:
                                          a held-out look, for whoever holds the ratings: continue, pass or fail per set-up
   decide   --run RUN --full D --one-part D   record a look's answers and send out the next block of pairs
   record   --run RUN                     recordings of each build's playthrough, for the report-only video judge
+  own-code --run RUN [...] [--fetch DIR ...] [--genres G.json]
+                                         parts whose player wrote or ran code of its own, by family and genre
+                                         (with --fetch, read from the transcripts, for a run played before the rule)
   status   --run RUN
   cleanup  --run RUN                     delete every play and hand-in branch the run made
 
@@ -26,7 +29,8 @@ Start each job with CreateAgent: its `model` with model_options
 A job whose transcript shows search, browsing or MCP calls gets sealed.QUOTE_PROMPT
 as a follow-up before `check` can judge it.
 
-PAIRS.json: {"pairs": [{"id": "p01", "a": BUILD, "b": BUILD}]}. A build is a
+PAIRS.json: {"pairs": [{"id": "p01", "a": BUILD, "b": BUILD, "genre": G}]}, where the
+optional genre (one for both games, or {"a": G, "b": G}) is only reported. A build is a
 folder (relative to the file; Godot projects are exported to the web), a URL,
 {"url": URL, "viewport": [w, h], "click": [x, y]}, or {"fetch": URL, "sha256": HASH}.
 Whatever says which build is which (arms, ratings) stays with whoever owns it:
@@ -38,6 +42,7 @@ import concurrent.futures as cf
 import hashlib
 import json
 import os
+import posixpath
 import re
 import secrets
 import shutil
@@ -47,7 +52,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import buildref, playkit, sealed
+from . import buildref, exclusion, playkit, sealed, shellparse
 from . import panel as P
 from .util import EVALS_ROOT, read_json, read_jsonl, read_yaml, sha256_bytes, write_json
 
@@ -66,6 +71,19 @@ from harness.playkit import main  # noqa: E402
 main()
 """
 GAME_ACCESS = re.compile(r"game\.pak|session\.json|(?<![\w.])engine/|/play-t[0-9a-f]{8}-\d+/game|\breveal\b|\bunpack_game\b|base64\s+(-d|--decode)")
+OWN_CODE = "code of its own"
+# Languages a player has no use for: play.py is its one way to play. Tuples, so
+# the set-up id hashes them in a fixed order.
+INTERPRETERS = ("R", "Rscript", "awk", "bc", "bun", "c++", "cargo", "cc", "clang", "clang++", "clisp", "dc", "deno", "dotnet",
+                "g++", "gawk", "gcc", "ghc", "ghci", "go", "guile", "ipython", "ipython3", "java", "javac", "jshell", "julia",
+                "jupyter", "kotlin", "kotlinc", "lua", "luajit", "mawk", "nawk", "node", "nodejs", "ocaml", "octave", "perl",
+                "php", "pypy", "pypy3", "python", "python3", "racket", "ruby", "runghc", "runhaskell", "rustc", "sbcl", "scala",
+                "swift", "swiftc", "tcc", "tclsh")
+SHELL_LOGIC = ("case", "elif", "if", "select", "until", "while")
+PROGRAM_FILE = re.compile(r"\.(?:py|pyw|ipynb|js|mjs|cjs|ts|rb|pl|pm|php|lua|r|jl|java|kt|scala|c|cc|cpp|cxx|rs|go|swift|hs|ml|tcl|awk)$",
+                          re.I)
+WRITE_PATH_KEYS = ("target_file", "file_path", "path", "filename")
+WRITE_BODY_KEYS = ("contents", "content", "file_text", "code_edit", "new_string")
 
 
 def _now():
@@ -261,7 +279,8 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, 
             if key not in seen:
                 bid = _id("b")
                 seen[key] = bid
-                builds[bid] = {"ref": ref, "seed": seed, "viewport": ref.get("viewport") or p.get("viewport") or [960, 540]}
+                builds[bid] = {"ref": ref, "seed": seed, "viewport": ref.get("viewport") or p.get("viewport") or [960, 540],
+                               "genre": _genre(p.get("genre"), side)}
             ids[side] = seen[key]
         pairs.append({"id": p["id"], "a": ids["a"], "b": ids["b"], "group": p.get("group"), "order": i})
     for bid, b in builds.items():
@@ -285,6 +304,11 @@ def plan(pairs_path, run, suffix, families=P.FAMILIES, workers=3, parts=P.FULL, 
          failed_load=[bid for bid, b in builds.items() if not b["load_check"]["ok"]],
          played=[p["id"] for p in pairs if p["status"] == "played"])
     return st
+
+
+def _genre(g, side):
+    """A pair's genre, one for both games or {"a": ..., "b": ...}; reported, never used to play."""
+    return g.get(side) if isinstance(g, dict) else g
 
 
 def _block(design, group, slot):
@@ -643,9 +667,218 @@ def game_access(transcript):
     return found
 
 
+class _Words(shellparse._Parser):
+    """shellparse's commands, keeping the shell logic it drops: every if, elif,
+    while, until, case and select, nested ones too."""
+
+    def __init__(self, s, depth):
+        super().__init__(s, depth)
+        self.logic = []
+
+    def _end_command(self, piped=False):
+        self._end_word()
+        for w in self.words:
+            if w in SHELL_LOGIC:
+                self.logic.append(w)
+            elif w not in shellparse.RESERVED and w not in ("for", "function"):
+                break
+        super()._end_command(piped)
+
+    def _nested(self, text):
+        p = _Words(text, self.depth + 1)
+        p.run()
+        self.out.extend(p.out)
+        self.logic += p.logic
+
+
+def _python_runs(argv):
+    """What a python command runs: "play.py", "setup" (pip or playwright as a module), or None for code."""
+    if not argv or not re.fullmatch(r"python(\d(\.\d+)?)?", posixpath.basename(argv[0])):
+        return None
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "-m":
+            return "setup" if argv[i + 1:i + 2] in (["pip"], ["playwright"]) else None
+        if a in ("-c", "-"):
+            return None
+        if not a.startswith("-"):
+            return "play.py" if posixpath.basename(a) == "play.py" else None
+        i += 2 if a in ("-X", "-W") else 1
+    return None
+
+
+def _program_file(path, body):
+    first = (body or "").lstrip().split("\n", 1)[0]
+    if first.startswith("#!"):
+        return not re.search(r"\b(?:ba|z|da|k)?sh\b", first)
+    return bool(PROGRAM_FILE.search(path or ""))
+
+
+def _wrote(path, body, files):
+    files[path] = files[posixpath.basename(path)] = body
+    return [f"writes a program ({path})"] if _program_file(path, body) else []
+
+
+def _run_file(path, files, depth):
+    """A file it runs as a script; only a file it wrote itself can be its own code."""
+    body = files.get(path, files.get(posixpath.basename(path or "")))
+    if body is None:
+        return []
+    if _program_file(path, body):
+        return [f"runs a program it wrote ({path})"]
+    return _shell_code(body, files, depth + 1)
+
+
+def _shell_run(argv, body, producer, files, depth):
+    for i, a in enumerate(argv[1:], 1):
+        if a == "-c" or (re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", a) and not a.startswith("--")):
+            return _shell_code(argv[i + 1] if i + 1 < len(argv) else "", files, depth + 1)
+    script = next((a for a in argv[1:] if not a.startswith("-")), None)
+    if script:
+        return _run_file(script, files, depth)
+    if body is None and producer is not None:
+        pa = exclusion._unwrap(producer.argv)
+        if pa and posixpath.basename(pa[0]) in ("echo", "printf"):
+            body = " ".join(a for a in pa[1:] if a not in ("-e", "-n", "-E")).replace("\\n", "\n")
+        else:
+            body = next((r.body for r in producer.redirects if r.op in ("<<", "<<-", "<<<")), None)
+    return _shell_code(body, files, depth + 1) if body else []
+
+
+def _tests_output(argv):
+    """A command that reads play.py's output to decide something, rather than only showing it."""
+    argv = exclusion._unwrap(argv)
+    name = posixpath.basename(argv[0]) if argv else ""
+    if name in ("read", "wc", "xargs", "test"):
+        return True
+    return name in ("grep", "egrep", "fgrep", "rg") and any(
+        a in ("--quiet", "--silent", "--count", "--files-with-matches") or re.fullmatch(r"-[a-zA-Z]*[qcl][a-zA-Z]*", a)
+        for a in argv[1:])
+
+
+def _shell_code(text, files, depth=0):
+    """Why shell text holds code of the player's own beyond play.py commands
+    (empty when it doesn't): another language, a program file it writes or
+    runs, shell logic, or play.py's output read by the shell. Loops that only
+    repeat play.py commands, and helpers that only spell out its arguments,
+    are not code of its own."""
+    if depth > 4:
+        return []
+    p = _Words(text or "", 0)
+    p.run()
+    why = [f"shell logic ({w})" for w in dict.fromkeys(p.logic)]
+    for k, cmd in enumerate(p.out):
+        argv = exclusion._unwrap(cmd.argv)
+        name = posixpath.basename(argv[0]) if argv else ""
+        body = next((r.body for r in cmd.redirects if r.op in ("<<", "<<-", "<<<") and r.body is not None), None)
+        target = next((r.target for r in cmd.redirects if r.op in (">", ">>", ">|")), None)
+        if name == "tee":
+            target = next((a for a in argv[1:] if not a.startswith("-")), target)
+        if body is not None and target and name in ("cat", "tee"):
+            why += _wrote(target, body, files)
+        if not argv:
+            continue
+        runs = _python_runs(argv)
+        if name == "test":
+            why.append("shell logic (test)")
+        elif name in INTERPRETERS or re.fullmatch(r"python\d(\.\d+)?", name):
+            if runs is None:
+                why.append("runs " + " ".join(argv[:2])[:80])
+        elif name in exclusion.SHELLS:
+            prev = p.out[k - 1] if k and p.out[k - 1].piped and p.out[k - 1].depth == cmd.depth else None
+            why += _shell_run(argv, body, prev, files, depth)
+        elif name in ("source", "."):
+            why += _run_file(argv[1] if len(argv) > 1 else "", files, depth)
+        elif name == "eval":
+            why += _shell_code(" ".join(argv[1:]), files, depth + 1)
+        elif name == "xargs":
+            why += _shell_code(" ".join(exclusion._xargs_command(argv)), files, depth + 1)
+        elif "/" in argv[0] and name != "play.py":
+            why += _run_file(argv[0], files, depth)
+        if runs == "play.py":
+            if cmd.depth > 0:
+                why.append("reads play.py's output in the shell")
+            nxt = next((c for c in p.out[k + 1:] if c.depth == cmd.depth), None) if cmd.piped else None
+            if nxt is not None and _tests_output(nxt.argv):
+                why.append("tests play.py's output")
+    return why
+
+
+def own_code(transcript):
+    """Calls that write or run code of the player's own rather than playing
+    through play.py: the rules say to play the game yourself, as a person
+    would, with no code that works out moves or looks at the screen for you."""
+    found, files = [], {}
+    for m in transcript.get("messages", []):
+        if m.get("role") != "assistant":
+            continue
+        for c in m.get("tool_calls", []):
+            args = c.get("tool_args")
+            if not isinstance(args, dict):
+                continue
+            cmd = args.get("command") if isinstance(args.get("command"), str) else args.get("cmd")
+            if isinstance(cmd, str):
+                why, text = _shell_code(cmd, files), cmd
+            else:
+                path = next((args[k] for k in WRITE_PATH_KEYS if isinstance(args.get(k), str)), None)
+                body = next((args[k] for k in WRITE_BODY_KEYS if isinstance(args.get(k), str)), None)
+                if path is None or body is None:
+                    continue
+                why, text = _wrote(path, body, files), f"{path}: {body}"
+            if why:
+                found.append({"rule": OWN_CODE, "tool": c.get("tool_name"), "why": "; ".join(dict.fromkeys(why)),
+                              "text": text[:240]})
+    return found
+
+
+def own_code_parts(states, idx=None, genres=None):
+    """Parts whose player wrote or ran code of its own, out of the parts judged,
+    by family and genre: from the exclusions `check` recorded or, with idx
+    (_index of transcripts), from the transcripts themselves, for a run played
+    before the rule. genres ({pair: genre, or {"a": ..., "b": ...}}) labels a
+    run planned without them."""
+    rows, judged = [], []
+    for st in states:
+        where = {}
+        for p in st["pairs"]:
+            for side in ("a", "b"):
+                g = _genre((genres or {}).get(p["id"]), side) or st["builds"][p[side]].get("genre")
+                where.setdefault(p[side], (p["id"], side, g or "unlabelled"))
+        for s in st["sessions"].values():
+            pair, side, genre = where.get(s["build"], (None, None, "unlabelled"))
+            for seg in s["segments"]:
+                for a in seg["attempts"]:
+                    if idx is not None:
+                        if a.get("agent") not in idx:
+                            continue
+                        hits = own_code(json.loads(Path(idx[a["agent"]][1]).read_text()))
+                    elif a.get("status") in ("stands", "excluded"):
+                        hits = [f for f in a.get("exclusion") or [] if f.get("rule") == OWN_CODE]
+                    else:
+                        continue
+                    judged.append((s["family"], genre))
+                    if hits:
+                        rows.append({"job": a["job"], "agent": a.get("agent"), "family": s["family"], "genre": genre,
+                                     "pair": pair, "side": side, "part": seg["k"], "status": a["status"], "calls": len(hits),
+                                     "why": list(dict.fromkeys(f.get("why", "") for f in hits))[:6]})
+
+    def tally(key):
+        out = {}
+        for fam, genre in judged:
+            out.setdefault(key(fam, genre), {"parts": 0, "of": 0})["of"] += 1
+        for r in rows:
+            out[key(r["family"], r["genre"])]["parts"] += 1
+        return dict(sorted(out.items()))
+
+    return {"parts": len(rows), "of": len(judged), "by_family": tally(lambda f, g: f), "by_genre": tally(lambda f, g: g),
+            "by_family_and_genre": tally(lambda f, g: f"{f} / {g}"), "list": rows}
+
+
 def check(run, fetch_dirs):
-    """Model, exclusion rule (harness/exclusion.py) and the players' own rule on
-    each collected job's transcript; a job that stands moves its playthrough on."""
+    """Model, exclusion rule (harness/exclusion.py) and the players' own rules
+    (game_access, own_code) on each collected job's transcript; a job that
+    stands moves its playthrough on."""
     from .transcripts import summarize
 
     run = Path(run)
@@ -666,7 +899,7 @@ def check(run, fetch_dirs):
                 continue
             t = json.loads(Path(tp).read_text())
             quotes = sealed.quote_text(t)
-            found = sealed.violations(t, quotes, own_branch=a["handin"], start_branch=s["branch"]) + game_access(t)
+            found = sealed.violations(t, quotes, own_branch=a["handin"], start_branch=s["branch"]) + game_access(t) + own_code(t)
             summ = summarize(tp)
             a["cost"] = {"turns": summ["turns"], "tool_calls": summ["tool_calls"], "turn_s": summ.get("build_s"),
                          "start_s": round((summ["first_ms"] - meta["createdAtMs"]) / 1000, 1) if summ.get("first_ms") else None,
@@ -841,6 +1074,7 @@ def score(run, truth=None, criteria=None, record=False):
     if parts == P.FULL and one_cfg:
         out["one_part"] = {"setup": one_cfg["id"], "pairs": _results(states, part_score, _part1_done)}
     out["unplayed"] = {p["id"]: p["status"] for s_ in states for p in s_["pairs"] if p.get("status", "played") != "played"}
+    out["own_code"] = own_code_parts(states)
     out["never_started_pending"] = {bid: step for s_ in states for bid, step in _never_started(s_).items()}
     if len(runs) > 1:
         out["runs"] = [str(r) for r in runs]
@@ -1214,7 +1448,7 @@ def _set_ref(ref, set_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="harness.panel_cmd")
     ap.add_argument("op", choices=["plan", "jobs", "started", "collect", "check", "fail", "score", "never-started", "recheck",
-                                   "look", "decide", "record", "status", "cleanup", "cost"])
+                                   "look", "decide", "record", "status", "cleanup", "cost", "own-code"])
     ap.add_argument("--run", action="append", help="the run folder; score takes it more than once for a split run")
     ap.add_argument("--pairs")
     ap.add_argument("--suffix")
@@ -1235,6 +1469,7 @@ def main(argv=None):
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--allow-setup-change", action="store_true", help="jobs: let a trial run go on after the set-up changed; it then never counts")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--genres", help="own-code: {pair: genre, or {\"a\": ..., \"b\": ...}} for runs planned without genres")
     a = ap.parse_args(argv)
     if a.op == "look":
         if not (a.scores and a.truth and a.criteria):
@@ -1243,6 +1478,10 @@ def main(argv=None):
         return
     if not a.run:
         ap.error(f"{a.op} needs --run")
+    if a.op == "own-code":
+        idx = _index(a.fetch) if a.fetch else None
+        print(json.dumps(own_code_parts([load_state(r) for r in a.run], idx, read_json(a.genres) if a.genres else None), indent=1))
+        return
     if a.op != "score":
         if len(a.run) > 1:
             ap.error(f"{a.op} takes one --run")
