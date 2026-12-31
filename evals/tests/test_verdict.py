@@ -253,11 +253,15 @@ def test_a_skill_whose_agent_play_is_left_out_needs_ordinary_play_unchanged(tmp_
     v = verdict.skill_verdict(with_ordinary_play(make_batch(tmp_path / "a", rates)), "skill")
     assert v["status"] == "ships" and v["report"]["ordinary_play"]["unchanged"]
     v = verdict.skill_verdict(with_ordinary_play(make_batch(tmp_path / "b", rates), shift={"survival_s": 5.0}), "skill")
-    assert v["status"] == "waits for agent play" and v["report"]["ordinary_play"]["moved"] == ["survival_s"]
+    assert v["status"] == "no verdict" and v["report"]["ordinary_play"]["moved"] == ["survival_s"], \
+        "a batch that registered no agent-play set-up gives the skill no verdict"
+    exp = with_ordinary_play(make_batch(tmp_path / "b2", rates), shift={"survival_s": 5.0})
+    exp.spec["agent_play_setup"] = "two builds a session, rating test passed"
+    assert verdict.skill_verdict(exp, "skill")["status"] == "waits for agent play"
     exp = make_batch(tmp_path / "c", rates)
     exp.spec["verdicts"] = {"skill": {"agent_play": "left_out"}}
     v = verdict.skill_verdict(exp, "skill")
-    assert v["status"] == "waits for agent play" and "progress on rd" in v["report"]["ordinary_play"]["not_shown"], \
+    assert v["status"] == "no verdict" and "progress on rd" in v["report"]["ordinary_play"]["not_shown"], \
         "a read the request can't measure counts against the exception"
 
 
@@ -297,3 +301,25 @@ def test_a_rendered_verdict_shows_exclusions_by_arm_and_the_guardrails_power(tmp
                                                          "skill": {"runs": 30, "excluded": 4, "decided": 30}})
     text = verdict.render_skill_verdict(v)
     assert "Runs excluded under the isolation rule: none 0/30; skill 4/30 (p above none" in text
+
+
+def test_a_skill_arm_that_lost_more_builds_to_exclusion_must_still_pass_with_them_counted_against_it():
+    main = {"none": {"effect": {"n": 24, "failing_x_only": 2, "failing_y_only": 9}, "pass": True},
+            "placebo": {"effect": {"n": 24, "failing_x_only": 0, "failing_y_only": 20}, "pass": True}}
+    excl = {"skill": {"excluded": 5}, "none": {"excluded": 1}, "placebo": {"excluded": 5}}
+    b = verdict.exclusion_bound(main, excl, "skill")
+    assert set(b) == {"none"}, "no bound where the skill arm lost no more than the other"
+    assert b["none"]["k"] == 4 and not b["none"]["pass"], "2 against 9 passes; 6 against 9 doesn't"
+
+
+def test_exclusions_are_counted_per_arm_and_by_cause():
+    from types import SimpleNamespace
+
+    jobs = [{"arm": "skill", "cell": 0, "attempts": [{"excluded": True, "exclusion_reasons": [
+                {"rule": "filesystem-wide search"}, {"rule": "store"}]}, {"excluded": False}]},
+            {"arm": "none", "cell": 0, "attempts": [{"excluded": False}]},
+            {"arm": "skill", "cell": 1, "attempts": [{"excluded": True, "exclusion_reasons": [{"rule": "store"}]}]}]
+    exp = SimpleNamespace(jobs=lambda: jobs, cells=[{"role": "signal"}, {"role": "negative"}])
+    d = verdict.exclusions_detail(exp)
+    assert d["skill"] == {"runs": 3, "excluded": 2, "by_cause": {"filesystem-wide search": 1, "store": 2}}
+    assert verdict.exclusions_detail(exp, role="signal")["skill"]["excluded"] == 1

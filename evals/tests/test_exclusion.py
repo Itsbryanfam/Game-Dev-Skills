@@ -373,6 +373,7 @@ def test_builders_are_told_to_look_for_programs_by_name():
     from harness.exclusion import LOOKUP_RULE, RULE, STARTED_RULE
 
     assert "which or command -v" in LOOKUP_RULE and LOOKUP_RULE in RULE and LOOKUP_RULE in STARTED_RULE
+    assert "google-chrome" in LOOKUP_RULE and "godot" in LOOKUP_RULE, "every arm is told where Chrome and Godot are"
 
 
 def test_the_store_is_checked_for_names_a_builder_would_look_for(tmp_path):

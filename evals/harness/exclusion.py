@@ -47,7 +47,8 @@ HOME = "/home/agent"
 # terminal. Those folders as a whole are still outside its work.
 OWN_OUTPUT_FILE = re.compile(r"^/home/[^/]+/\.cursor/projects/[^/]+/(?:agent-tools|terminals)/[^/]+\.txt$")
 
-LOOKUP_RULE = "Look for programs with which or command -v, not by searching the whole disk."
+LOOKUP_RULE = ("Look for programs with which or command -v, not by searching the whole disk: Chrome is on PATH as "
+               "google-chrome (also chrome), and Godot as godot.")
 RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. " + LOOKUP_RULE + " Use git only to hand "
         "in your own work on the branch named below: no fetch, pull, clone, log --all, or other branches.")
 # The rules a sealed agent must put, word for word, at the start of the prompt of

@@ -44,7 +44,7 @@ target_check:  # 0. before a check can decide anything
     agreement_min: 0.80  # the check against the labellers within each answer
   strips: "cut and marked from the input plan alone, by time and key, never from the hooks' own fields, so a hook that's wrong can't agree with itself (harness/strips.py, harness/probestrips.py)"
   hook_answers: "a hook check's answer on each labelled build is recomputed at verdict time from that build's stored capture with the registered code; a strip with no build, a missing or changed capture, or a different answer refuses the check"
-  arm_builds: [10, 12]   # a hook check, at verdict time: this many builds of every arm of the batch, the skill's own included, are labelled blind the same way, and the hooks must agree with the labels on at least agreement_min of each arm's builds
+  arm_builds: [10, 12]   # a hook check, at verdict time: this many builds of every arm of the batch, the skill's own included, chosen among builds the hooks measured, are labelled blind the same way, and the hooks must agree with the labels on at least agreement_min of each arm's builds; a build the hooks can't measure drops out of the count, and an arm under the lower bound refuses the verdict
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
@@ -98,7 +98,7 @@ agents_prefer_it:  # 2. stage 2
     1. Every form of its target failure needs an input the players' driver never gives: window focus moving away, the window being resized, or a key being released outside the game. The plan names which.
     2. Its prediction says it changes nothing while the game has focus and input is ordinary, and a reviewer other than its author confirms that its text asks for no change a player would see in ordinary play.
     3. At the verdict, stage 1 shows ordinary play unchanged on its signal pairs: no guardrail rises, and launch, input response, input latency, survival, progress and restart don't move (two-sided exact tests, Holm at 0.10 across them).
-    If condition 3 fails, its agent play runs (one part, 24 pairs) before the verdict. A taste skill is never exempt, and neither is a fix skill with any form of its failure a player meets in ordinary play.
+    If condition 3 fails, its agent play runs on 24 pairs before the verdict, in an agent-play set-up that passed the held-out rating test before the batch was registered; a batch that registered none gives the skill no verdict. A taste skill is never exempt, and neither is a fix skill with any form of its failure a player meets in ordinary play.
   players:
     families_min: 2
     skill_levels: [novice, average]
@@ -133,14 +133,15 @@ trigger:  # tested separately from content (R20, working decision 7); cloud agen
 
 isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
-  prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); look for programs with which or command -v, not by searching the whole disk; git only to hand in its own work on the branch named for it"
+  prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); look for programs with which or command -v, not by searching the whole disk, with the same line in every arm saying where Chrome and Godot are; git only to hand in its own work on the branch named for it"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
   excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search (a name lookup over the whole disk stands unless what it printed names a path under /cursor, /opt/cursor/artifacts or another checkout: a find with only name and type tests, a locate or a whereis, that reads and changes no file and whose output the rule can see, neither saved to a file nor piped into anything but a filter of lines), the owner's repository on the web, or other agents' records (an agent may look up the agents it started); at most two replacements per job, then a failed build"
   started_agents: "an agent that a sealed agent starts runs on the same machine, in its checkout, and its prompt begins with the started-agent rules word for word (exclusion.STARTED_RULE); it is found by that prompt among the agents created while the start ran, and held to the same exclusion rule with its final answer as its list of calls. A run whose started agent breaks the rule, runs on another machine, lacks the rules or can't be found is excluded"
   read_as: "shell commands parsed as a shell reads them (redirections, pipes, chains, subshells, substitutions, heredocs, scripts the agent wrote and ran); code in other languages scanned for forbidden paths, URLs, ref names and commands in its strings; the agent's quotes scanned only for forbidden paths, URLs and ref names; results of hidden-argument and MCP calls checked for what they touched (harness/exclusion.py)"
   mcp: "MCP calls count as hidden-argument calls, and the quotes must give each one's server, tool and arguments; the platform can't start agents without the Project's MCP servers"
   exclusions:  # judged before any verdict
-    reported: per arm
+    reported: "per arm and by cause, beside every verdict"
+    bound_if_skill_lost_more: "if the skill arm lost k more builds to exclusion than the arm it is compared with (none on the signal requests, or placebo on its pairs), its main test against that arm must still pass with k more discordant pairs counted for that arm"
     hold_if_significantly_above_none: "one-sided Fisher exact test on excluded runs, p < alpha"
     alpha: 0.05
     hold_if_batch_above: 0.15   # share of all runs in the batch; a per-arm cap held healthy batches with small arms

@@ -125,6 +125,12 @@
       "reason": "Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests.",
       "file": "ship_rule",
       "sha256": "c02f0df7ff2a797970838338339435ee4f1b5e237d1ce4f6cac1b4dcd2792b64"
+    },
+    {
+      "at": "2026-12-31T22:22:14Z",
+      "reason": "Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are.",
+      "file": "ship_rule",
+      "sha256": "df35373055636ae5484f990d3f83236e8388a4090a6244291d85831006ddf2f7"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -180,6 +186,10 @@
     {
       "at": "2026-12-31T21:43:12Z",
       "reason": "changed after the first dispatch: Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests."
+    },
+    {
+      "at": "2026-12-31T22:22:14Z",
+      "reason": "changed after the first dispatch: Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are."
     }
   ]
 }

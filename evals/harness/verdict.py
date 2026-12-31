@@ -363,6 +363,40 @@ def exclusion_check(by_arm, base="none", rule=None):
     return {"by_arm": out, "batch": {"runs": runs, "excluded": excluded, "rate": batch_rate}, "holds": holds}
 
 
+def exclusions_detail(exp, role=None):
+    """Runs the exclusion rule removed, per arm and by cause (each rule a run
+    broke), over the cells of one role when given."""
+    out = {}
+    for j in exp.jobs():
+        if role and (exp.cells[j["cell"]].get("role") or "signal") != role:
+            continue
+        for a in j.get("attempts") or []:
+            if "excluded" not in a:
+                continue
+            r = out.setdefault(j["arm"], {"runs": 0, "excluded": 0, "by_cause": {}})
+            r["runs"] += 1
+            if a["excluded"]:
+                r["excluded"] += 1
+                for cause in sorted({x.get("rule") for x in a.get("exclusion_reasons") or []}):
+                    r["by_cause"][cause] = r["by_cause"].get(cause, 0) + 1
+    return out
+
+
+def exclusion_bound(main, sig_excl, skill_arm):
+    """Ship rule v6, isolation: if the skill arm lost k more builds to
+    exclusion than the arm it is compared with, its main test against that arm
+    must still pass with k more discordant pairs counted for that arm."""
+    out = {}
+    for other, m in main.items():
+        k = sig_excl.get(skill_arm, {}).get("excluded", 0) - sig_excl.get(other, {}).get("excluded", 0)
+        if k <= 0 or not m.get("effect", {}).get("n"):
+            continue
+        eff = m["effect"]
+        p = _p_fewer({**eff, "failing_x_only": eff.get("failing_x_only", 0) + k})
+        out[other] = {"k": k, "p_one_sided": p, "pass": p < 0.05}
+    return out
+
+
 def side_effects_v4(rows, inst, family, alpha=0.10):
     pvals = {m: stats.wilcoxon_signed_rank(_diffs(rows, inst, m)) for m in family}
     adj = stats.holm(pvals, alpha, none_as_one=True)
@@ -402,7 +436,9 @@ def _arm_label_problems(exp, chk, tc):
     """A check the hooks measure decides a batch only if the hooks agree with
     blind labels on 10 to 12 builds of every arm of that batch, labelled the
     way its validation set was; the answers are recomputed from each build's
-    capture."""
+    capture. Builds are chosen among those the hooks measured (12 an arm in
+    batch 1): an unmeasured one drops out of the count, and an arm left with
+    fewer than 10 refuses the verdict."""
     from .labelcheck import arm_agreement, hook_answer_problems
 
     path = Path(exp.out) / "arm-labels" / f"{chk['metric']}.json"
@@ -612,6 +648,15 @@ def render_skill_verdict(v):
         lines.append("- Runs excluded under the isolation rule: " + "; ".join(
             f"{arm} {x['excluded']}/{x['runs']}" + ("" if x.get("p_above_none") is None else f" (p above none {x['p_above_none']:.3f})")
             for arm, x in ex["by_arm"].items()) + ".")
+    causes = {a: c for a, c in (ex.get("by_cause") or {}).items() if c}
+    if causes:
+        lines.append("- By cause: " + "; ".join(f"{a}: " + ", ".join(f"{k} {n}" for k, n in sorted(c.items()))
+                                                for a, c in sorted(causes.items())) + ".")
+    for arm, m in (r.get("main") or {}).items():
+        b = m.get("exclusion_bound")
+        if b:
+            lines.append(f"- The skill arm lost {b['k']} more builds to exclusion than {arm}; with them counted for {arm}, "
+                         f"the test against it gives p {b['p_one_sided']:.3f} ({'still passes' if b['pass'] else 'no longer passes'}).")
     return "\n".join(lines) + "\n"
 
 
@@ -683,6 +728,13 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         if not main[other]["pass"]:
             reasons.append(f"target failure not significantly fewer than with {other} (p {p:.3f})")
     report["main"] = main
+    if hasattr(exp, "jobs") and hasattr(exp, "cells"):
+        report.setdefault("exclusions", {})["by_cause"] = {a: r["by_cause"] for a, r in exclusions_detail(exp).items()}
+        for other, b in exclusion_bound(main, exclusions_detail(exp, role="signal"), skill_arm).items():
+            main[other]["exclusion_bound"] = b
+            if main[other]["pass"] and not b["pass"]:
+                reasons.append(f"the skill arm lost {b['k']} more builds to exclusion than {other}; counted as "
+                               f"{b['k']} more discordant pairs for {other}, the main test no longer passes (p {b['p_one_sided']:.3f})")
 
     sig_none = _pairs(exp, skill_arm, none_arm, role="signal")
     miss = missing_rate(rows, sig_none, chk)
@@ -701,9 +753,13 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
         op = ordinary_play(rows, sig_none, rule)
         report["ordinary_play"] = op
         if not op["unchanged"]:
-            return {"skill": skill.name, "status": "waits for agent play", "ships": False, "report": report,
-                    "reasons": ["ordinary play isn't shown unchanged on the signal pairs (agent play's condition 3), so "
-                                "its agent play runs, one part and 24 pairs, before the verdict"]}
+            if (getattr(exp, "spec", None) or {}).get("agent_play_setup"):
+                return {"skill": skill.name, "status": "waits for agent play", "ships": False, "report": report,
+                        "reasons": ["ordinary play isn't shown unchanged on the signal pairs (agent play's condition 3), "
+                                    "so its agent play runs on 24 pairs before the verdict"]}
+            return {"skill": skill.name, "status": "no verdict", "ships": False, "report": report,
+                    "reasons": ["ordinary play isn't shown unchanged on the signal pairs (agent play's condition 3), and "
+                                "the batch registered no agent-play set-up that passed the held-out rating test"]}
     reasons += [f"guardrail {m} rose significantly (Holm p {v['p_holm']:.3f})" for m, v in g.items() if v["blocks"]]
 
     neg = _pairs(exp, skill_arm, none_arm, role="negative")

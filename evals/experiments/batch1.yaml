@@ -26,7 +26,8 @@ skills:  # each verdict loads one skill at a time; pinned in PR #5 at 88e70d0, w
       references/native-window.md: 583914d4019753613623cd83e6091df411c1176b27cf72b7e14254b26849eed7
       references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
 waits_for:
-  - "playtest's frozen text"
+  - "playtest's frozen text, and its trial builds' minutes on Sonnet and grok-4.7 at medium"
+  - "PR #5's last commit, with the pilot figure corrected to 56, repinned here"
   - "kept-running validated: blind labels of its while-away question on no-skill builds, at least 10 of each answer by the labellers' majority, and an approver other than its author"
   - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
   - "the harness work under before_registration"
@@ -53,6 +54,7 @@ cells:
 replicates: 3
 delivery: inject
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, branch cursor/game-workspace-6faa"}
+agent_play_setup: null  # none registered: no set-up can pass the held-out rating test before batch 1 registers
 builder_options:  # passed to CreateAgent as model_options; both at medium (ship rule v6)
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
@@ -69,7 +71,7 @@ controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the 
 verdicts:
   pause-when-away:
     check: checks/kept-running
-    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: null}  # approver: the independent reviewer, pending
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: "independent reviewer, agent bc-2eae57c3-f94c-59ff-976f-6eae02d65525"}  # approved on PR #6 at d20dca8
     against: [none, placebo-pause-when-away]
     agent_play: left_out  # under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below
   playtest:
@@ -77,12 +79,12 @@ verdicts:
     # prediction does (about 90% without it, 40% or fewer with it): its check is
     # the harness owner's check for pause-when-away.
     check: checks/kept-running
-    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: null}  # approver: the independent reviewer, pending
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: "independent reviewer, agent bc-2eae57c3-f94c-59ff-976f-6eae02d65525"}  # approved on PR #6 at d20dca8
     against: [none, placebo-playtest]
-    agent_play: "the two-build set-up, where one player plays both builds of a pair in one session: 24 pairs (playtest against none on the signal pairs), about 15 hours, only if that set-up has passed the held-out rating test before the first dispatch; otherwise left out, and its hours kept"
+    agent_play: none  # no agent-play set-up can pass the held-out rating test before batch 1 registers, so stage 2 stays off
   both:
     futility_look: "each skill on its own, at the first 12 signal pairs in dispatch order (replicate 0 of every signal cell, then replicate 1 of the first four); guardrails are not judged there, and no verdict stops early for success"
-    labels_at_verdict: "kept-running's while-away question on 10 to 12 builds of every arm (none, none_twin, both skills and both placebos), labelled blind by the same three references as its validation; the hooks must agree with them in every arm"
+    labels_at_verdict: "kept-running's while-away question on 12 builds of every arm (none, none_twin, both skills and both placebos), chosen among builds the hooks measured, labelled blind by the same three references as its validation; a build the hooks can't measure drops out of the count, an arm left under 10 refuses the verdict, and the hooks must agree with the labels in every arm"
     shown_beside_each: [the guardrails' power at its size (verdict.guardrail_power), placebo against none, missing rate per arm, exclusions per arm, the other skill's verdict, since the two share none, cost per arm, the batch's running agent-hours]
 
 agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out_only_when
@@ -112,7 +114,9 @@ agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out
     that request's pairs, counts against the exception: agent play runs
     instead of the read being dropped. If the condition fails,
     pause-when-away's agent play runs (the two-build set-up, 24 pairs) before its verdict,
-    from the reserve in the budget.
+    if that set-up passed the held-out rating test before registration;
+    otherwise this batch gives pause-when-away no verdict. None can pass it
+    before batch 1 registers (agent_play_setup, above).
   reviewer_yes: "the plan at 33eb887, and condition 2 on the text frozen at 81fe0c6, the same SKILL.md as at 88e70d0 (above)"
 
 budget:  # Bryan's limit for testing both skills, Dec 31
@@ -129,9 +133,9 @@ budget:  # Bryan's limit for testing both skills, Dec 31
     playtest (30) and its placebo (24): 22.5
     controls (92, Sonnet on Rock Dodge): 3.8
     labels and replacements: 7
-    agent play, playtest, two builds a session, 24 pairs, if that set-up passed: 15
-  total: "about 64 agent-hours, or 49 without playtest's agent play; if pause-when-away's condition at the verdict fails, its agent play adds about 15 (79)"
-  reserve: "pause-when-away's agent play in the two-build set-up (24 pairs, about 15), used only if its condition at the verdict fails, and only if that set-up has passed the rating test"
+    agent play (none in batch 1): 0
+  total: "about 49 agent-hours, with no agent play; playtest's 36 minutes a build is a placeholder until its trial builds on Sonnet and grok-4.7 at medium are timed"
+  reserve: "pause-when-away's agent play in the two-build set-up (24 pairs, about 15), used only if its condition at the verdict fails, and only if that set-up passed the rating test before the first dispatch"
 
 before_registration:  # harness work, each with the reviewer's yes where it defines a measure
   - "done: the six reads of the agent-play condition on both signal requests, read before focus first leaves (metrics before_away), and verdict.ordinary_play, which a skill whose agent play is left out must pass before its verdict"
@@ -139,8 +143,7 @@ before_registration:  # harness work, each with the reviewer's yes where it defi
   - "a skill verdict reads its own placebo arm and the shared none arm, and reports the other skill's verdict beside it"
   - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
   - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
-  - "if playtest's agent play runs: PR #4 merged first, so the registration hashes agent play's code and its load check"
-  - "the store holds nothing a builder's tool lookup would match: the reviewer's scripts and the two sample-skill folders, still in use, are packed once their owners are done"
+  - "done: every arm's prompt says where Chrome and Godot are on PATH (exclusion.LOOKUP_RULE), as on the builders' machines"
 
 pass_rule: >
   As ship rule v6, for each skill on its own: its target check's failure falls
@@ -159,12 +162,12 @@ isolation: >
   job, committed with hooks off and their author lines checked. All first
   attempts are dispatched together; each hand-in branch is deleted as soon as
   its copy is verified, and every collected branch is gone before any
-  replacement starts. The Project store is mounted on builders' machines, so
-  before every dispatch it holds nothing a builder's lookup for chrome,
-  chromium, playwright, puppeteer or godot would match
-  (sealed.store_lookup_matches): such folders are packed into archives under
-  neutral names. In the pilot, one grok-4.7 build's whole-disk lookup for
-  Chrome showed it a store path, which excluded it. Prompts, this file, the skills' text, the checks and
+  replacement starts. The Project store is mounted on builders' machines, and
+  in the pilot one grok-4.7 build's whole-disk lookup for Chrome showed it a
+  store path, which excluded it. So every arm's prompt says where Chrome and
+  Godot are on PATH, the store paths such a lookup would match are listed
+  before every dispatch (sealed.store_lookup_matches), and stored Godot builds
+  are packed into archives if Godot lookups ever reach the store. Prompts, this file, the skills' text, the checks and
   labels stay on the orchestrator's machine until every build and verdict is
   in; before that only the registry record's id, time, bundle hash and code
   hash are published.
