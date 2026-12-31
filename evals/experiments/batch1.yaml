@@ -116,13 +116,18 @@ dispatch:
     (4) The dispatcher sends each finished builder the follow-up for its
     quotes, and reports any that says nothing for longer than its row's limit.
     (5) `python -m harness collect-sealed` copies, verifies and deletes each
-    hand-in; the exclusion rule reads every transcript with its quotes, and
-    those of the agents a builder started (exclusion.start_reports gives the
-    starts reported without excluding); and the next wave or any replacement
-    starts only once every hand-in branch of the round is gone.
-    (6) After every build is in and played, `python -m harness verdict
-    experiments/batch1.yaml --out runs/batch1 --text` gives both skills'
-    verdicts, each against none and its own placebo, the other's beside it.
+    hand-in; `python -m harness exclusions ... --fetch DIR --record` holds
+    every collected build to the exclusion rule with its quotes and the
+    agents it started, fetched into DIR, keeping the starts
+    exclusion.start_reports reports beside each decision; and the next wave
+    or any replacement starts only once every hand-in branch of the round is
+    gone. (6) After every build is in and played, `python -m harness
+    arm-labels` picks and cuts the verdict-time labels (labels_at_verdict),
+    starts nothing itself, and with `--collect` takes the three labellers'
+    labels only once each stands under the exclusion rule; then `python -m
+    harness verdict experiments/batch1.yaml --out runs/batch1 --text` gives
+    both skills' verdicts, each against none and its own placebo, the
+    other's beside it.
 placebo_policy: v4
 # The generic-advice items with a reason added to each, so playtest's placebo
 # can reach playtest's length without new topics; earlier batches keep the

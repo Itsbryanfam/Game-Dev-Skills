@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 from .strips import make_label_set
-from .util import EVALS_ROOT, read_json, write_json
+from .util import EVALS_ROOT, read_json, read_yaml, resolve, write_json
 
 
 def make_batch_strips(exp, events_by_brief, key_path, seed):
@@ -239,3 +239,190 @@ def validate(check, refs, groups, allowed=MOMENT_ANSWERS):
         res["majority_counts"][g] = dict(Counter(majority[s] for s in sel))
     res["majority"] = majority
     return res
+
+
+# -- verdict-time labels on every arm (ship rule v6 target_check.arm_builds) ---------------
+
+ARM_LABEL_SEED = "verdict-time labels on every arm"
+LABELLER_TASK = "Your working folder is the repository checkout. Do the task described in TASK.md there."
+
+
+def verdict_checks(spec):
+    """{check folder: its validation labels} for every skill verdict whose check has registered labels."""
+    out = {}
+    for v in (spec.get("verdicts") or {}).values():
+        if isinstance(v, dict) and v.get("check") and (v.get("validation") or {}).get("labels"):
+            out.setdefault(v["check"], v["validation"]["labels"])
+    return out
+
+
+def pick_arm_builds(exp, metric, per_arm, seed=ARM_LABEL_SEED):
+    """Each arm's builds for its verdict-time labels: counted builds (played,
+    their last attempt not excluded) that the hooks measured (`metric` is 0 or
+    1), shuffled with a seed fixed before the batch and taken in turn from
+    each request and engine, so an arm's set spreads as its builds do."""
+    import random
+
+    by_arm = {}
+    for j in exp.jobs():
+        last = (j.get("attempts") or [{}])[-1]
+        m = Path(exp.out) / "plays" / j["id"] / "metrics.json"
+        if j["status"] != "played" or last.get("excluded") or not m.exists() or read_json(m).get(metric) not in (0, 1):
+            continue
+        cell = exp.cell(j)
+        by_arm.setdefault(j["arm"], []).append(((cell["brief"], cell["engine"]), j["id"]))
+    rng = random.Random(f"{seed}|{exp.spec['id']}")
+    out = {}
+    for arm in sorted(by_arm):
+        rows = sorted(by_arm[arm], key=lambda r: r[1])
+        rng.shuffle(rows)
+        groups = {}
+        for g, job in rows:
+            groups.setdefault(g, []).append(job)
+        picked = []
+        while len(picked) < per_arm and any(groups.values()):
+            for g in sorted(groups):
+                if groups[g] and len(picked) < per_arm:
+                    picked.append(groups[g].pop(0))
+        out[arm] = picked
+    return out
+
+
+def labeller_prompt(handin_branch):
+    """A reference labeller's prompt: the sealed rule, the task on its label
+    set's branch (TASK.md: the check's question), its hand-in and the
+    no-questions line, as the validation's labellers had them."""
+    from .sealed import NO_QUESTIONS, RULE, hand_in
+
+    return "\n\n".join([RULE, LABELLER_TASK, hand_in(handin_branch, "`labels.json`"), NO_QUESTIONS])
+
+
+def labeller_row(model, label_set, replaces=None):
+    """One reference labeller to start: its model alone, as in the validation,
+    on the label set's branch, with a hand-in branch of its own."""
+    from .sealed import new_branch
+
+    handin = new_branch()
+    return {"model": model, "base_branch": label_set, "handin": handin, "prompt": labeller_prompt(handin),
+            **({"replaces": replaces} if replaces else {})}
+
+
+def _arm_state(exp, check_dir):
+    check = read_yaml(resolve(check_dir) / "check.yaml")
+    return check, Path(exp.out) / "arm-labels" / f"{check['metric']}-set"
+
+
+def arm_label_set(exp, check_dir, labels_path, repo, per_arm, seed=ARM_LABEL_SEED):
+    """Verdict-time labels on every arm, for a check made of one probe. Picks
+    each arm's builds (pick_arm_builds), cuts their strips from the input plan
+    alone (probestrips.make_label_set), copies each build's hook capture
+    beside the labels so the verdict can recompute its answer, and pushes the
+    label set: a branch with only the strips and the check's question. Writes
+    the draft labels and a row for each of the validation's reference
+    labellers (labeller_row) under <out>/arm-labels/<metric>-set/."""
+    from . import probestrips, sealed
+
+    check, state = _arm_state(exp, check_dir)
+    if len(check.get("probes") or {}) != 1:
+        raise SystemExit(f"{check_dir}: verdict-time labels cut strips for a check made of one probe")
+    if (state / "draft.json").exists():
+        raise SystemExit(f"{state} exists: an arm label set is made once")
+    (probe, pspec), = check["probes"].items()
+    val = read_json(resolve(labels_path))
+    picks = pick_arm_builds(exp, pspec["metric"], per_arm, seed)
+    arm_of = {job: arm for arm, jobs in picks.items() for job in jobs}
+    plays = Path(exp.out) / "plays"
+    items = [{"job": job, "play_dir": str(plays / job)} for job in sorted(arm_of)]
+    key, unmeasured = probestrips.make_label_set(items, probe, state / "set", state / "key.json",
+                                                 f"{seed}|{exp.spec['id']}")
+    jobs = {j["id"]: j for j in exp.jobs()}
+    strips = {}
+    for sid, k in key.items():
+        cap = state.parent / f"{check['metric']}-captures" / k["job"]
+        cap.mkdir(parents=True, exist_ok=True)
+        for f in HOOK_CAPTURE:
+            shutil.copyfile(plays / k["job"] / f, cap / f)
+        rec = hook_strip(cap, exp.cell(jobs[k["job"]])["brief"], k["job"], check, val["answers"], probe=probe)
+        strips[sid] = {**rec, "arm": arm_of[k["job"]]}
+    branch = sealed.new_branch()
+    push_label_set(state / "set", resolve(val["question"]), branch, repo)
+    write_json(state / "draft.json", {"check": Path(check_dir).name, "probe": probe, "answers": val["answers"],
+                                      "question": val["question"], "labellers": [], "labelled_by": {},
+                                      "strips": strips, "label_set": branch, "unmeasured": unmeasured,
+                                      "builds": f"verdict-time labels: up to {per_arm} measured builds of every arm"})
+    rows = [labeller_row(m, branch) for m in val["labellers"]]
+    write_json(state / "labellers.json", rows)
+    return {"label_set": branch, "strips": len(strips), "unmeasured": unmeasured, "labellers": rows,
+            "per_arm": {a: sum(1 for x in strips.values() if x["arm"] == a) for a in sorted(picks)}}
+
+
+def arm_label_agents(exp, check_dir, mapping):
+    """Record which agent each current reference labeller is ({model: agent id})."""
+    _, state = _arm_state(exp, check_dir)
+    rows = read_json(state / "labellers.json")
+    for r in rows:
+        if "replaced" not in r and r["model"] in mapping:
+            r["agent"] = mapping[r["model"]]
+    write_json(state / "labellers.json", rows)
+    return rows
+
+
+def replace_labeller(exp, check_dir, model, reason):
+    """A labeller the exclusion rule excluded gets a fresh agent with a new
+    hand-in branch; the excluded one's labels are never collected."""
+    _, state = _arm_state(exp, check_dir)
+    rows = read_json(state / "labellers.json")
+    cur = next(r for r in rows if r["model"] == model and "replaced" not in r)
+    cur["replaced"] = reason
+    rows.append(labeller_row(model, cur["base_branch"], replaces=reason))
+    write_json(state / "labellers.json", rows)
+    return rows[-1]
+
+
+def collect_arm_labels(exp, check_dir, repo, fetch_dir, final=()):
+    """Holds every current reference labeller to the exclusion rule, with its
+    quotes and the agents it started, fetched under fetch_dir, as builders are
+    held (Experiment.check_exclusions). Only when each one stands are their
+    labels copied, verified and their hand-in branches deleted, and
+    <out>/arm-labels/<metric>.json written, the file the verdict reads; the
+    label set's branch goes last. Returns {"written": path} or what stopped it:
+    {"waiting": {model: ...}} or {"excluded": {model: violations}}, after
+    which the excluded are replaced (replace_labeller) and collected again."""
+    from . import exclusion, sealed
+
+    check, state = _arm_state(exp, check_dir)
+    rows = [r for r in read_json(state / "labellers.json") if "replaced" not in r]
+    agents = sealed.fetched_agents(fetch_dir)
+    starters = {r.get("agent") for r in read_json(state / "labellers.json")}
+    candidates = {k: v for k, v in agents.items() if k not in starters}
+    waiting, excluded = {}, {}
+    for r in rows:
+        if r.get("agent") not in agents:
+            waiting[r["model"]] = "no agent recorded or fetched"
+            continue
+        t = agents[r["agent"]]["transcript"]
+        quotes = sealed.quote_text(t)
+        need, windows = sealed.unfetched(t, candidates)
+        if (quotes is None and r["model"] not in final) or need or windows:
+            waiting[r["model"]] = {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}
+            continue
+        found = exclusion.violations(t, quotes=quotes, own_branch=r["handin"], start_branch=r["base_branch"],
+                                     children=sealed.children_of(t, candidates))
+        if found:
+            excluded[r["model"]] = found
+    if waiting or excluded:
+        return {"waiting": waiting, "excluded": excluded}
+    d = read_json(state / "draft.json")
+    for r in rows:
+        labels = collect_labels(r["handin"], state / "hand-ins" / r["model"], repo)
+        for sid, x in d["strips"].items():
+            got = labels.get(sid) or {}
+            x[r["model"]] = got.get("answer") if got.get("answer") in d["answers"] else None
+            x.setdefault("notes", {})[r["model"]] = got.get("away")
+        d["labellers"].append(r["model"])
+        d["labelled_by"][r["model"]] = {k: r[k] for k in ("agent", "handin", "replaces") if r.get(k)}
+    out = state.parent / f"{check['metric']}.json"
+    write_json(out, d)
+    close_label_set(d["label_set"], repo)
+    return {"written": str(out)}
+

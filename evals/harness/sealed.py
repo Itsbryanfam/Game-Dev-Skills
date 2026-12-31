@@ -112,6 +112,47 @@ def match_children(starts, candidates):
     return out
 
 
+def fetched_agents(fetch_dir):
+    """{agent id: {"transcript", "created_ms"}} for every agent fetched under
+    fetch_dir as cursor-cloud batch-fetch-details writes them: <id>/transcript.json,
+    with each agent's createdAtMs in an index.json beside them."""
+    created = {}
+    for idx in Path(fetch_dir).rglob("index.json"):
+        for a in json.loads(idx.read_text()).get("agents") or []:
+            created[a.get("bcId")] = a.get("createdAtMs")
+    return {t.parent.name: {"transcript": json.loads(t.read_text()), "created_ms": created.get(t.parent.name)}
+            for t in sorted(Path(fetch_dir).rglob("transcript.json")) if t.parent.name.startswith("bc-")}
+
+
+def children_of(transcript, candidates, depth=3):
+    """The agents a run started, found among fetched agents (match_children),
+    each with the agents it started in turn."""
+    starts = agent_starts(transcript)
+    kids = match_children(starts, candidates) if starts else []
+    for k in kids:
+        if k is not None:
+            k["children"] = children_of(k["transcript"], candidates, depth - 1) if depth else []
+    return kids
+
+
+def unfetched(transcript, candidates, depth=3):
+    """What must be fetched before the agents a run started, and theirs in
+    turn, can be judged: the ids their start calls' results name that aren't
+    among the candidates, and for a start whose result names none, the window
+    to list the agents created in (child_window)."""
+    need, windows = [], []
+    starts = agent_starts(transcript)
+    for s, k in zip(starts, match_children(starts, candidates) if starts else []):
+        if s.get("agent_id") and s["agent_id"] not in candidates:
+            need.append(s["agent_id"])
+        elif not s.get("agent_id"):
+            windows.append(child_window([s]))
+        if k is not None and depth:
+            n, w = unfetched(k["transcript"], candidates, depth - 1)
+            need, windows = need + n, windows + w
+    return need, windows
+
+
 def family(transcript, children=None):
     """A run's transcript and those of every agent it started, for tracing their branches."""
     out = [transcript]

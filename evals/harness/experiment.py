@@ -295,6 +295,12 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         branch_delivery = self.spec.get("delivery") == "branch"
         if branch_delivery and repo is None:
             raise SystemExit("delivery: branch needs repo= to make the start branches")
+        if not branch_delivery and not self.spec.get("pilot"):
+            if repo is None:
+                raise SystemExit(f"a registered batch needs repo= to check {sealed.WORKSPACE_BRANCH}, where its builders start")
+            files, _ = sealed.branch_files(sealed.WORKSPACE_BRANCH, repo)
+            if files != {"README.md": sealed.sha256_bytes(sealed.WORKSPACE_README)}:
+                raise SystemExit(f"{sealed.WORKSPACE_BRANCH} holds {sorted(files)}, not the workspace README alone")
         jobs = self.jobs()
         earlier = {a["branch"] for j in jobs for a in j.get("attempts", [])}
         if earlier:
@@ -389,6 +395,43 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
         self.save_jobs(jobs)
         for s in out["stop"]:
             self.record_replacement(s["job"], "prompt not delivered exactly", repo)
+        return out
+
+    def check_exclusions(self, fetch_dir, record=False, listed=False, final=()):
+        """The exclusion rule on every collected build: its transcript and its
+        quotes (sealed.quote_text), and those of the agents it started and
+        theirs, found among the agents fetched under fetch_dir
+        (sealed.fetched_agents). A build waits while its quotes haven't come
+        back, unless its job is in `final` (its builder stayed silent past its
+        limit), or while an agent it started hasn't been fetched: one a start
+        call's result names, or, for a start whose result names none, every
+        agent created while it ran (`listed` says those were fetched). With
+        `record`, each decision is applied (record_exclusion), with the starts
+        exclusion.start_reports reports kept beside it.
+        Returns {job: {"arm", "violations", "reported"[, "status"]} or {"waiting": ...}}."""
+        from . import exclusion, sealed
+
+        agents = sealed.fetched_agents(fetch_dir)
+        builders = {a.get("agent") for j in self.jobs() for a in j.get("attempts") or []}
+        candidates = {k: v for k, v in agents.items() if k not in builders}
+        out = {}
+        for j in self.jobs():
+            a = (j.get("attempts") or [{}])[-1]
+            if j["status"] != "built" or "excluded" in a or a.get("agent") not in agents:
+                continue
+            t = agents[a["agent"]]["transcript"]
+            quotes = sealed.quote_text(t)
+            need, windows = sealed.unfetched(t, candidates)
+            windows = [] if listed else windows
+            if (quotes is None and j["id"] not in final) or need or windows:
+                out[j["id"]] = {"waiting": {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}}
+                continue
+            kids = sealed.children_of(t, candidates)
+            found = exclusion.violations(t, quotes=quotes, own_branch=a["branch"],
+                                         start_branch=a.get("start_branch") or sealed.WORKSPACE_BRANCH, children=kids)
+            out[j["id"]] = {"arm": j["arm"], "violations": found, "reported": exclusion.start_reports(t, kids)}
+            if record:
+                out[j["id"]]["status"] = self.record_exclusion(j["id"], found, reported=out[j["id"]]["reported"])
         return out
 
     def collect_sealed(self, repo):

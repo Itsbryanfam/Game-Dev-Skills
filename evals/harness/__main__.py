@@ -20,6 +20,11 @@
   agents    EXP --out DIR --map JSON   record which builder agent got which job
   arrivals  EXP --out DIR --fetch DIR [--repo PATH]   the first-message check on started builders
   collect-sealed EXP --out DIR --repo PATH   copy, verify and delete the hand-ins
+  exclusions EXP --out DIR --fetch DIR [--record] [--listed] [--final IDS]   the exclusion rule on
+                                collected builds, with the agents they started
+  arm-labels EXP --out DIR --repo PATH [--map JSON | --replace MODEL --reason TEXT | --collect --fetch DIR]
+                                verdict-time labels on every arm: the label set, its labellers,
+                                a replacement, or the labels the verdict reads
   recompute EXP --out DIR       recompute every play's metrics from its stored capture
   analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
@@ -68,6 +73,13 @@ def main(argv=None):
     ap.add_argument("--wave", help="a wave the plan names (dispatch: <NAME>_wave), for `dispatch-sealed`")
     ap.add_argument("--fetch", help="folder of fetched transcripts (<agent>/transcript.json), for `arrivals`")
     ap.add_argument("--map", help="JSON {job: agent id}, for `agents`")
+    ap.add_argument("--record", action="store_true", help="`exclusions`: apply each decision")
+    ap.add_argument("--listed", action="store_true",
+                    help="`exclusions`: every agent created while an unnamed start ran has been fetched")
+    ap.add_argument("--final", help="`exclusions`: jobs (or `arm-labels`: models) judged without quotes, silent past their limit")
+    ap.add_argument("--replace", help="`arm-labels`: the model of a labeller the exclusion rule excluded")
+    ap.add_argument("--reason", help="`arm-labels --replace`: why")
+    ap.add_argument("--collect", action="store_true", help="`arm-labels`: hold the labellers to the rule, then collect")
     ap.add_argument("--look", default="final", choices=["final", "futility"])
     ap.add_argument("--pilot", action="store_true", help="`analyze` a batch that can't give a verdict, labelled as a pilot")
     a = ap.parse_args(argv)
@@ -210,6 +222,26 @@ def main(argv=None):
         print(json.dumps(exp.check_arrivals(a.fetch, a.repo), indent=2))
     elif cmd == "collect-sealed":
         print(json.dumps({"collected": exp.collect_sealed(a.repo)}, indent=2))
+    elif cmd == "exclusions":
+        res = exp.check_exclusions(a.fetch, record=a.record, listed=a.listed, final=(a.final or "").split(","))
+        print(json.dumps(res, indent=2))
+    elif cmd == "arm-labels":
+        from . import labelcheck
+        from .util import EVALS_ROOT, read_yaml
+
+        per_arm = read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["target_check"]["arm_builds"][1]
+        out = {}
+        for check_dir, labels in labelcheck.verdict_checks(exp.spec).items():
+            if a.map:
+                out[check_dir] = labelcheck.arm_label_agents(exp, check_dir, json.loads(a.map))
+            elif a.replace:
+                out[check_dir] = labelcheck.replace_labeller(exp, check_dir, a.replace, a.reason or "excluded")
+            elif a.collect:
+                out[check_dir] = labelcheck.collect_arm_labels(exp, check_dir, a.repo, a.fetch,
+                                                               final=(a.final or "").split(","))
+            else:
+                out[check_dir] = labelcheck.arm_label_set(exp, check_dir, labels, a.repo, per_arm)
+        print(json.dumps(out, indent=2))
     elif cmd == "recompute":
         from concurrent.futures import ProcessPoolExecutor
 

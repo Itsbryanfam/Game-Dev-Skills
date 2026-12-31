@@ -20,7 +20,7 @@ from pathlib import Path
 from .util import EVALS_ROOT, git_commit, now_iso, read_json, read_yaml, resolve, sha256_file, sha256_tree, write_json
 
 REGISTRY = EVALS_ROOT / "registry"
-CODE_GLOBS = ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css")
+CODE_GLOBS = ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css", "**/*.json")
 PUBLIC_WHILE_SEALED = ("id", "registered_at", "bundle_sha256", "harness_code_sha256")
 
 
