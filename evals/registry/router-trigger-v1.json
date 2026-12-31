@@ -25,5 +25,11 @@
   },
   "bundle_sha256": "8d1972833144be8a2b9520d52b856b8f1eeac84752616d619937f419a8490b64",
   "harness_code_sha256": "5a87d8f228cc47860298a3b1080b35b6e57c7e1b0dd469cc4b9a11d2cd64fb5d",
-  "ship_rule_version": 5.1
+  "ship_rule_version": 5.1,
+  "amendments": [
+    {
+      "at": "2026-12-31T23:57:16Z",
+      "reason": "Superseded before its first dispatch by router-trigger-v2 (experiments/router-trigger-v2.yaml): house-rule left the first batch, so the router this registration pins won't ship. Never dispatched; gives no verdict."
+    }
+  ]
 }

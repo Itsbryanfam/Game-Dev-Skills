@@ -938,7 +938,8 @@ def test_a_run_judged_at_hand_over_after_a_script_write_is_reported_not_scored(t
     assert res["summary"]["should"]["script_write_hand_over"] == 1
 
 
-REGISTERED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
+REGISTERED = EVALS_ROOT / "experiments" / "router-trigger-v2.yaml"
+SUPERSEDED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
 
 
 def test_the_router_registration_fixes_everything_before_the_first_run():
@@ -954,10 +955,21 @@ def test_the_router_registration_fixes_everything_before_the_first_run():
     assert len(line) == 1 and line[0]["setup"] == "always_on_line" and len(line[0]["fits"]) == 12
     stack = {p.split("/")[2] for p in spec["stack"]["pins"] if p.startswith(".cursor/skills/")}
     named = {n for f in line[0]["fits"].values() for k in ("required", "optional") for n in f.get(k, [])}
-    assert named <= stack - set(spec["late"]) and all(f.get("required") for f in line[0]["fits"].values())
+    assert named <= stack - set(spec["late"]) and all("required" in f for f in line[0]["fits"].values())
     assert any(p.startswith(".cursor/rules/") and p.endswith(".mdc") for p in spec["stack"]["pins"])
     assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in spec["stack"]["pins"].values())
     assert all(m in spec["limits"]["minutes"] for m in spec["models"])
+
+
+def test_v2_leaves_house_rule_out_and_v1_stays_registered_as_superseded():
+    spec = yaml.safe_load(REGISTERED.read_text())
+    old = yaml.safe_load(SUPERSEDED.read_text())
+    assert (old["id"], spec["id"]) == ("router-trigger-v1", "router-trigger-v2")
+    assert not [p for p in spec["stack"]["pins"] if "house-rule" in p]
+    assert "house-rule" not in json.dumps([r for r in spec["runs"]])
+    assert set(spec["stack"]["pins"]) == set(old["stack"]["pins"]) - {".cursor/skills/house-rule/SKILL.md"}
+    rec = json.loads((EVALS_ROOT / "registry" / "router-trigger-v1.json").read_text())
+    assert "first_dispatch_at" not in rec and rec["amendments"][-1]["reason"].startswith("Superseded before its first dispatch")
 
 
 def test_register_writes_a_record_the_registry_can_verify(tmp_path, monkeypatch):

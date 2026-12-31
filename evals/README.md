@@ -191,11 +191,11 @@ Every row records which installed skills the run opened, in order, before and af
 
 **Build each branch before starting its agents.** A cloud agent gets its skills and rules from the snapshot it boots from, which holds the default branch: started on another branch, it has that branch's files but none of its skills or rules. So make a draft environment build at the branch (`trigger-environment-build` with `refs`) and start the branch's agents from that build on that branch (`CreateAgent` with `machine.environment_build_id` and `machine.base_branch`).
 
-**The router's registration** is `experiments/router-trigger.yaml`: the stack pinned at a commit of its pull request with every installed file's hash, the two setups, the models and their limits, the trials, the fit table, what is unmeasured, the marks and the verdict. `register` freezes it in `registry/` right before the first dispatch, in the form `registry.verify` reads, and `prepare_registered` builds a run from it and nothing else. The orchestrator's checkout stays at the registered commit until the verdict is out, because `registry.verdict_allowed` refuses a verdict once the harness code differs.
+**The router's registration** is `experiments/router-trigger-v2.yaml` (v1, `experiments/router-trigger.yaml`, was registered with house-rule in the stack and superseded before any dispatch): the stack pinned at a commit of its pull request with every installed file's hash, the two setups, the models and their limits, the trials, the fit table, what is unmeasured, the marks and the verdict. `register` freezes it in `registry/` right before the first dispatch, in the form `registry.verify` reads, and `prepare_registered` builds a run from it and nothing else. The orchestrator's checkout stays at the registered commit until the verdict is out, because `registry.verdict_allowed` refuses a verdict once the harness code differs.
 
 ```python
 from harness import trigger_cloud as tc   # from evals/
-SPEC = "experiments/router-trigger.yaml"
+SPEC = "experiments/router-trigger-v2.yaml"
 tc.register(SPEC)
 tc.prepare_registered(SPEC, "router-line", OUT, "cursor/rock-dodge-{tree}", changed_at=CHANGED_AT)
 # one draft environment build per branch in OUT/tasks.json, its probes, then one cloud agent per task with the
