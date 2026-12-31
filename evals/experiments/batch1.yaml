@@ -77,7 +77,8 @@ delivery_route: >
   arm's pins (verdict.delivery_problems). The one step left to an agent is the
   dispatcher's copy of each prompt into the start call. The orchestrator reads
   every builder's first message as soon as it starts, and one whose prompt
-  didn't arrive exactly is stopped and replaced before it builds.
+  didn't arrive exactly is stopped and replaced before it builds; the verdict
+  refuses any build the check never saw arrive.
   Replacements are counted per arm and by cause beside each verdict and held
   to the same bound as exclusions.
 builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, on a start branch made for each attempt (delivery_route)"}

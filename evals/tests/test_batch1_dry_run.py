@@ -88,7 +88,8 @@ def batch(tmp_path, case, labelled=12):
     for j in jobs:
         j["status"] = "played"
         j["attempts"] = [{"branch": "cursor/w-0-6faa", "at": "t", "start_branch": "cursor/w-1-6faa",
-                          "start_commit": "0" * 40, "files": files[j["arm"]], "built_on_start": True, "excluded": False}]
+                          "start_commit": "0" * 40, "files": files[j["arm"]], "built_on_start": True, "arrived": True,
+                          "excluded": False}]
         signal = exp.cells[j["cell"]]["role"] == "signal"
         skill = j["arm"] in ("pause-when-away", "playtest")
         kept = signal and not (skill and case in ("ships", "condition 3"))
@@ -191,3 +192,16 @@ def test_pause_when_away_gives_no_verdict_when_ordinary_play_moves(tmp_path, cap
     assert v["pause-when-away"]["report"]["ordinary_play"]["moved"] == ["progress"]
     assert v["playtest"]["status"] == "ships", "playtest's verdict doesn't read ordinary play"
     assert v["playtest"]["beside"]["pause-when-away"]["status"] == "no verdict"
+
+
+def test_a_build_the_first_message_check_never_saw_arrive_gives_no_verdict(tmp_path, capsys):
+    spec_path, exp = batch(tmp_path, "ships")
+    jobs = exp.jobs()
+    unseen = next(j for j in jobs if j["arm"] == "placebo-pause-when-away")
+    unseen["attempts"][-1].pop("arrived")
+    exp.save_jobs(jobs)
+    v = verdicts(spec_path, exp, capsys)
+    for r in v.values():
+        assert r["status"] == "refused"
+        assert (f"build {unseen['id']} (placebo-pause-when-away): the first-message check never saw its prompt arrive"
+                in r["reasons"])

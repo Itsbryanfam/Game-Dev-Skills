@@ -3,6 +3,7 @@ registered files; the builder does nothing to get them, and the verdict counts
 a build only with the hashes it was made on."""
 
 import hashlib
+import json
 import subprocess
 
 import pytest
@@ -161,9 +162,20 @@ def test_a_build_counts_only_if_it_was_made_on_its_start_branch(tmp_path, repo):
     assert rows[2]["base_branch"] in left
 
 
+def started(e, rows, tmp_path):
+    """Each builder starts, and the first-message check sees its prompt arrive."""
+    e.record_agents({r["job"]: f"bc-{i}" for i, r in enumerate(rows)})
+    for i, r in enumerate(rows):
+        (tmp_path / "fetch" / f"bc-{i}").mkdir(parents=True)
+        (tmp_path / "fetch" / f"bc-{i}" / "transcript.json").write_text(
+            json.dumps({"messages": [{"role": "user", "text": r["prompt"]}]}))
+    assert len(e.check_arrivals(tmp_path / "fetch")["arrived"]) == len(rows)
+
+
 def test_the_verdict_refuses_a_build_whose_hashes_differ_from_its_arms(tmp_path, repo):
     e = experiment(tmp_path)
     rows = e.dispatch_sealed(repo)
+    started(e, rows, tmp_path)
     for r in rows:
         hand_in(repo, tmp_path, r)
     e.collect_sealed(repo)
@@ -174,6 +186,16 @@ def test_the_verdict_refuses_a_build_whose_hashes_differ_from_its_arms(tmp_path,
     e.save_jobs(jobs)
     assert verdict.delivery_problems(e) == [
         f"build {demo['id']} (demo): .cursor/skills/demo-skill/SKILL.md differs from its registered hash"]
+
+
+def test_the_verdict_refuses_a_build_the_first_message_check_never_saw_arrive(tmp_path, repo):
+    e = experiment(tmp_path)
+    rows = e.dispatch_sealed(repo)
+    for r in rows:
+        hand_in(repo, tmp_path, r)
+    e.collect_sealed(repo)
+    assert sorted(verdict.delivery_problems(e)) == sorted(
+        f"build {j['id']} ({j['arm']}): the first-message check never saw its prompt arrive" for j in e.jobs())
 
 
 def test_a_prompt_arrived_only_if_the_first_message_is_it_word_for_word():

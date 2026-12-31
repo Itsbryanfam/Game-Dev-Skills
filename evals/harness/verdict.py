@@ -390,7 +390,9 @@ def exclusions_detail(exp, role=None):
 def delivery_problems(exp):
     """delivery: branch. Every build the verdict counts was made on a start
     branch that held exactly its arm's registered files, by the hashes kept in
-    the build's record. Names each build that wasn't; any refuses the verdict."""
+    the build's record, from a prompt the first-message check saw arrive word
+    for word (Experiment.check_arrivals). Names each build that wasn't; any
+    refuses the verdict."""
     from . import sealed
 
     if (getattr(exp, "spec", None) or {}).get("delivery") != "branch":
@@ -406,8 +408,10 @@ def delivery_problems(exp):
             out.append(f"build {j['id']} ({j['arm']}): its arm's files have no registered hashes")
             continue
         bad = sealed.file_problems(a.get("files") or {}, want[j["arm"]])
-        if bad or not a.get("built_on_start"):
-            out.append(f"build {j['id']} ({j['arm']}): " + ("; ".join(bad) if bad else "not built on its start branch"))
+        bad += [] if a.get("built_on_start") else ["not built on its start branch"]
+        bad += [] if a.get("arrived") else ["the first-message check never saw its prompt arrive"]
+        if bad:
+            out.append(f"build {j['id']} ({j['arm']}): " + "; ".join(bad))
     return out
 
 
