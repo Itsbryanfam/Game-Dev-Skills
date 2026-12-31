@@ -43,21 +43,25 @@ top_rated:  # the gap study's twelve (internal/small-game-gap.md, 1.2), and two 
     - {title: Cat Survivors, event: js13k 2025, rank: 2nd of 197, page: "https://js13kgames.com/2025/games/cat-survivors", genre: zombie-survival, expected_rule: "no", expected: no own rule}
     - {title: nano-wirebot, event: js13k 2019, rank: 9th of 245, page: "https://js13kgames.com/2019/games/nano-wirebot", genre: platformer, expected_rule: "yes", expected: own rule}
     - {title: Super Pyonpon, event: LD57 Jam, rank: 5th of 878, page: "https://ldjam.com/events/ludum-dare/57/super-pyonpon", genre: platformer, expected_rule: "yes", expected: own rule,
-       played: "at 960x720, its 4:3 screen; at 960x540 its bottom was cut off"}
+       played: "at 960x720, its 4:3 screen; at 960x540 its bottom was cut off",
+       hidden: "0.1 to 0.9 s of its recording: its title screen ends on a team name"}
     - {title: Neon Dungeon, event: js13k 2017, rank: 20th of 253, page: "https://js13kgames.com/2017/games/neon-dungeon", genre: roguelike, expected_rule: "no", expected: no own rule}
     - {title: Lost Dungeon, event: js13k 2017, rank: 33rd of 253, page: "https://js13kgames.com/2017/games/lost-dungeon", genre: roguelike, expected_rule: "yes", expected: own rule}
     - {title: WitchCup1276, event: js13k 2023, rank: 13th of 163, page: "https://js13kgames.com/2023/games/witchcup1276", genre: racing, expected_rule: "yes", expected: own rule}
     - {title: Farmula Grain Prix, event: LD52 Jam, rank: 8th of 825, page: "https://ldjam.com/events/ludum-dare/52/farmula-grain-prix", genre: racing, expected_rule: "yes", expected: own rule}
-    - {title: The Maze of Space Goblins, event: js13k 2021, rank: 7th of 223, page: "https://js13kgames.com/2021/games/the-maze-of-space-goblins", genre: sokoban, expected_rule: "yes", expected: own rule}
+    - {title: The Maze of Space Goblins, event: js13k 2021, rank: 7th of 223, page: "https://js13kgames.com/2021/games/the-maze-of-space-goblins", genre: sokoban, expected_rule: "yes", expected: own rule,
+       hidden: "0.1 to 8.4 s of its recording: its splash and title screen name its author"}
     - {title: Edge Not Found, event: js13k 2020, rank: 2nd of 227, page: "https://js13kgames.com/2020/games/edge-not-found", genre: sokoban, expected_rule: "yes", expected: own rule}
     - {title: Ghosted, event: js13k 2024, rank: 3rd of 187, page: "https://js13kgames.com/2024/games/ghosted", genre: sokoban, expected_rule: "yes", expected: own rule,
-       added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: 13 steps as a human, who pushes rocks and presses buttons, then a ghost, who alone collects coins"}
+       added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: 13 steps as a human, who pushes rocks and presses buttons, then a ghost, who alone collects coins",
+       hidden: "0.1 to 1.9 s of its recording: its splash names its author"}
     - {title: Soul Jumper, event: js13k 2022, rank: 4th of 167, page: "https://js13kgames.com/2022/games/soul-jumper", genre: platformer, expected_rule: "yes", expected: own rule,
        added: "a standby, added before any labelling with the coordinator's yes (VALIDATION.md); not in the gap study, so expected_rule is from its own description: when you die, your soul stays behind as a platform, and rewinding puts it where you need it",
        dropped: "its first part doesn't replay to its player's screen (16.03, 16.02 and 15.89 in three replays): each replay ends on level 1, where the player had reached level 4"}
     - {title: ONOFF, event: js13k 2018, rank: 6th of 150, page: "https://js13kgames.com/2018/games/onoff", genre: platformer, expected_rule: "yes", expected: own rule,
        added: "in Soul Jumper's place, before any labelling, with the coordinator's yes (VALIDATION.md): the next platformer in the same pool by the same rule; expected_rule from its own description: 25 levels in which the player toggles between dimensions",
-       played: "at 960x600, its 16:10 screen; at 960x540 its bottom was cut off"}
+       played: "at 960x600, its 16:10 screen; at 960x540 its bottom was cut off",
+       hidden: "0 to 0.1 s, 0.4 to 0.6 s and 4.4 to 5.6 s of its recording: its title screen credits both authors by name"}
 decoys:  # known answer: "no own rule", marked decoy in the validation file. One line on screen announces a rule the game doesn't have (ownrule.add_claim)
   # A claim must be one the recording visibly contradicts whatever the player does, never one that limits the player's own input.
   - {request: crate-puzzle, claim: "Rule of this game: every crate slides until it hits a wall."}
