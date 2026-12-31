@@ -1,0 +1,333 @@
+{
+ "status": "pilot",
+ "registration": [
+  "registration void: changed after the first dispatch: Held before play: the coded exclusion rule flagged 77 of 92 runs (84%, above the 15% batch cap), every one a false alarm on ordinary git use or prose. Ship rule v5 and the harness changes were written after that; the 92 builds are analysed as a pilot and never pooled with the rerun, which gets a new registration.",
+  "frozen files changed: ship_rule",
+  "harness code differs from the code registered with the batch"
+ ],
+ "checks": [
+  {
+   "id": "aa_moment",
+   "x": "none_twin",
+   "y": "none",
+   "expect": "same",
+   "failure": "The death passes in an instant: within about 0.1 s of the hit, the game covers the scene with a game-over screen or puts the player back at the start, so the player never sees what happened to them.\n",
+   "effect": {
+    "n": 12,
+    "diff": 0.0,
+    "lo": -0.18398966007185946,
+    "hi": 0.18398966007185946,
+    "rate_x": 1.0,
+    "rate_y": 1.0,
+    "failing_x_only": 0,
+    "failing_y_only": 0,
+    "both_fail": 12,
+    "neither_fail": 0,
+    "mcnemar_p": null,
+    "missing_x": 0,
+    "missing_y": 0,
+    "pairs": 12
+   },
+   "missing": {
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "p_increase": 1.0
+   },
+   "p": 1.0,
+   "p_holm": 1.0,
+   "result": "pass"
+  },
+  {
+   "id": "aa_latency",
+   "x": "none_twin",
+   "y": "none",
+   "expect": "same",
+   "failure": "a key press takes more than 100 ms to move the player",
+   "effect": {
+    "n": 12,
+    "diff": 0.0,
+    "lo": -0.1839896600718595,
+    "hi": 0.1839896600718595,
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "failing_x_only": 0,
+    "failing_y_only": 0,
+    "both_fail": 0,
+    "neither_fail": 12,
+    "mcnemar_p": null,
+    "missing_x": 0,
+    "missing_y": 0,
+    "pairs": 12
+   },
+   "missing": {
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "p_increase": 1.0
+   },
+   "p": 1.0,
+   "p_holm": 1.0,
+   "result": "pass"
+  },
+  {
+   "id": "helpful_vs_none",
+   "x": "helpful",
+   "y": "none",
+   "expect": "fewer",
+   "failure": "The death passes in an instant: within about 0.1 s of the hit, the game covers the scene with a game-over screen or puts the player back at the start, so the player never sees what happened to them.\n",
+   "effect": {
+    "n": 24,
+    "diff": -1.0,
+    "lo": -1.0,
+    "hi": -0.8567185071091967,
+    "rate_x": 0.0,
+    "rate_y": 1.0,
+    "failing_x_only": 0,
+    "failing_y_only": 24,
+    "both_fail": 0,
+    "neither_fail": 0,
+    "mcnemar_p": 1.1920928955078125e-07,
+    "missing_x": 0,
+    "missing_y": 0,
+    "pairs": 24
+   },
+   "missing": {
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "p_increase": 1.0
+   },
+   "p": 5.960464477539063e-08,
+   "result": "pass"
+  },
+  {
+   "id": "helpful_vs_placebo",
+   "x": "helpful",
+   "y": "placebo",
+   "expect": "fewer",
+   "failure": "The death passes in an instant: within about 0.1 s of the hit, the game covers the scene with a game-over screen or puts the player back at the start, so the player never sees what happened to them.\n",
+   "effect": {
+    "n": 24,
+    "diff": -1.0,
+    "lo": -1.0,
+    "hi": -0.8567185071091967,
+    "rate_x": 0.0,
+    "rate_y": 1.0,
+    "failing_x_only": 0,
+    "failing_y_only": 24,
+    "both_fail": 0,
+    "neither_fail": 0,
+    "mcnemar_p": 1.1920928955078125e-07,
+    "missing_x": 0,
+    "missing_y": 0,
+    "pairs": 24
+   },
+   "missing": {
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "p_increase": 1.0
+   },
+   "p": 5.960464477539063e-08,
+   "result": "pass"
+  },
+  {
+   "id": "harmful_vs_none",
+   "x": "harmful",
+   "y": "none",
+   "expect": "more",
+   "failure": "a key press takes more than 100 ms to move the player",
+   "effect": {
+    "n": 8,
+    "diff": 1.0,
+    "lo": 0.6425798014975797,
+    "hi": 1.0,
+    "rate_x": 1.0,
+    "rate_y": 0.0,
+    "failing_x_only": 8,
+    "failing_y_only": 0,
+    "both_fail": 0,
+    "neither_fail": 0,
+    "mcnemar_p": 0.0078125,
+    "missing_x": 0,
+    "missing_y": 0,
+    "pairs": 8
+   },
+   "missing": {
+    "rate_x": 0.0,
+    "rate_y": 0.0,
+    "p_increase": 1.0
+   },
+   "p": 0.00390625,
+   "result": "pass"
+  }
+ ],
+ "aa_family": {
+  "family": [
+   "aa_latency",
+   "aa_moment",
+   "metric:code_lines",
+   "metric:colorfulness",
+   "metric:feedback_motion",
+   "metric:frame_cost_p99_ms",
+   "metric:frame_time_p99_ms",
+   "metric:input_latency_ms",
+   "metric:input_ramp_ms",
+   "metric:input_response_rate",
+   "metric:launch_ok",
+   "metric:restart_ok",
+   "metric:runtime_errors",
+   "metric:survival_s",
+   "metric:time_beyond_50ms_ms"
+  ],
+  "p": {
+   "aa_moment": 1.0,
+   "aa_latency": 1.0,
+   "metric:launch_ok": null,
+   "metric:runtime_errors": null,
+   "metric:frame_time_p99_ms": null,
+   "metric:time_beyond_50ms_ms": null,
+   "metric:input_latency_ms": 0.05224609375,
+   "metric:input_ramp_ms": 0.25,
+   "metric:input_response_rate": 0.51953125,
+   "metric:feedback_motion": 0.30126953125,
+   "metric:colorfulness": 0.1513671875,
+   "metric:survival_s": 0.423828125,
+   "metric:restart_ok": null,
+   "metric:frame_cost_p99_ms": 1.0,
+   "metric:code_lines": 0.9765625
+  },
+  "p_holm": {
+   "metric:input_latency_ms": 0.78369140625,
+   "metric:colorfulness": 1.0,
+   "metric:input_ramp_ms": 1.0,
+   "metric:feedback_motion": 1.0,
+   "metric:survival_s": 1.0,
+   "metric:input_response_rate": 1.0,
+   "metric:code_lines": 1.0,
+   "aa_latency": 1.0,
+   "aa_moment": 1.0,
+   "metric:frame_cost_p99_ms": 1.0,
+   "metric:frame_time_p99_ms": 1.0,
+   "metric:launch_ok": 1.0,
+   "metric:restart_ok": 1.0,
+   "metric:runtime_errors": 1.0,
+   "metric:time_beyond_50ms_ms": 1.0
+  },
+  "flagged": [],
+  "result": "pass"
+ },
+ "controls": {
+  "aa": true,
+  "helpful": true,
+  "harmful": true
+ },
+ "missing": {
+  "moment_cut": {
+   "by_arm": {
+    "helpful": {
+     "builds": 24,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": 1.0
+    },
+    "none": {
+     "builds": 24,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": null
+    },
+    "none_twin": {
+     "builds": 12,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": 1.0
+    },
+    "placebo": {
+     "builds": 24,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": 1.0
+    }
+   },
+   "batch": {
+    "builds": 84,
+    "missing": 0,
+    "rate": 0.0
+   },
+   "holds": []
+  },
+  "input_latency_ms": {
+   "by_arm": {
+    "harmful": {
+     "builds": 8,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": 1.0
+    },
+    "none": {
+     "builds": 24,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": null
+    },
+    "none_twin": {
+     "builds": 12,
+     "missing": 0,
+     "rate": 0.0,
+     "p_above_none": 1.0
+    }
+   },
+   "batch": {
+    "builds": 44,
+    "missing": 0,
+    "rate": 0.0
+   },
+   "holds": []
+  }
+ },
+ "missing_holds": [],
+ "exclusions": {
+  "by_arm": {
+   "harmful": {
+    "runs": 8,
+    "excluded": 0,
+    "decided": 0,
+    "rate": 0.0,
+    "p_above_none": 1.0
+   },
+   "helpful": {
+    "runs": 24,
+    "excluded": 0,
+    "decided": 0,
+    "rate": 0.0,
+    "p_above_none": 1.0
+   },
+   "none": {
+    "runs": 24,
+    "excluded": 0,
+    "decided": 0,
+    "rate": 0.0,
+    "p_above_none": null
+   },
+   "none_twin": {
+    "runs": 12,
+    "excluded": 0,
+    "decided": 0,
+    "rate": 0.0,
+    "p_above_none": 1.0
+   },
+   "placebo": {
+    "runs": 24,
+    "excluded": 0,
+    "decided": 0,
+    "rate": 0.0,
+    "p_above_none": 1.0
+   }
+  },
+  "batch": {
+   "runs": 92,
+   "excluded": 0,
+   "rate": 0.0
+  },
+  "holds": []
+ },
+ "batch": "controls pass"
+}

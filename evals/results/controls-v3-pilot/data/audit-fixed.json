@@ -1,0 +1,10 @@
+{
+ "audit_fixed_at": "2026-12-31T13:04:19Z",
+ "orch_sha256": "07cf5ab4ffd29023403b5adb2289a0a3ebe184551879dc9cd37b82dbbbac1d96",
+ "builder_transcripts_read_before": 0,
+ "note": "tool-result audit of hidden-argument and MCP calls, applied alongside harness.sealed.violations; findings kept apart",
+ "void_rule_sha256": "b18a91315c99c9db2327b0e15fbc90c708c3ad292677a5708053aa96b4ba53c4",
+ "void_rule_fixed_at": "2026-12-31T13:05:46Z",
+ "builder_transcripts_read_before_void_rule": 0,
+ "audit_outputs_read_before_void_rule": "none of this batch (tested only on pre-batch transcripts)"
+}

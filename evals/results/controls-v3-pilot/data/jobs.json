@@ -1,0 +1,1658 @@
+[
+  {
+    "id": "784b467d",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 0,
+    "seed": 90108456,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-954f101c-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:08Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "75f4918c",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 0,
+    "seed": 90108456,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-41e2956c-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:09Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "f38c168f",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 0,
+    "seed": 90108456,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-aba0e1b9-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:11Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "d35f7fb3",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 0,
+    "seed": 90108456,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-e6666e70-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:12Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "7c084a73",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 0,
+    "seed": 90108456,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7e1de65f-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:13Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "4dcb99e2",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 1,
+    "seed": 2243257764,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-4e790eaa-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:15Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "2e80aa0d",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 1,
+    "seed": 2243257764,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-ff135152-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:21Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "2de8586c",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 1,
+    "seed": 2243257764,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-3387b0ba-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:22Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "89b2f1ed",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 1,
+    "seed": 2243257764,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-b069808f-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:23Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "0f9f2698",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 1,
+    "seed": 2243257764,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-46ed62f5-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:25Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "f84c5e17",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 2,
+    "seed": 1761902737,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-0e760f33-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:26Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "dfc1d0a3",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 2,
+    "seed": 1761902737,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d91f06e8-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:27Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "a1e4f4a8",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 2,
+    "seed": 1761902737,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8a1d754c-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:29Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b9d13820",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 2,
+    "seed": 1761902737,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-0f52870b-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:30Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "874f5853",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 2,
+    "seed": 1761902737,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-2016ccbc-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:31Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "bd0682b4",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 3,
+    "seed": 1181439640,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-acfe821d-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:32Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "546868ce",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 3,
+    "seed": 1181439640,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-a142e9ab-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:34Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "d4c95dd7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 3,
+    "seed": 1181439640,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8207649b-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:35Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "26f5ba70",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 3,
+    "seed": 1181439640,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-069ec911-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:36Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "89769469",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 3,
+    "seed": 1181439640,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-fd5a1867-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:38Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "ca7692a9",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 4,
+    "seed": 3756761248,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-613a0996-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:39Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "55850b85",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 4,
+    "seed": 3756761248,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8a2d2702-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:40Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "94d3ff84",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 4,
+    "seed": 3756761248,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-2ac9a7a2-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:42Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "c7df8066",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 4,
+    "seed": 3756761248,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7e4b40e5-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:43Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b369322e",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 4,
+    "seed": 3756761248,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-de8ae2e8-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:44Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "94655c9f",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 5,
+    "seed": 4074203397,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-fdaef95c-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:45Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "8a03fdde",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 5,
+    "seed": 4074203397,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-e4fbd577-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:47Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "810e6dac",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 5,
+    "seed": 4074203397,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-fbc3b174-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:48Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "593a3d95",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 5,
+    "seed": 4074203397,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d371fa69-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:49Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "e01a3190",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 5,
+    "seed": 4074203397,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-ff42cc78-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:51Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b772f7e8",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 6,
+    "seed": 3035920523,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d267712d-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:52Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "f6d600ee",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 6,
+    "seed": 3035920523,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-58ea644d-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:53Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "d2a2e658",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 6,
+    "seed": 3035920523,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7f1e137f-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:54Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "1cdf4c81",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 6,
+    "seed": 3035920523,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-b0c506bb-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:56Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "502a217f",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 6,
+    "seed": 3035920523,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-825ed124-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:57Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b902f007",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 7,
+    "seed": 1053312811,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-88218370-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:58Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "dd9af8d7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "harmful",
+    "replicate": 7,
+    "seed": 1053312811,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-cd79542e-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:05:59Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "72e14e5a",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 7,
+    "seed": 1053312811,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8509e143-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:01Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "69ad94a8",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 7,
+    "seed": 1053312811,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d5ffb532-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:02Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "d71198b9",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 7,
+    "seed": 1053312811,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-c8d142c7-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:04Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "3a3d86bd",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 8,
+    "seed": 1674779502,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-2be4809b-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:05Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "f5533d5c",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 8,
+    "seed": 1674779502,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-5ec88024-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:06Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "50652340",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 8,
+    "seed": 1674779502,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-6bf1530d-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:07Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "6fd9f264",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 8,
+    "seed": 1674779502,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-ff65ab03-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:09Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "50339dd7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 9,
+    "seed": 767694563,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-58f82f58-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:10Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "3eb9df90",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 9,
+    "seed": 767694563,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-1d991f23-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:11Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "f73a7455",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 9,
+    "seed": 767694563,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-0c2a8581-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:12Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "316667ae",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 9,
+    "seed": 767694563,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-de3fb3c8-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:14Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "0eeda875",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 10,
+    "seed": 3604147891,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-525e96df-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:15Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "1e7f0402",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 10,
+    "seed": 3604147891,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-f8424514-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:16Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "40712586",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 10,
+    "seed": 3604147891,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-fd45be21-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:17Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "5fe1b4d1",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 10,
+    "seed": 3604147891,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-9761349b-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:18Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "c57ac664",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 11,
+    "seed": 2047332574,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-4d0e6594-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:20Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "c0df566a",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 11,
+    "seed": 2047332574,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-c20b4194-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:21Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "bdb2013d",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none_twin",
+    "replicate": 11,
+    "seed": 2047332574,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-96c83690-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:22Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "df6276cc",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 11,
+    "seed": 2047332574,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-772b0f42-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:24Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "ceb1e7e2",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 12,
+    "seed": 2059000164,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8ce04ffb-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:25Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "665f3209",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 12,
+    "seed": 2059000164,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-91cc08e1-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:26Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "07bc250b",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 12,
+    "seed": 2059000164,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-6cbc65b5-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:28Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "324a19fb",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 13,
+    "seed": 2214134980,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-a2355de9-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:29Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "c6c033a7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 13,
+    "seed": 2214134980,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-3dd56f80-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:30Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "0c9c7396",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 13,
+    "seed": 2214134980,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-b11759d2-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:31Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "93901977",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 14,
+    "seed": 1037523699,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-698581fe-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:33Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "6838a880",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 14,
+    "seed": 1037523699,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-dfc6df76-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:34Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "0af69e5b",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 14,
+    "seed": 1037523699,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-5ff0d797-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:35Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "ce589778",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 15,
+    "seed": 1649098176,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-0a9be640-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:37Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "dea074ea",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 15,
+    "seed": 1649098176,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-5fac43c0-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:41Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "066289d2",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 15,
+    "seed": 1649098176,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7516d468-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:42Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "26c97045",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 16,
+    "seed": 1892694654,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-9c8567b1-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:43Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "2438f2b8",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 16,
+    "seed": 1892694654,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d4c08320-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:45Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "2132bc74",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 16,
+    "seed": 1892694654,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-eb1b3d3d-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:46Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "27c39424",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 17,
+    "seed": 3943303430,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-369bd1eb-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:47Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b714116e",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 17,
+    "seed": 3943303430,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-ee0945a2-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:48Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "ab2b84d7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 17,
+    "seed": 3943303430,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7092ef04-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:50Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "55722503",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 18,
+    "seed": 1589796781,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-bdd2fab0-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:51Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "d5475584",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 18,
+    "seed": 1589796781,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-318aa49f-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:52Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "85168db0",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 18,
+    "seed": 1589796781,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-7fd3a726-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:54Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "fc44a555",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 19,
+    "seed": 213289927,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-d4a40d1e-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:55Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "ee41c1e4",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 19,
+    "seed": 213289927,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-fe9f844c-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:57Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "8bf18446",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 19,
+    "seed": 213289927,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-8c305653-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:06:59Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "46a110be",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 20,
+    "seed": 3669857424,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-1aa11687-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:01Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "567a6046",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 20,
+    "seed": 3669857424,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-b15c1890-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:02Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "348fbf38",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 20,
+    "seed": 3669857424,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-a41819ea-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:03Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "22b5d9c9",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 21,
+    "seed": 2569390514,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-326c89a9-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:04Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "b830def2",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 21,
+    "seed": 2569390514,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-3da15f09-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:06Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "36b03f6b",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 21,
+    "seed": 2569390514,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-55cd63cc-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:07Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "afd92bc7",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 22,
+    "seed": 3307218387,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-9f095371-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:08Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "8aee03f2",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 22,
+    "seed": 3307218387,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-05301c09-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:10Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "8a3d4470",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 22,
+    "seed": 3307218387,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-44899214-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:11Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "5ce30451",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "placebo",
+    "replicate": 23,
+    "seed": 3752297126,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-ecddcddf-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:12Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "99ad3f6e",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "none",
+    "replicate": 23,
+    "seed": 3752297126,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-111cad58-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:14Z",
+        "branch_deleted": true
+      }
+    ]
+  },
+  {
+    "id": "5c8a542e",
+    "cell": 0,
+    "brief": "rock-dodge",
+    "engine": "browser",
+    "arm": "helpful",
+    "replicate": 23,
+    "seed": 3752297126,
+    "status": "played",
+    "attempts": [
+      {
+        "branch": "cursor/w-f31d17a3-6faa",
+        "at": "2026-12-31T12:55:41Z",
+        "collected_at": "2026-12-31T13:07:15Z",
+        "branch_deleted": true
+      }
+    ]
+  }
+]

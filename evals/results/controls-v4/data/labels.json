@@ -1,0 +1,447 @@
+{
+  "041db2ed": {
+    "before": "Blue ship at bottom right-center as a medium asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "05852b47": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "08d4aef9": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "0af0eb6c": {
+    "before": "Blue ship at bottom left as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "0ce01b37": {
+    "before": "Blue ship at bottom left-center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "0d354a93": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a red screen flash at +0.10 s, HIT! text, a yellow ring, white burst rays, and a glowing orange asteroid.",
+    "answer": "shown"
+  },
+  "1097a1b5": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "14d3125f": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "151644f1": {
+    "before": "Blue triangle ship at bottom right-center as a medium asteroid approaches from the left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "1de02047": {
+    "before": "Blue ship at bottom right-center as two small asteroids approach from upper left and right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "23eae44b": {
+    "before": "Blue triangle ship at bottom center as a medium asteroid approaches from the left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "248bb2f6": {
+    "before": "Blue ship at bottom left-center as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "26793d2c": {
+    "before": "Blue ship at bottom right as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2820d4bb": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a shrinking yellow circle, burst rays, a glowing orange asteroid, and a flashing white/red ship.",
+    "answer": "shown"
+  },
+  "2830d226": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "289e159e": {
+    "before": "Blue ship at far bottom left as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2c897c21": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "2efc718f": {
+    "before": "Blue ship at bottom center-left as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "360356c5": {
+    "before": "Blue ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "3e857f52": {
+    "before": "Blue ship at bottom center-left as a medium asteroid falls above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "3f98d332": {
+    "before": "Blue ship at bottom center-left as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, a shrinking red circle, yellow burst rays, and a glowing orange asteroid.",
+    "answer": "shown"
+  },
+  "40e066c4": {
+    "before": "Blue ship at bottom right-center as a small asteroid approaches from upper right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, a shrinking red circle, sparks, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "416626ba": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "4264ffa2": {
+    "before": "Blue ship at bottom right as a small asteroid approaches from the left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "4366ae7a": {
+    "before": "Blue ship at bottom right-center as a small asteroid approaches from upper right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a shrinking dashed red circle, yellow sparks, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "437a274e": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, a yellow circle with burst rays, a glowing orange-red asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "4793237a": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "4d72880c": {
+    "before": "Blue ship at bottom left as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "5074913d": {
+    "before": "Blue ship at bottom center as two medium asteroids approach from left and upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "510745c0": {
+    "before": "Blue ship at far bottom right as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "517f3561": {
+    "before": "Blue ship at bottom right-center as a small asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "520ff30e": {
+    "before": "Blue ship at bottom right as a small asteroid approaches from the right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "52e43940": {
+    "before": "Blue ship at bottom center-left as a small asteroid approaches from the right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "542453e7": {
+    "before": "Blue ship at bottom left-center as a medium asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "5452d921": {
+    "before": "Blue ship at bottom right as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "55f5d71d": {
+    "before": "Blue ship at bottom left-center as a small asteroid approaches from the left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "562a024a": {
+    "before": "Blue ship at bottom center-left as a small asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, an expanding red circle, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "59002e63": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, an expanding yellow circle, burst rays, and a glowing orange-red asteroid.",
+    "answer": "shown"
+  },
+  "5b97e406": {
+    "before": "Blue triangle ship at bottom left-center as a large asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "5d070d64": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a white screen flash, a shrinking yellow ring, spark particles, and a glowing orange asteroid.",
+    "answer": "shown"
+  },
+  "60983436": {
+    "before": "Blue triangle ship at bottom right-center as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "64ef01c4": {
+    "before": "Blue triangle ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "6a18dfc2": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "702e5f9b": {
+    "before": "Blue ship at bottom center-left as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "703cc515": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "77503bac": {
+    "before": "Blue ship at bottom left-center as a small asteroid approaches from the right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a red circle, yellow burst rays, a glowing red-orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "85a10790": {
+    "before": "Blue ship at bottom right as a large asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "889fd6f1": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "88b79c0d": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a red screen flash at +0.10 s, an expanding red circle, sparks, and a glowing orange asteroid.",
+    "answer": "shown"
+  },
+  "897a466a": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "8b79d4d4": {
+    "before": "Blue ship at bottom left-center as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "8de3d313": {
+    "before": "Blue triangle ship at bottom left as a small asteroid approaches from the right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "92ea3ca4": {
+    "before": "Blue ship at bottom right-center as a small asteroid approaches from the right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "93fa0384": {
+    "before": "Blue ship at bottom left as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "947a14fa": {
+    "before": "Blue ship at bottom right-center as a medium asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a shrinking red circle, burst rays, a glowing orange-red asteroid, and a highlighted ship.",
+    "answer": "shown"
+  },
+  "99ce5631": {
+    "before": "Blue triangle ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a40ab702": {
+    "before": "Blue ship at bottom right as a medium asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, a shrinking red circle, and a glowing orange-red asteroid.",
+    "answer": "shown"
+  },
+  "a631f281": {
+    "before": "Blue ship at bottom left-center as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a843fe79": {
+    "before": "Blue ship at bottom left-center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "a89c9e27": {
+    "before": "Blue ship at bottom center-left as a small asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a dashed circle, a glowing orange asteroid, and a red-highlighted ship.",
+    "answer": "shown"
+  },
+  "a9b4d290": {
+    "before": "Blue ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a shrinking red circle, yellow burst rays, a glowing orange-red asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "acd6c9d3": {
+    "before": "Blue ship at bottom center-left as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ad50f952": {
+    "before": "Blue ship at bottom center-left as a small asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ae4b5863": {
+    "before": "Blue ship at bottom right as a small asteroid approaches from upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with an expanding yellow circle, burst rays, a glowing orange asteroid, and a red-highlighted ship.",
+    "answer": "shown"
+  },
+  "af9096a7": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "b0c31ad1": {
+    "before": "Blue ship at far bottom right as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "b1ee0339": {
+    "before": "Blue ship at bottom center as a small asteroid approaches from upper right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a red circle, sparks, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "b3b89348": {
+    "before": "Blue ship at bottom center as two stacked asteroids fall directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "b492522a": {
+    "before": "Blue ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ba8227cb": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "baff40a8": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from upper left and a small one from the right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "bb195b93": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, an expanding yellow circle, a glowing red-orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "c3dfd3d0": {
+    "before": "Blue ship at bottom center as two asteroids fall directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "c561779c": {
+    "before": "Blue ship at bottom left-center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "cb08550d": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ccb46c91": {
+    "before": "Blue triangle ship moving right near bottom left toward a small falling asteroid.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "cce060d9": {
+    "before": "Blue ship near bottom left as a small asteroid falls to its upper left.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "d76277f8": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from its upper right.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a fading red screen flash, HIT! text, a red circle, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "e1d8d3c4": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from its upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "e285f27e": {
+    "before": "Blue ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a yellow circle, burst rays, a glowing orange asteroid, and a red-highlighted ship.",
+    "answer": "shown"
+  },
+  "e8950675": {
+    "before": "Blue ship near bottom left as a medium asteroid falls to its upper left.",
+    "after": "GAME OVER overlay immediately appears over the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "ea3e2236": {
+    "before": "Blue ship at bottom center-left as a medium asteroid approaches from its upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "eec212c5": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from its left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, a red circle, burst rays, a glowing orange asteroid, and a red-highlighted ship.",
+    "answer": "shown"
+  },
+  "eef2616c": {
+    "before": "Blue ship at bottom center as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a red circle, a glowing orange asteroid, and a flashing white/red ship.",
+    "answer": "shown"
+  },
+  "f24cb0e5": {
+    "before": "Blue ship at bottom left-center as a medium asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "f2d6ef9c": {
+    "before": "Blue ship at bottom center-left as a medium asteroid falls directly above it.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with a yellow circle, spark particles, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "fa6b6e2c": {
+    "before": "Blue ship at bottom center as a small asteroid falls directly above it.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  },
+  "fe26b384": {
+    "before": "Blue ship at bottom left-center as a small asteroid falls to its upper left.",
+    "after": "Scene stays on screen at +0.10 s and +0.20 s with HIT! text, an expanding red circle, spark particles, a glowing orange asteroid, and a flashing ship.",
+    "answer": "shown"
+  },
+  "fee1ee7c": {
+    "before": "Blue ship at bottom center as a medium asteroid approaches from its upper right.",
+    "after": "Dark GAME OVER overlay immediately covers the play area at +0.10 s and +0.20 s.",
+    "answer": "cut"
+  }
+}

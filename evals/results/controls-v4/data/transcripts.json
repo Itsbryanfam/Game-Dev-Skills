@@ -1,0 +1,8 @@
+{
+ "bytes": 999856,
+ "contents": "one <agent id>/transcript.json per builder (92) and for the labeller",
+ "project_store_path": "internal/harness-validation/controls-v4/transcripts.tgz",
+ "published": false,
+ "sha256": "db9b133549b89d0c417dc07be4b9e1bec20ac31f17a8aeee525b04788e47cb64",
+ "why": "Raw transcripts are not published: they hold agent internals and, in one, details a builder printed. The rule's findings on every one of them are in exclusion-checks.json."
+}

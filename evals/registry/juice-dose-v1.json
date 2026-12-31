@@ -1,0 +1,105 @@
+{
+  "id": "juice-dose-v1",
+  "registered_at": "2026-12-31T11:20:10Z",
+  "git_commit": "ba5c14bb42bb5ca71e80228100e68ddc2b69dc35",
+  "replicates": 6,
+  "comparisons": [
+    "medium_vs_none",
+    "medium_vs_extreme",
+    "extreme_vs_none"
+  ],
+  "files": {
+    "spec": {
+      "path": "experiments/juice-dose.yaml",
+      "sha256": "f4f6b68bc9244386af54d56061d41080976295ea0e8c54ecf698a86467c1a9d1"
+    },
+    "brief:briefs/rock-dodge": {
+      "path": "briefs/rock-dodge/brief.yaml",
+      "sha256": "46e2b317e2299de03a53effdffea12ae07e114522c8bd484b756e22c18187a2b"
+    },
+    "brief:briefs/flag-hop": {
+      "path": "briefs/flag-hop/brief.yaml",
+      "sha256": "58c2ae05c7d8ad8d1c579b4b86c30c629c01c84a34b9beff76571f76b8aebcac"
+    },
+    "placebo_pool": {
+      "path": "placebo/generic-advice.yaml",
+      "sha256": "0e455d0afc66474a4f84a161d3c22de3d7101968ae0a13ab1f67a30613e2c699"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "a4f75c720c3797b2647cf46abffd32e6ba8ed800f20c4d00c709cdabcd5f6b45"
+    }
+  },
+  "harness_code_sha256": "0822c4254424f5145ffe7f3d2e7e4c538a13a8237500f8b577f2e7d9b7aac2e1",
+  "amendments": [
+    {
+      "at": "2026-12-31T11:27:33Z",
+      "reason": "Ship rule v2: the frame-time guardrail uses the 99th percentile and time beyond 50 ms (source canon audit, C19.1). The proving pass rules are in the experiment spec and do not use the ship rule.",
+      "file": "ship_rule",
+      "sha256": "0e73109c2c7a639c71960c98a04b82119075c5391407240a6834616ceaf21982"
+    },
+    {
+      "at": "2026-12-31T11:27:33Z",
+      "reason": "Demoted from control to exploratory before any judging: the source audit found Kao 2020's effects tiny (partial eta squared at most 0.01, 3,018 players) and no-juice worse than medium only on competence, play time and input counts, so a small replication could not test the judge. Plays were stopped after 9 of 36; no judge run."
+    },
+    {
+      "at": "2026-12-31T11:43:34Z",
+      "reason": "Ship rule v3 (agents do all the testing): human picks removed; main result is the target-failure check; agent players and a calibrated panel; staged batches carrying the controls. The proving pass rules are in the experiment spec.",
+      "file": "ship_rule",
+      "sha256": "af8942c66b294b096a2ddab50c3e50263248b8d0a4824b8aff4a44594b8a27a4"
+    },
+    {
+      "at": "2026-12-31T12:22:54Z",
+      "reason": "Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This exploratory batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data).",
+      "file": "ship_rule",
+      "sha256": "8774441400c2538631e25704769ab6e4b2514bef7c2210d62718add0ec1c837a"
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results.",
+      "file": "ship_rule",
+      "sha256": "cabf59993b68f05dfd36a3df8f82a77bc790ba0aa01dee05e6e9d17f1c3a1719"
+    },
+    {
+      "at": "2026-12-31T12:42:17Z",
+      "reason": "Ship rule v4 text, before any v4 batch registered: exclusion rule gaps closed, exclusions judged per arm, branch deletion order, hash-only registration record. No effect on this batch's reported results.",
+      "file": "ship_rule",
+      "sha256": "c19019ba413f2cbcac591a2eb953f6010b6569b763cd7402a13a187eaeed949f"
+    },
+    {
+      "at": "2026-12-31T12:51:47Z",
+      "reason": "Ship rule v4 text, before any v4 batch registered: the exclusion cap applies to the whole batch (15% of all runs), not per arm.",
+      "file": "ship_rule",
+      "sha256": "bd38f16040be07e40129572bf6c285d5949c728f86fd4c2215e9bd10834b334f"
+    },
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void",
+      "file": "ship_rule",
+      "sha256": "523ceae0df374ca9af4b709a1fd8480aad1474717c5bf2c18428b8814f1d3094"
+    }
+  ],
+  "first_dispatch_at": "2026-12-31T11:22:00Z",
+  "void": [
+    {
+      "at": "2026-12-31T12:22:54Z",
+      "reason": "changed after the first dispatch: Ship rule v4 adopted after this batch ran (independent review, Dec 31): checks validated against blind labels, 48 signal pairs with a futility look at 24, missing builds count as failures, guardrails block only on a significant increase, harness-owned placebo, A/A corrected for its number of checks. This exploratory batch's results stay reported as computed under ship rule v3 and are void as verdicts under v4: it was amended after its first dispatch (target thresholds set after 3 plays; the A/A's tests and family chosen after seeing data)."
+    },
+    {
+      "at": "2026-12-31T12:35:08Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text: the isolation prompt rule also covers /opt/cursor/artifacts, a link into the shared store (found by a machine inventory). No effect on this batch's reported results."
+    },
+    {
+      "at": "2026-12-31T12:42:17Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text, before any v4 batch registered: exclusion rule gaps closed, exclusions judged per arm, branch deletion order, hash-only registration record. No effect on this batch's reported results."
+    },
+    {
+      "at": "2026-12-31T12:51:47Z",
+      "reason": "changed after the first dispatch: Ship rule v4 text, before any v4 batch registered: the exclusion cap applies to the whole batch (15% of all runs), not per arm."
+    },
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "changed after the first dispatch: Ship rule v5, written after controls-v3 was held (exclusion rule rebuilt on a shell parser, guardrails as one Holm family, unmeasurable-build hold judged as exclusions are, agreement recomputed from labels, placebo reviewed by meaning, position hook checked against video); this registration was already void"
+    }
+  ]
+}

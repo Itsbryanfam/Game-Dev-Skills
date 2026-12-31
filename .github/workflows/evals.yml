@@ -1,0 +1,59 @@
+name: evals
+
+on:
+  pull_request:
+    paths: ["evals/**", ".github/workflows/evals.yml"]
+  push:
+    branches: [main]
+    paths: ["evals/**", ".github/workflows/evals.yml"]
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Unit tests, blinding and registry checks
+        run: python -m pytest -q -m "not e2e"
+
+  browser-e2e:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - name: Known-answer check through headless Chrome
+        run: python -m pytest -q -m e2e -k browser
+
+  godot-e2e:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg xvfb fonts-dejavu-core libgl1-mesa-dri
+      - name: Install Godot 4.8
+        run: |
+          curl -sSL -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - run: pip install -r requirements.txt
+      - name: Known-answer check through Godot
+        run: python -m pytest -q -m e2e -k godot

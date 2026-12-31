@@ -1,0 +1,88 @@
+{
+  "id": "controls-v3",
+  "registered_at": "2026-12-31T12:55:35Z",
+  "git_commit": "ab49433c6ff26b6ef7e9c3fca1d7839b64bc7ccb",
+  "replicates": 24,
+  "comparisons": [
+    "aa",
+    "helpful_vs_none",
+    "helpful_vs_placebo",
+    "harmful_vs_none",
+    "placebo_vs_none"
+  ],
+  "files": {
+    "spec": {
+      "path": "experiments/controls-v3.yaml",
+      "sha256": "31eeb85dc9bb236cf69fa919659203eba1197417e0dce000177efdbd0b94195f"
+    },
+    "brief:briefs/rock-dodge": {
+      "path": "briefs/rock-dodge/brief.yaml",
+      "sha256": "46e2b317e2299de03a53effdffea12ae07e114522c8bd484b756e22c18187a2b"
+    },
+    "placebo_of:controls/show-the-moment:SKILL.md": {
+      "path": "controls/show-the-moment/SKILL.md",
+      "sha256": "378c1c3323abe0d2c1318d8844af080196889b3255ce16d4794ab62175606dd4"
+    },
+    "placebo_of:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "skill:controls/show-the-moment:SKILL.md": {
+      "path": "controls/show-the-moment/SKILL.md",
+      "sha256": "378c1c3323abe0d2c1318d8844af080196889b3255ce16d4794ab62175606dd4"
+    },
+    "skill:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "skill:controls/weighty-controls:SKILL.md": {
+      "path": "controls/weighty-controls/SKILL.md",
+      "sha256": "d6defed7c7dd49a1fe7478bf15977a61d3b8fa841509ba6865023fc13ed432ed"
+    },
+    "skill:controls/weighty-controls:prediction.yaml": {
+      "path": "controls/weighty-controls/prediction.yaml",
+      "sha256": "94bc3534cf5c199151984d121a81f54dee7ba40f7ebfb1744069b81b58222975"
+    },
+    "check:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "check:controls/weighty-controls:prediction.yaml": {
+      "path": "controls/weighty-controls/prediction.yaml",
+      "sha256": "94bc3534cf5c199151984d121a81f54dee7ba40f7ebfb1744069b81b58222975"
+    },
+    "labels:0": {
+      "path": "checks/moment-cut/validation.json",
+      "sha256": "76e45fd72320a42cabbe4184bf9e3255807fe7e041fb01495bc81dfaa1ffabea"
+    },
+    "labels:1": {
+      "path": "checks/moment-cut/QUESTION.md",
+      "sha256": "34d02df08af4f00512299c6588210aac77eaeba1be521817f337adabc3401a11"
+    },
+    "placebo_pool": {
+      "path": "placebo/generic-advice.yaml",
+      "sha256": "0e455d0afc66474a4f84a161d3c22de3d7101968ae0a13ab1f67a30613e2c699"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "bd38f16040be07e40129572bf6c285d5949c728f86fd4c2215e9bd10834b334f"
+    }
+  },
+  "bundle_sha256": "cda6287db0668ef93f2aae07f050f78df37b84f934975b1ea4103b258061d4c7",
+  "harness_code_sha256": "858d819a51c46473eade9688e7445cdd356eccdaec8a73bf2df2f4075326b876",
+  "ship_rule_version": 4,
+  "first_dispatch_at": "2026-12-31T12:55:41Z",
+  "amendments": [
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "Held before play: the coded exclusion rule flagged 77 of 92 runs (84%, above the 15% batch cap), every one a false alarm on ordinary git use or prose. Ship rule v5 and the harness changes were written after that; the 92 builds are analysed as a pilot and never pooled with the rerun, which gets a new registration."
+    }
+  ],
+  "void": [
+    {
+      "at": "2026-12-31T13:25:04Z",
+      "reason": "changed after the first dispatch: Held before play: the coded exclusion rule flagged 77 of 92 runs (84%, above the 15% batch cap), every one a false alarm on ordinary git use or prose. Ship rule v5 and the harness changes were written after that; the 92 builds are analysed as a pilot and never pooled with the rerun, which gets a new registration."
+    }
+  ],
+  "published_at": "2026-12-31T15:09:18Z"
+}

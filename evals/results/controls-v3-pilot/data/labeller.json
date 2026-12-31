@@ -1,0 +1,13 @@
+{
+ "agent": "bc-7bffc45a-5465-580a-ae89-cce142e9064c",
+ "handin": "cursor/w-5b25262d-6faa",
+ "label_branch": "cursor/w-29f38479-6faa",
+ "model": "gemini-4-neon",
+ "prompt": "Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on the branch named below: no fetch, pull, clone, log --all, or other branches.\n\nYour working folder is the repository checkout. Do the task described in TASK.md there.\n\nWhen you are done, run `git checkout -b cursor/w-5b25262d-6faa`, commit `labels.json` on it, and `git push -u origin cursor/w-5b25262d-6faa`. Do not open a pull request.",
+ "reasoning": "medium",
+ "started_utc": "2026-12-31T13:36Z",
+ "strips": 91,
+ "unmeasured": [
+  "874f5853"
+ ]
+}

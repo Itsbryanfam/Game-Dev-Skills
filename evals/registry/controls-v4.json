@@ -1,0 +1,84 @@
+{
+  "id": "controls-v4",
+  "registered_at": "2026-12-31T14:17:15Z",
+  "git_commit": "00f6985c83d3d7529f63a0eb9959aa392af26d0f",
+  "replicates": 24,
+  "comparisons": [
+    "aa",
+    "helpful_vs_none",
+    "helpful_vs_placebo",
+    "harmful_vs_none",
+    "placebo_vs_none"
+  ],
+  "files": {
+    "spec": {
+      "path": "experiments/controls-v4.yaml",
+      "sha256": "5347f3271a6fd92ffe5f17a894bc62d84cba4551eb54702d3aac934b43e09f48"
+    },
+    "brief:briefs/rock-dodge": {
+      "path": "briefs/rock-dodge/brief.yaml",
+      "sha256": "46e2b317e2299de03a53effdffea12ae07e114522c8bd484b756e22c18187a2b"
+    },
+    "placebo_of:controls/show-the-moment:SKILL.md": {
+      "path": "controls/show-the-moment/SKILL.md",
+      "sha256": "378c1c3323abe0d2c1318d8844af080196889b3255ce16d4794ab62175606dd4"
+    },
+    "placebo_of:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "skill:controls/show-the-moment:SKILL.md": {
+      "path": "controls/show-the-moment/SKILL.md",
+      "sha256": "378c1c3323abe0d2c1318d8844af080196889b3255ce16d4794ab62175606dd4"
+    },
+    "skill:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "skill:controls/weighty-controls:SKILL.md": {
+      "path": "controls/weighty-controls/SKILL.md",
+      "sha256": "d6defed7c7dd49a1fe7478bf15977a61d3b8fa841509ba6865023fc13ed432ed"
+    },
+    "skill:controls/weighty-controls:prediction.yaml": {
+      "path": "controls/weighty-controls/prediction.yaml",
+      "sha256": "94bc3534cf5c199151984d121a81f54dee7ba40f7ebfb1744069b81b58222975"
+    },
+    "check:controls/show-the-moment:prediction.yaml": {
+      "path": "controls/show-the-moment/prediction.yaml",
+      "sha256": "a9d58ef1c426299ad8c52ee0fdd1febd46fe608107e32717f759e40dfcdda114"
+    },
+    "check:controls/weighty-controls:prediction.yaml": {
+      "path": "controls/weighty-controls/prediction.yaml",
+      "sha256": "94bc3534cf5c199151984d121a81f54dee7ba40f7ebfb1744069b81b58222975"
+    },
+    "labels:0": {
+      "path": "checks/moment-cut/validation.json",
+      "sha256": "76e45fd72320a42cabbe4184bf9e3255807fe7e041fb01495bc81dfaa1ffabea"
+    },
+    "labels:1": {
+      "path": "checks/moment-cut/QUESTION.md",
+      "sha256": "34d02df08af4f00512299c6588210aac77eaeba1be521817f337adabc3401a11"
+    },
+    "placebo_pool": {
+      "path": "placebo/generic-advice.yaml",
+      "sha256": "0e455d0afc66474a4f84a161d3c22de3d7101968ae0a13ab1f67a30613e2c699"
+    },
+    "placebo_reviews": {
+      "path": "placebo/reviews.yaml",
+      "sha256": "7ab1c6b0714843d1007b0a52a728a81b9a826d6a250d2fae90ae2d525d7f8466"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "523ceae0df374ca9af4b709a1fd8480aad1474717c5bf2c18428b8814f1d3094"
+    },
+    "placebo_text:placebo": {
+      "path": "(generated)",
+      "sha256": "188798112d01d0b5cc17028868c124edfe6c51dca141499f2705623748f48d2c"
+    }
+  },
+  "bundle_sha256": "6254961381ee6f4b322e636d9ecd67daeab7f4e132267ca06d8afcd4edddce5d",
+  "harness_code_sha256": "ad9512a310557bbbebab4e5b524c855647238e428bb88bdbabe3121514a10ac0",
+  "ship_rule_version": 5,
+  "first_dispatch_at": "2026-12-31T14:17:25Z",
+  "published_at": "2026-12-31T15:09:18Z"
+}

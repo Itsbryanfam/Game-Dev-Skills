@@ -1,0 +1,45 @@
+id: flag-hop
+title: Flag Hop
+viewport: [960, 540]
+engines: [godot, browser]
+brief: |
+  Make a small 2D side-scrolling platformer called Flag Hop.
+
+  The player runs and jumps across platforms over gaps to reach a flag at the right end of a short level, about three screens wide. The camera follows the player. Falling into a gap sends the player back to the start of the level. Touching the flag wins the level: show a win message and let the player play again.
+
+  The game opens on a title screen. Keep it small: one level, and no menus beyond the title and win screens.
+controls:
+  - "Left / Right arrow keys (also A / D): run"
+  - "Space (also Up / W): jump"
+  - "Enter or Space: start from the title screen"
+  - "R: restart the level at any time"
+events:
+  start: "the level begins (from the title screen or after a restart)"
+  jump: "the player leaves the ground in a jump"
+  death: "the player falls into a gap"
+  goal: "the player touches the flag"
+input_plan:
+  duration_ms: 36000
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    # Isolated presses from rest. These measure run and jump latency.
+    - {at: 3000, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 4200, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 5600, tap: Space, hold: 150, tag: probe}
+    - {at: 7000, tap: Space, hold: 150, tag: probe}
+    # Run right and jump at seeded random intervals; identical for every arm of a replicate.
+    - {from: 8500, to: 22000, hold_key: ArrowRight}
+    - {every: {from: 8700, to: 22000, key: Space, period: [450, 900], hold: [80, 300]}}
+    - {at: 22500, tap: KeyR, hold: 80, tag: restart}
+    - {from: 24000, to: 35000, hold_key: ArrowRight}
+    - {every: {from: 24200, to: 35000, key: Space, period: [450, 900], hold: [80, 300]}}
+metrics:
+  input_latency_ms: {fn: latency, keys: {ArrowRight: [1, 0], ArrowLeft: [-1, 0], Space: [0, -1]}}
+  run_latency_ms: {fn: latency, keys: {ArrowRight: [1, 0], ArrowLeft: [-1, 0]}}
+  jump_latency_ms: {fn: latency, keys: {Space: [0, -1]}}
+  input_response_rate: {fn: response_rate, keys: {ArrowRight: [1, 0], ArrowLeft: [-1, 0], Space: [0, -1]}}
+  progress_screens: {fn: progress, axis: x, from: 8500, to: 22000}
+  deaths: {fn: count, event: death}
+  goal_reached: {fn: seen, event: goal}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
+  feedback_motion: {fn: event_motion, events: [death, goal], window_ms: 600}

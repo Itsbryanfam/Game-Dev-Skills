@@ -1,0 +1,394 @@
+"""Experiment orchestration: plan -> build -> play -> judge -> analyze.
+
+Layout of an experiment's output directory (kept private until builds are in,
+because it maps opaque job ids to arms):
+
+  state/experiment.json   resolved spec, arm descriptions, registration check
+  state/jobs.json         one row per (cell, replicate, arm) with an opaque id
+  prompts/<job>.md        the exact builder prompt
+  builds/<job>/           the build
+  runs/<job>.json         runner result: status, time, tokens
+  plays/<job>/            capture, metrics.json, sheet.jpg, video.mp4
+  judge/                  blind packets, sessions, key, verdicts
+  human/                  human A/B session and picks
+  analysis/               results.json, results.md
+"""
+
+import concurrent.futures as cf
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from . import metrics as metrics_mod
+from . import media
+from .adapters import get_adapter
+from .arms import build_arms
+from .briefs import load_brief
+from .inputplan import compile_plan
+from .prompt import build_prompt
+from .util import EVALS_ROOT, now_iso, opaque_id, read_json, read_yaml, resolve, write_json
+
+BANNED = re.compile(
+    r"\b(eval\w*|tests?|testing|tested|judg\w*|experiment\w*|rubric\w*|scor\w*|compar\w*|benchmark\w*|candidate\w*|arena)\b",
+    re.I,
+)
+
+
+def blinding_violations(text: str) -> list[str]:
+    """Words a builder must never see (pstack Eval playbook)."""
+    return sorted({m.group(0).lower() for m in BANNED.finditer(text)})
+
+
+class Experiment:
+    def __init__(self, spec_path, out_dir):
+        self.spec_path = resolve(spec_path)
+        self.spec = read_yaml(self.spec_path)
+        self.out = Path(out_dir).resolve()
+        self.base = EVALS_ROOT
+        self.arms = build_arms(self.spec, self.base)
+        self.cells = []
+        for c in self.spec["cells"]:
+            brief = load_brief(c["brief"], self.base)
+            self.cells.append({**c, "brief_obj": brief, "brief_id": brief.id})
+
+    # ---------- state ----------
+    @property
+    def jobs_path(self):
+        return self.out / "state" / "jobs.json"
+
+    def jobs(self):
+        return read_json(self.jobs_path) if self.jobs_path.exists() else []
+
+    def save_jobs(self, jobs):
+        write_json(self.jobs_path, jobs)
+
+    def cell(self, job):
+        return self.cells[job["cell"]]
+
+    def seed_for(self, cell, replicate):
+        key = f"{self.spec['id']}|{cell['brief_id']}|{cell['engine']}|{replicate}"
+        return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16)
+
+    # ---------- plan ----------
+    def plan(self):
+        if self.jobs_path.exists():
+            return self.jobs()
+        jobs = []
+        delivery = self.spec.get("delivery", "inject")
+        for ci, cell in enumerate(self.cells):
+            adapter = get_adapter(cell["engine"])
+            arm_reps = {a["id"]: int(a.get("replicates", self.spec["replicates"])) for a in self.spec["arms"]}
+            for r in range(int(self.spec["replicates"])):
+                for arm_id, arm in self.arms.items():
+                    if r >= arm_reps[arm_id]:
+                        continue
+                    job = {
+                        "id": opaque_id(8),
+                        "cell": ci,
+                        "brief": cell["brief_id"],
+                        "engine": cell["engine"],
+                        "arm": arm_id,
+                        "replicate": r,
+                        "seed": self.seed_for(cell, r),
+                        "status": "planned",
+                    }
+                    if self.spec["builder"]["runner"] != "scripted":
+                        prompt = build_prompt(cell["brief_obj"], adapter, arm, delivery)
+                        bad = blinding_violations(prompt)
+                        if bad:
+                            raise SystemExit(f"blinding: builder prompt for arm {arm_id} contains {bad}")
+                        p = self.out / "prompts" / f"{job['id']}.md"
+                        p.parent.mkdir(parents=True, exist_ok=True)
+                        p.write_text(prompt)
+                    jobs.append(job)
+        # Interleave arms within each replicate so drift and load hit all arms alike.
+        jobs.sort(key=lambda j: (j["replicate"], j["cell"], hashlib.md5(j["id"].encode()).hexdigest()))
+        self.save_jobs(jobs)
+        write_json(
+            self.out / "state" / "experiment.json",
+            {
+                "spec": self.spec,
+                "spec_path": str(self.spec_path),
+                "arms": {k: v.describe() for k, v in self.arms.items()},
+                "planned_at": now_iso(),
+            },
+        )
+        return jobs
+
+    # ---------- build ----------
+    def dispatch_external(self, dispatch_root):
+        from .runners.external import ExternalRunner
+
+        runner = ExternalRunner(dispatch_root, model=self.spec["builder"].get("model"))
+        jobs = self.jobs()
+        index = []
+        for j in jobs:
+            if j["status"] != "planned":
+                continue
+            prompt = (self.out / "prompts" / f"{j['id']}.md").read_text()
+            path = runner.dispatch(j["id"], prompt)
+            bad = blinding_violations(path.read_text().replace(str(Path(dispatch_root)), ""))
+            if bad:
+                raise SystemExit(f"blinding: dispatch text for {j['id']} contains {bad}")
+            j["status"] = "dispatched"
+            j["dispatched_at"] = now_iso()
+            index.append({"job": j["id"], "prompt": str(path)})
+        self.save_jobs(jobs)
+        return index
+
+    SEALED_WRAPPER = """{rule}
+
+{prompt}
+## Where to put it
+
+Your working folder is the repository checkout. Put the finished game in a folder named `game/` there; use /tmp for scratch.
+{hand_in}
+"""
+
+    def dispatch_sealed(self, repo=None):
+        """Sealed builders (harness/sealed.py): the prompt is given inline and
+        kept only in this run folder; the game comes back on a branch named
+        for the job. Records the first dispatch in the registry.
+
+        Order (ship rule v4, isolation): every first attempt is dispatched
+        together; every hand-in is collected, verified and its branch deleted;
+        only then do replacements start, so no replacement can fetch an
+        earlier hand-in. A replacement round refuses to start while any
+        earlier hand-in branch of this batch still exists."""
+        from . import registry, sealed
+
+        registry.mark_dispatched(self.spec_path)
+        jobs = self.jobs()
+        earlier = {a["branch"] for j in jobs for a in j.get("attempts", [])}
+        if earlier:
+            if repo is None:
+                raise SystemExit("a replacement round needs repo= to check that earlier hand-ins are deleted")
+            left = earlier & sealed.remote_branches(repo)
+            if left:
+                raise SystemExit(f"earlier hand-in branches still exist: {sorted(left)}; collect and delete them first")
+        out = []
+        for j in jobs:
+            if j["status"] not in ("planned", "replace"):
+                continue
+            branch = sealed.new_branch()
+            text = self.SEALED_WRAPPER.format(rule=sealed.RULE, prompt=(self.out / "prompts" / f"{j['id']}.md").read_text().rstrip() + "\n",
+                                              hand_in=sealed.hand_in(branch, "the `game/` folder"))
+            bad = blinding_violations(text)
+            if bad:
+                raise SystemExit(f"blinding: sealed prompt for {j['id']} contains {bad}")
+            j.setdefault("attempts", []).append({"branch": branch, "at": now_iso()})
+            j["status"] = "dispatched"
+            (self.out / "sealed").mkdir(parents=True, exist_ok=True)
+            (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").write_text(text)
+            out.append({"job": j["id"], "branch": branch, "prompt": text, "model": self.cell(j).get("model") or self.spec["builder"].get("model")})
+        self.save_jobs(jobs)
+        return out
+
+    def collect_sealed(self, repo):
+        """Copy each hand-in, verify it, and delete its branch at once."""
+        from . import sealed
+
+        jobs = self.jobs()
+        got = []
+        for j in jobs:
+            if j["status"] != "dispatched":
+                continue
+            attempt = j["attempts"][-1]
+            dest = self.out / "builds" / j["id"]
+            landing = self.out / "handed-in" / j["id"] / str(len(j["attempts"]))
+            try:
+                files, verified = sealed.collect_and_delete(attempt["branch"], ["game/"], landing, repo)
+            except subprocess.CalledProcessError:
+                continue
+            if not files or not verified:
+                attempt["collect_problem"] = "no game/ folder" if not files else "copy did not match the branch"
+                continue
+            attempt["collected_at"] = now_iso()
+            attempt["branch_deleted"] = True
+            if dest.exists():
+                shutil.rmtree(dest)
+            shutil.copytree(landing / "game", dest)
+            j["status"] = "built"
+            got.append(j["id"])
+        self.save_jobs(jobs)
+        return got
+
+    def record_exclusion(self, job_id, found, max_attempts=3):
+        """Apply the exclusion rule's verdict on a job's latest attempt: an
+        excluded build is set aside (kept for audit) and the job goes back
+        for a fresh builder, at most twice; then it counts as a failed build."""
+        jobs = self.jobs()
+        j = next(x for x in jobs if x["id"] == job_id)
+        attempt = j["attempts"][-1]
+        attempt["excluded"] = bool(found)
+        attempt["exclusion_reasons"] = found
+        if found:
+            dest = self.out / "builds" / j["id"]
+            if dest.exists():
+                (self.out / "excluded").mkdir(parents=True, exist_ok=True)
+                shutil.move(str(dest), str(self.out / "excluded" / f"{j['id']}-{len(j['attempts'])}"))
+            j["status"] = "replace" if len(j["attempts"]) < max_attempts else "build_failed"
+        self.save_jobs(jobs)
+        return j["status"]
+
+    def exclusions_by_arm(self):
+        rows = {}
+        for j in self.jobs():
+            for a in j.get("attempts", []):
+                r = rows.setdefault(j["arm"], {"runs": 0, "excluded": 0, "decided": 0})
+                r["runs"] += 1
+                r["excluded"] += int(bool(a.get("excluded")))
+                r["decided"] += int("excluded" in a)
+        return rows
+
+    def collect_external(self, dispatch_root):
+        from .runners.external import ExternalRunner
+
+        runner = ExternalRunner(dispatch_root)
+        jobs = self.jobs()
+        got = 0
+        for j in jobs:
+            if j["status"] != "dispatched":
+                continue
+            res = runner.poll(j["id"], self.out / "builds" / j["id"])
+            if res.status == "ok":
+                j["status"] = "built"
+                write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+                got += 1
+        self.save_jobs(jobs)
+        return got
+
+    def build_scripted(self):
+        from .runners.scripted import ScriptedRunner
+
+        runner = ScriptedRunner()
+        jobs = self.jobs()
+        arm_specs = {a["id"]: a for a in self.spec["arms"]}
+        for j in jobs:
+            if j["status"] != "planned":
+                continue
+            cell = self.cell(j)
+            spec = arm_specs[j["arm"]]
+            src = arm_specs.get(spec.get("same_as")) if spec.get("same_as") else spec
+            settings = dict(src.get("fixture_config", {}))
+            res = runner.build(resolve(cell["fixture"], self.base), self.out / "builds" / j["id"], settings, j["seed"] % 100000)
+            write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+            j["status"] = "built"
+        self.save_jobs(jobs)
+
+    def build_cli(self, workers=2, timeout_s=2400):
+        from .runners.cli import get_cli_runner
+
+        bspec = self.spec["builder"]
+        runner = get_cli_runner(bspec["runner"], bspec.get("model"))
+        delivery = self.spec.get("delivery", "inject")
+        jobs = self.jobs()
+
+        def one(j):
+            ws = self.out / "workspaces" / j["id"]
+            if ws.exists():
+                shutil.rmtree(ws)
+            ws.mkdir(parents=True)
+            if delivery == "installed":
+                runner.install_skills(ws, self.arms[j["arm"]].skills)
+            prompt = (self.out / "prompts" / f"{j['id']}.md").read_text()
+            prompt += "\nPut the finished game in the current folder.\n"
+            res = runner.run(prompt, ws, timeout_s=timeout_s)
+            dest = self.out / "builds" / j["id"]
+            if dest.exists():
+                shutil.rmtree(dest)
+            shutil.copytree(ws, dest, ignore=shutil.ignore_patterns(".claude", ".cursor", ".codex", ".gemini", "node_modules", ".git"))
+            write_json(self.out / "runs" / f"{j['id']}.json", res.to_dict())
+            return j["id"], res.status
+
+        todo = [j for j in jobs if j["status"] == "planned"]
+        with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+            for jid, status in ex.map(one, todo):
+                for j in jobs:
+                    if j["id"] == jid:
+                        j["status"] = "built" if status == "ok" else f"build_{status}"
+                self.save_jobs(jobs)
+
+    def blank_unbuilt(self):
+        """Builds that failed or never arrived get the blank recording judges see
+        in their place (intention to treat), so judging covers every planned
+        pair. Returns their job ids."""
+        made = []
+        for j in self.jobs():
+            sheet = self.out / "plays" / j["id"] / "sheet.jpg"
+            if j["status"] in ("built", "played") or sheet.exists():
+                continue
+            sheet.parent.mkdir(parents=True, exist_ok=True)
+            media.blank_sheet(sheet, "No game: the build failed or never arrived.")
+            made.append(j["id"])
+        return made
+
+    # ---------- play ----------
+    def _finished(self, job_id):
+        p = self.out / "plays" / job_id / "play.json"
+        return p.exists() and "play_wall_s" in read_json(p)
+
+    def _mark_played(self, job_id):
+        jobs = self.jobs()
+        for j in jobs:
+            if j["id"] == job_id:
+                j["status"] = "played"
+        self.save_jobs(jobs)
+
+    def play(self, workers=3, only=None):
+        jobs = self.jobs()
+        todo = []
+        for j in jobs:
+            if j["status"] != "built" or (only is not None and j["id"] not in only):
+                continue
+            if only is None and self._finished(j["id"]):
+                self._mark_played(j["id"])  # finished before an interruption
+                continue
+            todo.append(j)
+        args = [(str(self.spec_path), str(self.out), j) for j in todo]
+        results = {}
+        if workers <= 1:
+            for a in args:
+                jid, summary = _play_one(a)
+                results[jid] = summary
+                self._mark_played(jid)
+        else:
+            import multiprocessing as mp
+
+            with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn")) as ex:
+                futures = [ex.submit(_play_one, a) for a in args]
+                for fut in cf.as_completed(futures):
+                    jid, summary = fut.result()
+                    results[jid] = summary
+                    self._mark_played(jid)
+        return results
+
+
+def _play_one(args):
+    spec_path, out, job = args
+    exp = Experiment(spec_path, out)
+    cell = exp.cell(job)
+    brief = cell["brief_obj"]
+    adapter = get_adapter(job["engine"])
+    compiled = compile_plan(brief.input_plan, seed=f"{brief.id}|{job['replicate']}|{job['seed']}")
+    play_dir = exp.out / "plays" / job["id"]
+    t0 = time.time()
+    summary = adapter.play(exp.out / "builds" / job["id"], brief, compiled, play_dir, seed=job["seed"])
+    summary["play_wall_s"] = round(time.time() - t0, 1)
+    m = metrics_mod.compute(play_dir, brief, compiled) if (play_dir / "events.jsonl").exists() or (play_dir / "frames.jsonl").exists() else {"launch_ok": 0.0}
+    if not (play_dir / "metrics.json").exists():
+        write_json(play_dir / "metrics.json", m)
+    events, _tel = metrics_mod.load_capture(play_dir)
+    probes, moments = metrics_mod.sheet_moments(play_dir, brief, compiled)
+    if media.frames_meta(play_dir):
+        media.make_sheet(play_dir, events, compiled, probes, moments, play_dir / "sheet.jpg")
+        media.make_video(play_dir, events, compiled, play_dir / "video.mp4")
+    else:
+        media.blank_sheet(play_dir / "sheet.jpg", "The game did not start: no frames were captured.")
+    write_json(play_dir / "compiled_plan.json", compiled)
+    write_json(play_dir / "play.json", summary)
+    return job["id"], summary

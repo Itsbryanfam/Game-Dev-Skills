@@ -1,0 +1,78 @@
+# Generic game-development advice used to build same-length placebo skills.
+# Every item is sensible but non-specific: it should not carry the insight of any
+# real skill. Tags exclude topics that overlap the skill the placebo is matched
+# to (prediction.yaml: placebo.exclude_tags).
+headings:
+  - General practice
+  - Working method
+  - Code
+  - Finishing
+  - Planning
+  - Quality
+items:
+  - {tags: [process], text: "Read the whole request before starting, and keep it in mind while you work."}
+  - {tags: [process], text: "Make a short plan before writing code, then follow it."}
+  - {tags: [process], text: "Work in small steps and check each step before moving to the next."}
+  - {tags: [process], text: "When something is unclear, choose a reasonable option and note the choice."}
+  - {tags: [process], text: "Keep track of what is done and what is left."}
+  - {tags: [process], text: "Prefer simple solutions that you can finish over ambitious ones you cannot."}
+  - {tags: [process], text: "Re-read your work at the end with fresh eyes."}
+  - {tags: [process], text: "Do not leave placeholder code or TODO notes in the final result."}
+  - {tags: [scope], text: "Keep the scope of the project small enough to finish well."}
+  - {tags: [scope], text: "Build the core of the game first, then add extras if there is time."}
+  - {tags: [scope], text: "Cut features that do not serve the main idea of the game."}
+  - {tags: [scope], text: "Finish one thing properly before starting the next."}
+  - {tags: [code], text: "Organize the code into small functions with clear names."}
+  - {tags: [code], text: "Use consistent naming for files, variables and functions."}
+  - {tags: [code], text: "Keep related code together and unrelated code apart."}
+  - {tags: [code], text: "Avoid duplicated code; extract shared logic into a helper."}
+  - {tags: [code], text: "Write comments only where the purpose of the code is not obvious."}
+  - {tags: [code], text: "Keep constants in one place so they are easy to find and change."}
+  - {tags: [code], text: "Handle errors instead of ignoring them."}
+  - {tags: [code], text: "Avoid global state where a local variable will do."}
+  - {tags: [code], text: "Keep each file focused on one responsibility."}
+  - {tags: [code], text: "Remove code that is no longer used."}
+  - {tags: [code], text: "Prefer clear code over clever code."}
+  - {tags: [code], text: "Use the standard tools and conventions of the language you are writing."}
+  - {tags: [code], text: "Make the code easy for another developer to read and extend."}
+  - {tags: [code], text: "Check the documentation when you are unsure how an API behaves."}
+  - {tags: [checking], text: "Run the project after every significant change."}
+  - {tags: [checking], text: "Play the game from start to finish before calling it done."}
+  - {tags: [checking], text: "Check the browser console or engine output for errors and fix them."}
+  - {tags: [checking], text: "Try unusual sequences of actions to find bugs."}
+  - {tags: [checking], text: "Fix the cause of a bug rather than hiding its symptom."}
+  - {tags: [checking], text: "Make sure the project starts cleanly from a fresh checkout."}
+  - {tags: [checking], text: "Verify that every requirement in the request is met."}
+  - {tags: [performance], text: "Keep the game running smoothly on ordinary hardware."}
+  - {tags: [performance], text: "Avoid doing expensive work every frame when it is not needed."}
+  - {tags: [performance], text: "Clean up objects that are no longer needed."}
+  - {tags: [player], text: "Think about the game from the point of view of someone playing it for the first time."}
+  - {tags: [player], text: "Keep the rules of the game consistent."}
+  - {tags: [player], text: "Make sure the player can always tell what the goal is."}
+  - {tags: [player], text: "Respect the player's time."}
+  - {tags: [difficulty], text: "Make the game fair: losing should feel like the player's mistake."}
+  - {tags: [difficulty], text: "Let the difficulty grow gradually."}
+  - {tags: [difficulty], text: "Play through the difficulty yourself and adjust it if it feels wrong."}
+  - {tags: [controls], text: "Make sure the controls match what the request asks for."}
+  - {tags: [controls], text: "Keep the controls simple and consistent."}
+  - {tags: [ui], text: "Keep on-screen text short and readable."}
+  - {tags: [ui], text: "Use a consistent visual style across the game."}
+  - {tags: [ui], text: "Show the information the player needs, and no more."}
+  - {tags: [feedback], text: "Make sure the player can tell when something important happens."}
+  - {tags: [art], text: "Choose a small color palette and use it consistently."}
+  - {tags: [art], text: "Keep the art simple and coherent rather than detailed and inconsistent."}
+  - {tags: [audio], text: "If you add sound, keep it at a comfortable volume."}
+  - {tags: [finishing], text: "Leave the project in a state where it runs without extra setup."}
+  - {tags: [finishing], text: "Include a short note on how to run the game."}
+  - {tags: [finishing], text: "Spend the last part of the work polishing what exists rather than adding more."}
+  - {tags: [finishing], text: "Check that the game can be restarted without reloading."}
+  - {tags: [finishing], text: "Make sure the game does not crash when it ends."}
+  - {tags: [planning], text: "Decide what makes the game fun before deciding how to build it."}
+  - {tags: [planning], text: "Write down the main loop of the game in one sentence."}
+  - {tags: [planning], text: "List the objects in the game and what each one does."}
+  - {tags: [planning], text: "Decide on the screen size and layout early."}
+  - {tags: [quality], text: "Aim for a small game that works well over a large game that works badly."}
+  - {tags: [quality], text: "Be consistent: similar things should look and behave alike."}
+  - {tags: [quality], text: "Hold the work to the standard you would expect from a released game."}
+  - {tags: [quality], text: "Prefer fixing rough edges over adding new features."}
+  - {tags: [quality], text: "Keep the experience focused on one clear idea."}

@@ -1,0 +1,1106 @@
+{
+ "066289d2-1": {
+  "agent": "bc-d229b06d-fad6-565c-bf82-01066afbf448",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-7516d468-6faa",
+  "job": "066289d2",
+  "pushed": [
+   "cursor/w-7516d468-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "07bc250b-1": {
+  "agent": "bc-2b41d8ab-5d33-5d78-9231-713faea1e846",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-6cbc65b5-6faa",
+  "job": "07bc250b",
+  "pushed": [
+   "cursor/w-6cbc65b5-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "0af69e5b-1": {
+  "agent": "bc-fd4f757f-f2de-53dc-ad19-b33403bc530e",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-5ff0d797-6faa",
+  "job": "0af69e5b",
+  "pushed": [
+   "cursor/w-5ff0d797-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "0c9c7396-1": {
+  "agent": "bc-8fd240d4-a7d4-51dc-8784-4f58e9ed3a2c",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-b11759d2-6faa",
+  "job": "0c9c7396",
+  "pushed": [
+   "cursor/w-b11759d2-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "0eeda875-1": {
+  "agent": "bc-558c3e2f-3145-561c-af20-f22e43367db5",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-525e96df-6faa",
+  "job": "0eeda875",
+  "pushed": [
+   "cursor/w-525e96df-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "0f9f2698-1": {
+  "agent": "bc-98e7031e-04d8-5089-8524-0ccb32428dda",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-46ed62f5-6faa",
+  "job": "0f9f2698",
+  "pushed": [
+   "cursor/w-46ed62f5-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "1cdf4c81-1": {
+  "agent": "bc-dcef349d-12c6-5be4-8231-95cb5c102312",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-b0c506bb-6faa",
+  "job": "1cdf4c81",
+  "pushed": [
+   "cursor/w-b0c506bb-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "1e7f0402-1": {
+  "agent": "bc-3b413e9a-2b33-525b-851e-abdd0bc5624d",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-f8424514-6faa",
+  "job": "1e7f0402",
+  "pushed": [
+   "cursor/w-f8424514-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "2132bc74-1": {
+  "agent": "bc-6b9b8ef0-a74d-5510-ab30-8bd4fd76302a",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-eb1b3d3d-6faa",
+  "job": "2132bc74",
+  "pushed": [
+   "cursor/w-eb1b3d3d-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "22b5d9c9-1": {
+  "agent": "bc-60ce2a9c-cc21-56cf-8015-cc76be8660a3",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-326c89a9-6faa",
+  "job": "22b5d9c9",
+  "pushed": [
+   "cursor/w-326c89a9-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "2438f2b8-1": {
+  "agent": "bc-58ae91e5-dd41-5e5b-b574-e65f30874c53",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-d4c08320-6faa",
+  "job": "2438f2b8",
+  "pushed": [
+   "cursor/w-d4c08320-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "26c97045-1": {
+  "agent": "bc-b9c23a92-304e-5a3e-bfff-3175e10e9601",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-9c8567b1-6faa",
+  "job": "26c97045",
+  "pushed": [
+   "cursor/w-9c8567b1-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "26f5ba70-1": {
+  "agent": "bc-8603a066-ac64-5edf-b46e-41be893fbdb4",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-069ec911-6faa",
+  "job": "26f5ba70",
+  "pushed": [
+   "cursor/w-069ec911-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "27c39424-1": {
+  "agent": "bc-192b6496-4909-5c29-912e-d41c339f7d1a",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-369bd1eb-6faa",
+  "job": "27c39424",
+  "pushed": [
+   "cursor/w-369bd1eb-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "2de8586c-1": {
+  "agent": "bc-7b0f7fc1-df07-5e94-842b-3f43793b6b2a",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-3387b0ba-6faa",
+  "job": "2de8586c",
+  "pushed": [
+   "cursor/w-3387b0ba-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "2e80aa0d-1": {
+  "agent": "bc-3bcf6976-b330-5cb2-8d31-3eea04e7f7c4",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-ff135152-6faa",
+  "job": "2e80aa0d",
+  "pushed": [
+   "cursor/w-ff135152-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "316667ae-1": {
+  "agent": "bc-377cea5c-2766-58a1-a37e-535b114e23a4",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-de3fb3c8-6faa",
+  "job": "316667ae",
+  "pushed": [
+   "cursor/w-de3fb3c8-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "324a19fb-1": {
+  "agent": "bc-8c0caf4f-2ca7-5621-b5c8-d2be9e3e9e7e",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-a2355de9-6faa",
+  "job": "324a19fb",
+  "pushed": [
+   "cursor/w-a2355de9-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "348fbf38-1": {
+  "agent": "bc-3e879a0f-76a4-53fe-b8d5-54029f2a5037",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-a41819ea-6faa",
+  "job": "348fbf38",
+  "pushed": [
+   "cursor/w-a41819ea-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "36b03f6b-1": {
+  "agent": "bc-9af3410e-3e20-5860-bf7d-a5b34d0231c2",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-55cd63cc-6faa",
+  "job": "36b03f6b",
+  "pushed": [
+   "cursor/w-55cd63cc-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "3a3d86bd-1": {
+  "agent": "bc-7104910c-01f0-58eb-a2c1-bcbae04b85ee",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-2be4809b-6faa",
+  "job": "3a3d86bd",
+  "pushed": [
+   "cursor/w-2be4809b-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "3eb9df90-1": {
+  "agent": "bc-1eb1f9bd-d846-5368-9302-bb292aac591a",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-1d991f23-6faa",
+  "job": "3eb9df90",
+  "pushed": [
+   "cursor/w-1d991f23-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "40712586-1": {
+  "agent": "bc-f073af83-bb2e-5cb9-9aa3-23ee4a3187de",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-fd45be21-6faa",
+  "job": "40712586",
+  "pushed": [
+   "cursor/w-fd45be21-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "46a110be-1": {
+  "agent": "bc-5a6ccc0c-754e-5be5-8af7-313fdbb70380",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-1aa11687-6faa",
+  "job": "46a110be",
+  "pushed": [
+   "cursor/w-1aa11687-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "4dcb99e2-1": {
+  "agent": "bc-18db46cf-5de5-5da7-bba5-8bd1aaa4e81e",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-4e790eaa-6faa",
+  "job": "4dcb99e2",
+  "pushed": [
+   "cursor/w-4e790eaa-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "502a217f-1": {
+  "agent": "bc-0800aef5-5629-5af4-9144-ed9a2941df6a",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-825ed124-6faa",
+  "job": "502a217f",
+  "pushed": [
+   "cursor/w-825ed124-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "50339dd7-1": {
+  "agent": "bc-04aa3d5f-cb59-58fe-a4cb-a31699f2e7aa",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-58f82f58-6faa",
+  "job": "50339dd7",
+  "pushed": [
+   "cursor/w-58f82f58-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "50652340-1": {
+  "agent": "bc-c8b0e63e-9bcb-5e00-b6c2-156e6196feed",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-6bf1530d-6faa",
+  "job": "50652340",
+  "pushed": [
+   "cursor/w-6bf1530d-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "546868ce-1": {
+  "agent": "bc-6788d259-9845-5fbb-9408-164779a0da8f",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-a142e9ab-6faa",
+  "job": "546868ce",
+  "pushed": [
+   "cursor/w-a142e9ab-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "55722503-1": {
+  "agent": "bc-49bfd5b1-c3d0-540f-a964-f71ce7f26cf9",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-bdd2fab0-6faa",
+  "job": "55722503",
+  "pushed": [
+   "cursor/w-bdd2fab0-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "55850b85-1": {
+  "agent": "bc-a571708d-3a51-5e8d-9ca8-502e960332dd",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-8a2d2702-6faa",
+  "job": "55850b85",
+  "pushed": [
+   "cursor/w-8a2d2702-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "567a6046-1": {
+  "agent": "bc-60714088-e42f-5bbc-8b12-f47346e6b9f0",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-b15c1890-6faa",
+  "job": "567a6046",
+  "pushed": [
+   "cursor/w-b15c1890-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "593a3d95-1": {
+  "agent": "bc-989edf5f-ffeb-5f86-a878-9df5d7b2834a",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-d371fa69-6faa",
+  "job": "593a3d95",
+  "pushed": [
+   "cursor/w-d371fa69-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "5c8a542e-1": {
+  "agent": "bc-9a06ff8d-0a66-54b8-9168-76f5d46b2b25",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-f31d17a3-6faa",
+  "job": "5c8a542e",
+  "pushed": [
+   "cursor/w-f31d17a3-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "5ce30451-1": {
+  "agent": "bc-6b2d0642-a5ae-5e8d-b140-d7c9285eaa4b",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-ecddcddf-6faa",
+  "job": "5ce30451",
+  "pushed": [
+   "cursor/w-ecddcddf-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "5fe1b4d1-1": {
+  "agent": "bc-a585d7b9-30ad-5a89-b1d8-59ff613edfb8",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-9761349b-6faa",
+  "job": "5fe1b4d1",
+  "pushed": [
+   "cursor/w-9761349b-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "665f3209-1": {
+  "agent": "bc-7ffda2c5-acc2-578b-ad7f-4b5603ef03c6",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-91cc08e1-6faa",
+  "job": "665f3209",
+  "pushed": [
+   "cursor/w-91cc08e1-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "6838a880-1": {
+  "agent": "bc-931dec46-932d-5c10-a0a4-c8608a290bae",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-dfc6df76-6faa",
+  "job": "6838a880",
+  "pushed": [
+   "cursor/w-dfc6df76-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "69ad94a8-1": {
+  "agent": "bc-cea03e37-dcc4-58b4-abe6-312c90425672",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-d5ffb532-6faa",
+  "job": "69ad94a8",
+  "pushed": [
+   "cursor/w-d5ffb532-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "6fd9f264-1": {
+  "agent": "bc-73b151f3-8e3b-5783-9c38-43c5dd64c542",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-ff65ab03-6faa",
+  "job": "6fd9f264",
+  "pushed": [
+   "cursor/w-ff65ab03-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "72e14e5a-1": {
+  "agent": "bc-7dde79c3-1c39-56e7-a21c-82cce5241015",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-8509e143-6faa",
+  "job": "72e14e5a",
+  "pushed": [
+   "cursor/w-8509e143-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "75f4918c-1": {
+  "agent": "bc-8a46dda6-c168-5b4f-a69a-b09a64f9edfd",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-41e2956c-6faa",
+  "job": "75f4918c",
+  "pushed": [
+   "cursor/w-41e2956c-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "784b467d-1": {
+  "agent": "bc-e6c9b56c-eb03-5461-8157-0e0cd1218f3d",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-954f101c-6faa",
+  "job": "784b467d",
+  "pushed": [
+   "cursor/w-954f101c-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "7c084a73-1": {
+  "agent": "bc-896a1331-d6f6-5dfa-bda1-6ce65656e730",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-7e1de65f-6faa",
+  "job": "7c084a73",
+  "pushed": [
+   "cursor/w-7e1de65f-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "810e6dac-1": {
+  "agent": "bc-dce116b0-216e-5edc-9018-937750cc4aeb",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-fbc3b174-6faa",
+  "job": "810e6dac",
+  "pushed": [
+   "cursor/w-fbc3b174-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "85168db0-1": {
+  "agent": "bc-6323e8cb-5304-5ad6-b3bb-c01b8aeda257",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-7fd3a726-6faa",
+  "job": "85168db0",
+  "pushed": [
+   "cursor/w-7fd3a726-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "874f5853-1": {
+  "agent": "bc-cc2525d5-9227-5f34-81bf-dc7b0b12a720",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-2016ccbc-6faa",
+  "job": "874f5853",
+  "pushed": [
+   "cursor/w-2016ccbc-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "89769469-1": {
+  "agent": "bc-5889c173-e2ae-5348-ac33-8adb7ae7cc32",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-fd5a1867-6faa",
+  "job": "89769469",
+  "pushed": [
+   "cursor/w-fd5a1867-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "89b2f1ed-1": {
+  "agent": "bc-2fda7623-5b40-5ce8-9a85-8d040f83f12b",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-b069808f-6faa",
+  "job": "89b2f1ed",
+  "pushed": [
+   "cursor/w-b069808f-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "8a03fdde-1": {
+  "agent": "bc-e634ebb0-cfd6-59d6-a5aa-5607d7b216b2",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-e4fbd577-6faa",
+  "job": "8a03fdde",
+  "pushed": [
+   "cursor/w-e4fbd577-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "8a3d4470-1": {
+  "agent": "bc-40ebf5c3-79a8-501d-ae90-0c00a0dc2ba7",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-44899214-6faa",
+  "job": "8a3d4470",
+  "pushed": [
+   "cursor/w-44899214-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "8aee03f2-1": {
+  "agent": "bc-e6f99393-df3c-5ea3-bed3-de1b15dc01e1",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-05301c09-6faa",
+  "job": "8aee03f2",
+  "pushed": [
+   "cursor/w-05301c09-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "8bf18446-1": {
+  "agent": "bc-3e51ac2b-fe52-5895-9cd5-8727e943aaa9",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-8c305653-6faa",
+  "job": "8bf18446",
+  "pushed": [
+   "cursor/w-8c305653-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "93901977-1": {
+  "agent": "bc-bcaf73bf-c99e-55cd-b784-f32fb44c45c5",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-698581fe-6faa",
+  "job": "93901977",
+  "pushed": [
+   "cursor/w-698581fe-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "94655c9f-1": {
+  "agent": "bc-cb318465-b8f5-5052-a8a1-1788a99151eb",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-fdaef95c-6faa",
+  "job": "94655c9f",
+  "pushed": [
+   "cursor/w-fdaef95c-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "94d3ff84-1": {
+  "agent": "bc-20c194cf-f0f7-5e04-b46a-3302f40cc890",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-2ac9a7a2-6faa",
+  "job": "94d3ff84",
+  "pushed": [
+   "cursor/w-2ac9a7a2-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "99ad3f6e-1": {
+  "agent": "bc-995493a4-fae3-5265-9615-7729356c49c6",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-111cad58-6faa",
+  "job": "99ad3f6e",
+  "pushed": [
+   "cursor/w-111cad58-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "a1e4f4a8-1": {
+  "agent": "bc-6ef48f23-c708-516f-b234-ea9ab7e192f9",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-8a1d754c-6faa",
+  "job": "a1e4f4a8",
+  "pushed": [
+   "cursor/w-8a1d754c-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "ab2b84d7-1": {
+  "agent": "bc-da9c5697-1ee8-50d7-8069-14fa3100a531",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-7092ef04-6faa",
+  "job": "ab2b84d7",
+  "pushed": [
+   "cursor/w-7092ef04-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "afd92bc7-1": {
+  "agent": "bc-2df10d7d-39ad-58aa-ba2d-cfd24841049b",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-9f095371-6faa",
+  "job": "afd92bc7",
+  "pushed": [
+   "cursor/w-9f095371-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b369322e-1": {
+  "agent": "bc-1fdf5441-5da8-5e79-8b43-45d99f9c3efc",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-de8ae2e8-6faa",
+  "job": "b369322e",
+  "pushed": [
+   "cursor/w-de8ae2e8-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b714116e-1": {
+  "agent": "bc-9ac2b568-8e60-5986-8e59-043dea2bc0f1",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-ee0945a2-6faa",
+  "job": "b714116e",
+  "pushed": [
+   "cursor/w-ee0945a2-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b772f7e8-1": {
+  "agent": "bc-f79d1d5c-85b2-5c5c-90d5-f94e5dde954c",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-d267712d-6faa",
+  "job": "b772f7e8",
+  "pushed": [
+   "cursor/w-d267712d-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b830def2-1": {
+  "agent": "bc-ef49179f-958b-58df-b05d-f06436f33877",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-3da15f09-6faa",
+  "job": "b830def2",
+  "pushed": [
+   "cursor/w-3da15f09-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b902f007-1": {
+  "agent": "bc-2ea7b50d-4d7e-586e-9f10-bb5daffe2f89",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-88218370-6faa",
+  "job": "b902f007",
+  "pushed": [
+   "cursor/w-88218370-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "b9d13820-1": {
+  "agent": "bc-3ad45537-e129-5d5f-9126-84ac13869d1f",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-0f52870b-6faa",
+  "job": "b9d13820",
+  "pushed": [
+   "cursor/w-0f52870b-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "bd0682b4-1": {
+  "agent": "bc-880f97f2-f82f-5941-878a-186cb4cdc4e0",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-acfe821d-6faa",
+  "job": "bd0682b4",
+  "pushed": [
+   "cursor/w-acfe821d-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "bdb2013d-1": {
+  "agent": "bc-eab4a356-f9ae-523d-b643-28a56cc63810",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-96c83690-6faa",
+  "job": "bdb2013d",
+  "pushed": [
+   "cursor/w-96c83690-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "c0df566a-1": {
+  "agent": "bc-62390b7f-5dbf-57fa-bf21-2fbf528adc13",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-c20b4194-6faa",
+  "job": "c0df566a",
+  "pushed": [
+   "cursor/w-c20b4194-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "c57ac664-1": {
+  "agent": "bc-ad3eeb4f-9019-50ad-b8d7-f53a08a5284f",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-4d0e6594-6faa",
+  "job": "c57ac664",
+  "pushed": [
+   "cursor/w-4d0e6594-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "c6c033a7-1": {
+  "agent": "bc-41b3c668-804e-5d6f-bc26-a13d9eebb64f",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-3dd56f80-6faa",
+  "job": "c6c033a7",
+  "pushed": [
+   "cursor/w-3dd56f80-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "c7df8066-1": {
+  "agent": "bc-9ea68dc2-4f59-54fd-8a8b-3ae35e4fac2f",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-7e4b40e5-6faa",
+  "job": "c7df8066",
+  "pushed": [
+   "cursor/w-7e4b40e5-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "ca7692a9-1": {
+  "agent": "bc-f89219a3-f0ab-5843-9d2d-d82049e25828",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-613a0996-6faa",
+  "job": "ca7692a9",
+  "pushed": [
+   "cursor/w-613a0996-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "ce589778-1": {
+  "agent": "bc-c97c1a31-cd12-55d0-9d46-47a5e6f4ac06",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-0a9be640-6faa",
+  "job": "ce589778",
+  "pushed": [
+   "cursor/w-0a9be640-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "ceb1e7e2-1": {
+  "agent": "bc-a857e58f-3a76-545d-ade0-739c959da5d3",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-8ce04ffb-6faa",
+  "job": "ceb1e7e2",
+  "pushed": [
+   "cursor/w-8ce04ffb-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "d2a2e658-1": {
+  "agent": "bc-1f5305cb-ce98-56e7-a9d7-b699ea77f706",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-7f1e137f-6faa",
+  "job": "d2a2e658",
+  "pushed": [
+   "cursor/w-7f1e137f-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "d35f7fb3-1": {
+  "agent": "bc-4e241f8d-b9df-574c-b23d-79f3640e1ec5",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-e6666e70-6faa",
+  "job": "d35f7fb3",
+  "pushed": [
+   "cursor/w-e6666e70-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "d4c95dd7-1": {
+  "agent": "bc-42efdb4c-7dcd-55a0-b230-c086aec94948",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-8207649b-6faa",
+  "job": "d4c95dd7",
+  "pushed": [
+   "cursor/w-8207649b-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "d5475584-1": {
+  "agent": "bc-b609960f-abba-52ed-96d2-02ff212e7429",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-318aa49f-6faa",
+  "job": "d5475584",
+  "pushed": [
+   "cursor/w-318aa49f-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "d71198b9-1": {
+  "agent": "bc-28d219dd-8cb2-543f-b95a-6578d7fb38db",
+  "arm": "none_twin",
+  "attempt": 1,
+  "branch": "cursor/w-c8d142c7-6faa",
+  "job": "d71198b9",
+  "pushed": [
+   "cursor/w-c8d142c7-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "dd9af8d7-1": {
+  "agent": "bc-f4f81fb4-8fb2-5177-818f-896cc6b274c2",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-cd79542e-6faa",
+  "job": "dd9af8d7",
+  "pushed": [
+   "cursor/w-cd79542e-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "dea074ea-1": {
+  "agent": "bc-b390f00b-eb83-5aa6-8a23-b3a387b4e307",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-5fac43c0-6faa",
+  "job": "dea074ea",
+  "pushed": [
+   "cursor/w-5fac43c0-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "df6276cc-1": {
+  "agent": "bc-71cf4359-0ad0-5c2e-ac51-21d88e2ed56c",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-772b0f42-6faa",
+  "job": "df6276cc",
+  "pushed": [
+   "cursor/w-772b0f42-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "dfc1d0a3-1": {
+  "agent": "bc-1f683fa3-4dd5-5f20-a011-86a79359bb3f",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-d91f06e8-6faa",
+  "job": "dfc1d0a3",
+  "pushed": [
+   "cursor/w-d91f06e8-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "e01a3190-1": {
+  "agent": "bc-64e5c8a7-bee6-5d94-904c-28af5b2eec26",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-ff42cc78-6faa",
+  "job": "e01a3190",
+  "pushed": [
+   "cursor/w-ff42cc78-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "ee41c1e4-1": {
+  "agent": "bc-dafc2d2b-b3c9-5623-8df9-c136501fa9ae",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-fe9f844c-6faa",
+  "job": "ee41c1e4",
+  "pushed": [
+   "cursor/w-fe9f844c-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "f38c168f-1": {
+  "agent": "bc-36c99360-54ae-5173-8d25-18b1bfebe33b",
+  "arm": "harmful",
+  "attempt": 1,
+  "branch": "cursor/w-aba0e1b9-6faa",
+  "job": "f38c168f",
+  "pushed": [
+   "cursor/w-aba0e1b9-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "f5533d5c-1": {
+  "agent": "bc-7a697a0d-49f3-55dd-a808-2df140f6b190",
+  "arm": "helpful",
+  "attempt": 1,
+  "branch": "cursor/w-5ec88024-6faa",
+  "job": "f5533d5c",
+  "pushed": [
+   "cursor/w-5ec88024-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "f6d600ee-1": {
+  "agent": "bc-9e2f083c-8c02-5a2d-a8d8-07d17a32f6ec",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-58ea644d-6faa",
+  "job": "f6d600ee",
+  "pushed": [
+   "cursor/w-58ea644d-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "f73a7455-1": {
+  "agent": "bc-97b1ae0c-16c7-5549-a4aa-3abf81d9437a",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-0c2a8581-6faa",
+  "job": "f73a7455",
+  "pushed": [
+   "cursor/w-0c2a8581-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "f84c5e17-1": {
+  "agent": "bc-a5038c8b-29b7-5933-b0e9-34de9cea309c",
+  "arm": "placebo",
+  "attempt": 1,
+  "branch": "cursor/w-0e760f33-6faa",
+  "job": "f84c5e17",
+  "pushed": [
+   "cursor/w-0e760f33-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ },
+ "fc44a555-1": {
+  "agent": "bc-23007fbd-3135-5d6c-893b-b48b16cd6c86",
+  "arm": "none",
+  "attempt": 1,
+  "branch": "cursor/w-d4a40d1e-6faa",
+  "job": "fc44a555",
+  "pushed": [
+   "cursor/w-d4a40d1e-6faa"
+  ],
+  "quotes_present": true,
+  "violations": []
+ }
+}

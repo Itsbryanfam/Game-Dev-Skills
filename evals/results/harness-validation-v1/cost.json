@@ -1,0 +1,81 @@
+{
+ "note": "Cursor cloud agents expose no token counts; minutes and turns are measured, tokens are visible-output estimates.",
+ "build": {
+  "model": "claude-sonnet-5-6 (medium)",
+  "median_minutes_by_arm": {
+   "none": 1.4,
+   "none_twin": 1.4,
+   "harmful": 1.6,
+   "helpful": 1.8,
+   "placebo": 2.5
+  },
+  "median_turns": "17-28",
+  "visible_output_tokens": "3.9k-6.7k"
+ },
+ "stage1_play_seconds_per_build": 75,
+ "player_session": {
+  "gemini-4-neon": {
+   "median_minutes": 5.4,
+   "median_turns": 81,
+   "median_screenshots": 26
+  },
+  "grok-4.7": {
+   "median_minutes": 2.5,
+   "median_turns": 110.5,
+   "median_screenshots": 23
+  },
+  "visible_output_tokens": "~4.5k"
+ },
+ "panel_session_12_pairs": {
+  "anthropic-xy-51a8": {
+   "agent": "bc-89fcdb9b-2b02-5d7a-a705-26d3ffa4ae88",
+   "model": "claude-sonnet-5-6",
+   "wall_min": 1.23,
+   "turns": 36,
+   "screenshots_opened": 16,
+   "est_output_tokens": 2383
+  },
+  "anthropic-yx-466c": {
+   "agent": "bc-949a6dc9-6e94-566d-9296-53080a7b39f8",
+   "model": "claude-sonnet-5-6",
+   "wall_min": 1.34,
+   "turns": 21,
+   "screenshots_opened": 4,
+   "est_output_tokens": 2136
+  },
+  "cursor-xy-8f6a": {
+   "agent": "bc-e526404f-075b-5935-9723-714d12eb3cf8",
+   "model": "composer-2.5-fast",
+   "wall_min": 1.56,
+   "turns": 34,
+   "screenshots_opened": 12,
+   "est_output_tokens": 974
+  },
+  "cursor-yx-066f": {
+   "agent": "bc-8ce8e817-83df-5637-a96f-57f986a6b6a0",
+   "model": "composer-2.5-fast",
+   "wall_min": 1.74,
+   "turns": 37,
+   "screenshots_opened": 10,
+   "est_output_tokens": 1513
+  }
+ },
+ "full_verdict_one_skill_own_batch": {
+  "builds": 288,
+  "plays": 288,
+  "player_sessions": 192,
+  "panel_judgments": 288,
+  "panel_sessions": 24,
+  "trigger_runs": 120,
+  "agent_hours": 22.5,
+  "machine_hours_play": 6,
+  "wall_hours_parallel": 2,
+  "visible_output_tokens": "~2.3M"
+ },
+ "full_verdict_per_skill_batch_of_4": {
+  "builds": 153,
+  "player_sessions": 102,
+  "panel_sessions": 15,
+  "agent_hours": 11
+ }
+}
