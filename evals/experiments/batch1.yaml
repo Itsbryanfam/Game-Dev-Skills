@@ -85,6 +85,30 @@ agent_play_setup: null  # none registered: no set-up can pass the held-out ratin
 builder_options:  # passed to CreateAgent as model_options; both at medium (ship rule v6)
   claude-sonnet-5-6: {reasoning_effort: medium}
   grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
+dispatch:
+  silence_minutes: 60  # a builder that says nothing this long after it starts is reported by its dispatcher
+  silence_minutes_by_arm: {playtest: 90}  # playtest's trial builds ran 34 to 53 minutes
+  steps: >
+    Each round, from evals/ on the orchestrator's machine. (1) `python -m
+    harness dispatch-sealed experiments/batch1.yaml --out runs/batch1 --repo ..
+    --round N` refuses while the store scan finds anything, makes and checks
+    each attempt's start branch, and writes the round's rows and its
+    dispatcher's instructions (harness/dispatcher.py), each row with its own
+    start branch, model options and silence limit. (2) A dispatcher on the
+    orchestrator's machine starts every row's builder from those instructions
+    and records the agents (`python -m harness agents`). (3) Within minutes of
+    each start, the orchestrator fetches the started builders' transcripts and
+    runs `python -m harness arrivals ... --fetch DIR --repo ..` (the
+    first-message check): a builder whose prompt didn't arrive exactly is
+    recorded for replacement, and its dispatcher stops it before it builds.
+    (4) The dispatcher sends each finished builder the follow-up for its
+    quotes, and reports any that says nothing for longer than its row's limit.
+    (5) `python -m harness collect-sealed` copies, verifies and deletes each
+    hand-in; the exclusion rule reads every transcript with its quotes; and
+    replacements start only once every hand-in branch of the round is gone.
+    (6) After every build is in and played, `python -m harness verdict
+    experiments/batch1.yaml --out runs/batch1 --text` gives both skills'
+    verdicts, each against none and its own placebo, the other's beside it.
 placebo_policy: v4
 # The generic-advice items with a reason added to each, so playtest's placebo
 # can reach playtest's length without new topics; earlier batches keep the
@@ -192,14 +216,15 @@ budget:  # Bryan's limit for testing both skills, Dec 31
 
 before_registration:  # harness work, each with the reviewer's yes where it defines a measure
   - "done: the six reads of the agent-play condition on both signal requests, read before focus first leaves (metrics before_away), and verdict.ordinary_play, which a skill whose agent play is left out must pass before its verdict"
-  - "the target check from this plan for a skill whose prediction leaves it to the harness owner (pause-when-away's says check: null)"
-  - "a skill verdict reads its own placebo arm and the shared none arm, and reports the other skill's verdict beside it"
+  - "done: the target check from this plan for a skill whose prediction leaves it to the harness owner (pause-when-away's says check: null), in verdict._target_failure"
+  - "done: a skill verdict reads its own placebo arm and the shared none arm, as verdicts.<arm>.against names them (verdict.comparison_arms), and `python -m harness verdict` without --skill gives both skills' verdicts, each with the other's beside it (verdict.skill_verdicts)"
   - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
-  - "the dispatchers' silence limit at 90 minutes for playtest's arm, whose builds ran 38 to 53 minutes in its trial"
+  - "done: the dispatchers' silence limit at 90 minutes for playtest's arm, in each dispatch row and the dispatchers' instructions (dispatch above, harness/dispatcher.py)"
   - "done: every arm's prompt says where Chrome and Godot are on PATH (exclusion.LOOKUP_RULE), as on the builders' machines"
   - "done: the skill files' route (delivery_route): a start branch for each attempt with exactly its arm's pinned files, checked before dispatch; hand-ins that must descend from it; the verdict refusing a build whose recorded hashes differ; replacements counted per arm and by cause under the exclusions' bound"
   - "done: the dispatch step refuses while the stores hold a path a lookup for a program or for a skill the batch delivers would match (isolation)"
-  - "the orchestrator's first-message check on every builder as it starts, stopping and replacing one whose prompt didn't arrive exactly (delivery_route)"
+  - "done: the orchestrator's first-message check on every builder as it starts, stopping and replacing one whose prompt didn't arrive exactly (`python -m harness arrivals`, Experiment.check_arrivals; dispatch.steps)"
+  - "done: a dry run of both verdicts through `python -m harness verdict` on made-up results for exactly this batch's arms, with a case that ships, one that doesn't, and two that give no verdict, and every arm's pair count checked (tests/test_batch1_dry_run.py)"
   - "done: placebos of each skill's length and shape, from a pool that gives each generic-advice item a reason, with 8 new items on topics the reviewer named: playtest's has a reference file for each of playtest's and a SKILL.md that points to them as playtest's does (2,258 of 2,271 tokens), pause-when-away's is 762 of 767. Both leave out the reviewer's 17 items (placebo/reviews.yaml)"
   - "done: both placebos pinned after the reviewer's reading at 251a211, with the approvals in placebo/reviews.yaml; playtest's are taken again only if its text changes"
 

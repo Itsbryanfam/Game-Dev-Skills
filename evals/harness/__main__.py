@@ -12,7 +12,13 @@
   judge-api EXP --out DIR --backend B --model M   run the judge through an API
   judge-collect EXP --out DIR   map verdicts back to comparisons
   human     EXP --out DIR --comparisons a,b [--serve]   human A/B session
-  verdict   EXP --out DIR --skill ARM [--look futility]   ship rule v4 for one skill
+  verdict   EXP --out DIR [--skill ARM] [--look futility] [--text]   every skill's verdict, or one skill's,
+                                each against the no-skill arm and its own placebo
+  dispatch-sealed EXP --out DIR --repo PATH --round N [--only IDS]   start branches, rows and
+                                the dispatcher's instructions for one round of sealed builders
+  agents    EXP --out DIR --map JSON   record which builder agent got which job
+  arrivals  EXP --out DIR --fetch DIR [--repo PATH]   the first-message check on started builders
+  collect-sealed EXP --out DIR --repo PATH   copy, verify and delete the hand-ins
   recompute EXP --out DIR       recompute every play's metrics from its stored capture
   analyze   EXP --out DIR       control verdicts (v3), effects, checks, results.md
   trigger   SKILL_DIR --runner R --model M --out DIR   firing test
@@ -53,7 +59,13 @@ def main(argv=None):
     ap.add_argument("--players", help="comma list of model:skill")
     ap.add_argument("--via", default="auto")
     ap.add_argument("--set")
-    ap.add_argument("--skill", help="skill arm id for `verdict`")
+    ap.add_argument("--skill", help="skill arm id for `verdict`; without it, every skill's verdict")
+    ap.add_argument("--text", action="store_true", help="`verdict` in words")
+    ap.add_argument("--repo", help="the repository checkout sealed agents' branches are pushed from")
+    ap.add_argument("--round", type=int, help="the dispatch round, for `dispatch-sealed`")
+    ap.add_argument("--only", help="comma list of job ids for `dispatch-sealed`")
+    ap.add_argument("--fetch", help="folder of fetched transcripts (<agent>/transcript.json), for `arrivals`")
+    ap.add_argument("--map", help="JSON {job: agent id}, for `agents`")
     ap.add_argument("--look", default="final", choices=["final", "futility"])
     ap.add_argument("--pilot", action="store_true", help="`analyze` a batch that can't give a verdict, labelled as a pilot")
     a = ap.parse_args(argv)
@@ -175,7 +187,24 @@ def main(argv=None):
     elif cmd == "verdict":
         from . import verdict
 
-        print(json.dumps(verdict.skill_verdict(exp, a.skill, look=a.look), indent=2, default=str))
+        res = verdict.skill_verdict(exp, a.skill, look=a.look) if a.skill else verdict.skill_verdicts(exp, look=a.look)
+        if a.text:
+            print("\n".join(verdict.render_skill_verdict(v) for v in ([res] if a.skill else res.values())))
+        else:
+            print(json.dumps(res, indent=2, default=str))
+    elif cmd == "dispatch-sealed":
+        from . import dispatcher
+
+        rows = exp.dispatch_sealed(a.repo, only=a.only.split(",") if a.only else None)
+        paths = dispatcher.write_round(exp, rows, a.round, a.target)
+        print(json.dumps({"jobs": len(rows), **{f"{k}_file": str(v) for k, v in paths.items()}}, indent=2))
+    elif cmd == "agents":
+        exp.record_agents(json.loads(a.map))
+        print("recorded")
+    elif cmd == "arrivals":
+        print(json.dumps(exp.check_arrivals(a.fetch, a.repo), indent=2))
+    elif cmd == "collect-sealed":
+        print(json.dumps({"collected": exp.collect_sealed(a.repo)}, indent=2))
     elif cmd == "recompute":
         from concurrent.futures import ProcessPoolExecutor
 

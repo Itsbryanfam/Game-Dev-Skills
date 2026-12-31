@@ -307,11 +307,60 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             (self.out / "sealed").mkdir(parents=True, exist_ok=True)
             (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").write_text(text)
             cell = self.cell(j)
+            model = cell.get("model") or self.spec["builder"].get("model")
             out.append({"job": j["id"], "branch": branch, "prompt": text,
                         "base_branch": starts[j["id"]]["start_branch"] if j["id"] in starts else sealed.WORKSPACE_BRANCH,
-                        "model": cell.get("model") or self.spec["builder"].get("model"),
-                        "reasoning": cell.get("reasoning") or self.spec["builder"].get("reasoning")})
+                        "model": model, "reasoning": cell.get("reasoning") or self.spec["builder"].get("reasoning"),
+                        "options": (self.spec.get("builder_options") or {}).get(model) or {},
+                        "silence_minutes": self.silence_minutes(j["arm"])})
         self.save_jobs(jobs)
+        return out
+
+    def silence_minutes(self, arm):
+        """How long a builder may say nothing after it starts before its
+        dispatcher reports it (dispatch.silence_minutes, by arm where a skill
+        makes builds longer)."""
+        d = self.spec.get("dispatch") or {}
+        return (d.get("silence_minutes_by_arm") or {}).get(arm, d.get("silence_minutes", 60))
+
+    def record_agents(self, mapping):
+        """The dispatcher's record of which builder agent got each job's latest attempt."""
+        jobs = self.jobs()
+        for j in jobs:
+            if j["id"] in mapping and j.get("attempts"):
+                j["attempts"][-1]["agent"] = mapping[j["id"]]
+        self.save_jobs(jobs)
+
+    def check_arrivals(self, fetch_dir, repo=None):
+        """The first-message check, run on every builder as soon as it starts:
+        its first message must be the sealed prompt it was sent, word for word
+        (sealed.prompt_arrived). One whose prompt didn't arrive is replaced
+        before it builds (record_replacement), and its dispatcher stops it.
+        fetch_dir holds <agent>/transcript.json for the started builders.
+        Returns {"arrived": [job], "stop": [{"job", "agent"}], "not_fetched": [job]}."""
+        from . import sealed
+
+        out = {"arrived": [], "stop": [], "not_fetched": []}
+        for j in self.jobs():
+            if j["status"] != "dispatched" or not j.get("attempts"):
+                continue
+            a = j["attempts"][-1]
+            t = Path(fetch_dir) / str(a.get("agent")) / "transcript.json"
+            if not a.get("agent") or not t.exists():
+                out["not_fetched"].append(j["id"])
+                continue
+            sent = (self.out / "sealed" / f"{j['id']}-{len(j['attempts'])}.md").read_text()
+            if sealed.prompt_arrived(read_json(t), sent):
+                out["arrived"].append(j["id"])
+            else:
+                out["stop"].append({"job": j["id"], "agent": a["agent"]})
+        jobs = self.jobs()
+        for j in jobs:
+            if j["id"] in out["arrived"]:
+                j["attempts"][-1]["arrived"] = True
+        self.save_jobs(jobs)
+        for s in out["stop"]:
+            self.record_replacement(s["job"], "prompt not delivered exactly", repo)
         return out
 
     def collect_sealed(self, repo):

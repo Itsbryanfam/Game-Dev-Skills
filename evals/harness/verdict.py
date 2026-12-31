@@ -655,6 +655,9 @@ def render_skill_verdict(v):
     couldn't measure or lost to the exclusion rule."""
     r = v.get("report") or {}
     lines = [f"{v['skill']}: {v['status']}."] + [f"- {x}" for x in v.get("reasons", [])]
+    for w in (v.get("beside") or {}).values():
+        ps = "; ".join(f"against {o}, p {p:.3f}" for o, p in (w.get("p_one_sided") or {}).items())
+        lines.append(f"- Beside it: {w['skill']} {w['status']}" + (f" ({ps})" if ps else "") + ".")
     for arm, m in (r.get("main") or {}).items():
         e = m["effect"]
         if e.get("n"):
@@ -732,8 +735,49 @@ def placebo_shape(exp, placebo_arm):
     return out
 
 
-def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="final", panel=None):
-    """Every clause of ship rule v4 for one skill. Refuses to give a verdict
+def comparison_arms(exp, skill_arm):
+    """The arms a skill's verdict reads: the no-skill arm and the skill's own
+    placebo, as the batch plan names them (verdicts.<arm>.against), or else
+    the one placebo arm made from that skill (placebo_of); a batch from before
+    placebo_of was recorded has one arm named "placebo". Returns (none arm,
+    placebo arm, problems)."""
+    name = exp.arms[skill_arm].skills[0].name
+    against = ((((getattr(exp, "spec", None) or {}).get("verdicts") or {}).get(skill_arm) or {}).get("against"))
+    placebos = [a for a, v in exp.arms.items() if v.kind == "placebo" and "twin_of" not in v.info]
+    own = [a for a in placebos if _placebo_of(exp, a) == name]
+    if against:
+        none_arm, placebo_arm = against
+        problems = [] if placebo_arm in own else [f"{placebo_arm}, which the plan names as {skill_arm}'s placebo, isn't a placebo of {name}"]
+        if getattr(exp.arms.get(none_arm), "kind", None) != "none":
+            problems.append(f"{none_arm}, which the plan names as {skill_arm}'s no-skill arm, isn't one")
+        return none_arm, placebo_arm, problems
+    if len(own) == 1:
+        return "none", own[0], []
+    if not own and placebos == ["placebo"] and not _placebo_of(exp, "placebo"):
+        return "none", "placebo", []
+    return "none", None, [f"{skill_arm} has {len(own)} placebo arms made from {name}, not one"]
+
+
+def _placebo_of(exp, arm):
+    return (exp.arms[arm].info or {}).get("placebo_of")
+
+
+def skill_verdicts(exp, look="final", panel=None):
+    """Every skill's verdict in a batch, each against the no-skill arm and its
+    own placebo, with the others' verdicts beside it (skills judged on the same
+    requests share the no-skill arm, so their verdicts move together)."""
+    arms = [a for a, v in exp.arms.items() if v.kind == "skill" and "twin_of" not in (v.info or {})]
+    out = {a: skill_verdict(exp, a, look=look, panel=panel) for a in arms}
+    for a, v in out.items():
+        v["beside"] = {b: {"skill": w["skill"], "status": w["status"],
+                           "p_one_sided": {o: m["p_one_sided"] for o, m in ((w.get("report") or {}).get("main") or {}).items()}}
+                       for b, w in out.items() if b != a}
+    return out
+
+
+def skill_verdict(exp, skill_arm, none_arm=None, placebo_arm=None, look="final", panel=None):
+    """Every clause of ship rule v4 for one skill, against the no-skill arm and
+    its own placebo (comparison_arms, unless named). Refuses to give a verdict
     without an untouched registration and a validated, independently approved
     target check."""
     from . import registry
@@ -743,6 +787,10 @@ def skill_verdict(exp, skill_arm, none_arm="none", placebo_arm="placebo", look="
     ok, why = registry.verdict_allowed(exp.spec_path)
     arm = exp.arms[skill_arm]
     skill = arm.skills[0]
+    if none_arm is None or placebo_arm is None:
+        found_none, found_placebo, problems = comparison_arms(exp, skill_arm)
+        none_arm, placebo_arm = none_arm or found_none, placebo_arm or found_placebo
+        why += problems
     tf = _target_failure(exp, skill_arm, skill)
     if not tf:
         why.append(f"{skill.name} has no registered target_failure")
