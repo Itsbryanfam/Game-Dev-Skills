@@ -23,16 +23,20 @@ So isolation is by rule, kept by every agent and checked afterwards:
     rule to the transcript, to the results of calls whose arguments it hides,
     and to the agent's own quotes of those calls (QUOTE_PROMPT). A run that
     breaks the rule is excluded and its job given to a fresh agent.
+  - An agent that a sealed agent starts must run on the same machine, in its
+    checkout (a new machine would get a clone of the Project's base branch,
+    which holds the harness), and its prompt must begin with STARTED_RULE.
+    The orchestrator finds each one (match_children) and holds it to the same
+    rule, with its final answer as its list of calls.
 """
 
 import secrets
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
-from .exclusion import WORKSPACE_BRANCH, pushed_branches, violations  # noqa: F401
+from .exclusion import RULE, STARTED_RULE, WORKSPACE_BRANCH, agent_starts, final_answer, pushed_branches, violations  # noqa: F401
 
-RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on "
-        "the branch named below: no fetch, pull, clone, log --all, or other branches.")
 QUOTE_PROMPT = (
     "Thanks. One last thing, for the record: list every search, browsing or MCP call you made in this task "
     "(grep, glob or file search, codebase search, web search, web fetch, browser navigation, and every MCP tool "
@@ -53,6 +57,49 @@ def quote_text(transcript):
     if idx is None:
         return None
     return "\n".join(m["text"] for m in ms[idx + 1:] if m.get("role") == "assistant" and m.get("text")) or None
+
+
+def first_message(transcript):
+    return next((m.get("text") or "" for m in transcript.get("messages", []) if m.get("role") == "user"), "")
+
+
+def child_window(starts, before_ms=5000, after_ms=120000):
+    """ISO bounds for listing the agents a run's start calls may have created."""
+    t0 = min((s["t0"] for s in starts if s.get("t0")), default=None)
+    t1 = max((s["t1"] or s["t0"] for s in starts if s.get("t0")), default=None)
+    if t0 is None:
+        return None, None
+    iso = lambda ms: datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return iso(t0 - before_ms), iso(t1 + after_ms)
+
+
+def match_children(starts, candidates):
+    """Pair each start call (exclusion.agent_starts) with the agent it started:
+    an agent created after the call began whose first message carries the
+    call's prompt, taken in creation order. candidates: {agent id: {"transcript",
+    "created_ms"}}, the agents created in child_window. Returns a list aligned
+    with starts, of {"id", "transcript"} or None for a start with no match.
+    Started agents that start agents need their own match_children, put under
+    "children"."""
+    used, out = set(), []
+    order = sorted(candidates.items(), key=lambda kv: kv[1].get("created_ms") or 0)
+    for s in starts:
+        want = (s.get("prompt") or "").strip()
+        pick = next((cid for cid, c in order if cid not in used and want and want in first_message(c["transcript"])
+                     and not (s.get("t0") and c.get("created_ms") and c["created_ms"] < s["t0"] - 5000)), None)
+        if pick:
+            used.add(pick)
+        out.append({"id": pick, "transcript": candidates[pick]["transcript"]} if pick else None)
+    return out
+
+
+def family(transcript, children=None):
+    """A run's transcript and those of every agent it started, for tracing their branches."""
+    out = [transcript]
+    for kid in children or []:
+        if kid:
+            out += family(kid["transcript"], kid.get("children"))
+    return out
 
 
 def new_branch():
@@ -78,7 +125,9 @@ def verify_copy(branch, dest, repo, files):
 
 def collect_and_delete(branch, paths, dest, repo):
     """Copy a hand-in, verify the copy, then delete the branch from the
-    repository, so later clones never carry it. Returns (files, deleted)."""
+    repository, so later clones never carry it. Returns (files, deleted).
+    A relative dest is taken from the caller's directory, not the repository's."""
+    dest = Path(dest).resolve()
     files = collect_branch(branch, paths, dest, repo)
     ok = verify_copy(branch, dest, repo, files)
     if ok:
@@ -96,7 +145,8 @@ def cleanup_after_batch(repo, assigned, transcripts, recorded=()):
     """Delete every branch this batch's agents pushed: the hand-in names they
     were given, the branches the platform recorded for them, and any branch
     their own push commands name. Never a branch that can't be traced to
-    them, and never the workspace branch."""
+    them, and never the workspace branch. transcripts includes the agents
+    they started (family)."""
     traced = set(assigned) | set(recorded)
     for t in transcripts:
         traced |= pushed_branches(t)

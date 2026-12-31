@@ -14,11 +14,12 @@ import subprocess
 from pathlib import Path
 
 from ..util import append_jsonl, write_json
-from .base import Adapter, events_text
+from .base import Adapter, events_text, state_text
 
 PROBE_DIR = Path(__file__).parent / "godot_probe"
 GODOT = os.environ.get("HARNESS_GODOT", "godot")
 ERROR_RE = re.compile(r"^(SCRIPT ERROR|ERROR|USER ERROR|USER SCRIPT ERROR):\s*(.*)")
+FOCUS_TOOLS = ("xdotool", "xmessage")
 
 
 def godot_version() -> str:
@@ -44,7 +45,7 @@ class GodotAdapter(Adapter):
 
     def hooks_text(self, brief) -> str:
         w, h = brief.viewport
-        return f"""## Telemetry hooks (required)
+        text = f"""## Telemetry hooks (required)
 
 Our replay and analytics tools read these hooks. Players never see them, and they must not change how the game plays.
 
@@ -53,6 +54,20 @@ Our replay and analytics tools read these hooks. Players never see them, and the
 3. Add the player's node to the group `player`.
 4. Print each of these events with `print("TELEMETRY " + JSON.stringify({{"e": "<name>", ...}}))`:
 {events_text(brief)}"""
+        n = 5
+        if brief.state or brief.buttons:
+            text += f"""
+{n}. Add one node to the group `game_state`."""
+            n += 1
+        if brief.state:
+            text += f"""
+{n}. Give that node a method `get_state()` returning the game's current state as a Dictionary of plain numbers, strings, booleans, Arrays and Dictionaries (no Vector2), with these keys:
+{state_text(brief)}"""
+            n += 1
+        if brief.buttons:
+            text += f"""
+{n}. {brief.buttons} Make buttons from Godot's Button nodes where you can; for any button you draw yourself, give the `game_state` node a method `get_buttons()` returning an Array of Dictionaries `{{"label", "x", "y", "w", "h"}}`, one per button on screen, with its rectangle in viewport pixels."""
+        return text
 
     def validate_build(self, build_dir: Path):
         root = find_project_root(build_dir)
@@ -60,7 +75,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
             return False, "project.godot not found"
         return True, str(root)
 
-    def _prepare(self, build_dir: Path, work: Path, compiled_plan: dict, seed=None) -> Path:
+    def _prepare(self, build_dir: Path, work: Path, compiled_plan: dict, seed=None, focus=False) -> Path:
         root = find_project_root(build_dir)
         proj = work / "project"
         if proj.exists():
@@ -71,6 +86,8 @@ Our replay and analytics tools read these hooks. Players never see them, and the
         shutil.copy(PROBE_DIR / "harness_probe.gd", hdir / "harness_probe.gd")
         plan = {
             "events": compiled_plan["events"],
+            "actions": compiled_plan.get("actions", []),
+            "focus": focus,
             "duration_ms": compiled_plan["duration_ms"],
             "fps": self.fps,
             "start_frame": self.start_frame,
@@ -101,9 +118,13 @@ Our replay and analytics tools read these hooks. Players never see them, and the
             summary.update({"launch_ok": False, "launch_error": msg})
             write_json(out_dir / "play.json", summary)
             return summary
+        tools = all(shutil.which(t) for t in FOCUS_TOOLS)
+        if not tools and any("focus" in a for a in compiled_plan.get("actions", [])):
+            raise RuntimeError("this plan moves window focus, which needs xdotool and xmessage on the machine that plays")
+        summary["focus_tools"] = tools
         work = out_dir / "_work"
         work.mkdir()
-        proj = self._prepare(build_dir, work, compiled_plan, seed)
+        proj = self._prepare(build_dir, work, compiled_plan, seed, focus=tools)
 
         imp = subprocess.run(
             [GODOT, "--headless", "--path", str(proj), "--import"],
@@ -149,6 +170,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
         last_t = None
         frame_t = {}
         n_harness = 0
+        repeats = 0
         for line in stdout.splitlines():
             if line.startswith("HARNESS "):
                 try:
@@ -169,6 +191,20 @@ Our replay and analytics tools read these hooks. Players never see them, and the
                     append_jsonl(ev_path, {"k": "pos", "t": t, "x": rec["x"], "y": rec["y"]})
                 for code_, down in rec.get("in", []):
                     append_jsonl(ev_path, {"k": "input", "t": t, "code": code_, "down": bool(down)})
+                for code_, down in rec.get("lost", []):
+                    append_jsonl(ev_path, {"k": "input_away", "t": t, "code": code_, "down": bool(down)})
+                for note in rec.get("fo", []):
+                    if note.startswith("set_"):
+                        append_jsonl(ev_path, {"k": "focus_set", "t": t, "v": note[4:]})
+                    else:
+                        append_jsonl(ev_path, {"k": "focus", "t": t, "v": note})
+                for click in rec.get("ck", []):
+                    append_jsonl(ev_path, {"k": "click", "t": t, **click})
+                if "s" in rec:
+                    append_jsonl(ev_path, {"k": "state", "t": t, "v": rec["s"]})
+                if "sf" in rec:
+                    summary["focused_at_start"] = bool(rec["sf"].get("has_focus") and rec["sf"].get("app_focus_in"))
+                repeats += int(rec.get("rp", 0))
                 last_t = t
             elif line.startswith("TELEMETRY "):
                 pending_tel.append(line[10:])
@@ -204,6 +240,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
                 "harness_lines": n_harness,
                 "import_exit_code": imp.returncode,
                 "duration_ms": compiled_plan["duration_ms"],
+                "key_repeats_sent": repeats,
             }
         )
         shutil.rmtree(work, ignore_errors=True)

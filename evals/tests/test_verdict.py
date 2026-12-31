@@ -9,9 +9,19 @@ import pytest
 from harness import registry, verdict
 from harness.skills import Skill
 
-CHECK = {"metric": "failure_seen", "fails_when": [">=", 1]}
+CHECK = {"metric": "failure_seen", "fails_when": [">=", 1], "method": "state"}
 VALIDATED = {"description": "the target failure", "check": CHECK,
-             "validation": {"agreement": 0.92, "author": "author-agent", "approved_by": "reviewer-agent"}}
+             "validation": {"agreement": 0.92, "author": "author-agent", "approved_by": "reviewer-agent", "labels": None}}
+
+
+def blind_labels(path):
+    """24 no-skill builds on which the check and three blind labellers agree."""
+    strips = {f"u{i}": {"arm": "none", **dict.fromkeys(("check", "ref-a", "ref-b", "ref-c"), "fails" if i % 2 else "passes")}
+              for i in range(24)}
+    path.write_text(json.dumps({"answers": ["fails", "passes"], "strips": strips,
+                                "labellers": {"check": {}, "ref-a": {"model": "claude-sonnet-5-6"},
+                                              "ref-b": {"model": "grok-4.7"}, "ref-c": {"model": "gemini-4-neon"}}}))
+    return str(path)
 
 
 class Arm:
@@ -54,8 +64,9 @@ def make_batch(tmp_path, rates, n=48, negative=0, launch_fail=None, missing=None
 
 
 @pytest.fixture(autouse=True)
-def registered(monkeypatch):
+def registered(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(registry, "verdict_allowed", lambda spec: (True, []))
+    monkeypatch.setitem(VALIDATED["validation"], "labels", blind_labels(tmp_path_factory.mktemp("labels") / "check.json"))
 
 
 def test_a_skill_that_removes_its_failure_ships(tmp_path):

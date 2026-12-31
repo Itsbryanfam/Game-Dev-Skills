@@ -237,6 +237,35 @@ def fn_event_motion(ctx, cfg):
     return float(np.mean(ratios)) if ratios else None
 
 
+def away_spans(compiled):
+    """[(from, to)] of the plan's times away, in ms."""
+    acts = compiled.get("actions", [])
+    return list(zip([a["t"] for a in acts if a.get("focus") == "away"], [a["t"] for a in acts if a.get("focus") == "back"]))
+
+
+def fn_state_changed(ctx, cfg):
+    """1 if any of the named fields of the game's state hook changed inside
+    the window, 0 if none did, and None if it can't tell: no state samples,
+    or a named field the hook never reports in a window. The window is every
+    time away (`during: away`, the default) or [from, to] in ms; `after`
+    leaves out its first ms."""
+    states = [e for e in ctx["events"] if e["k"] == "state" and isinstance(e.get("v"), dict)]
+    spans = away_spans(ctx["compiled"]) if cfg.get("during", "away") == "away" else [(float(cfg["from"]), float(cfg["to"]))]
+    if not states or not spans:
+        return None
+    unseen = False
+    for a, b in spans:
+        a += float(cfg.get("after", 0))
+        before = [s["v"] for s in states if s["t"] <= a]
+        vals = before[-1:] + [s["v"] for s in states if a < s["t"] < b]
+        for f in cfg["fields"]:
+            seen = {json.dumps(v[f], sort_keys=True) for v in vals if f in v}
+            if len(seen) > 1:
+                return 1.0
+            unseen = unseen or not seen
+    return None if unseen else 0.0
+
+
 FUNCS = {
     "latency": fn_latency,
     "response_rate": fn_response_rate,
@@ -247,6 +276,7 @@ FUNCS = {
     "seen": fn_seen,
     "progress": fn_progress,
     "event_motion": fn_event_motion,
+    "state_changed": fn_state_changed,
 }
 
 

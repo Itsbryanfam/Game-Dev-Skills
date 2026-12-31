@@ -1,0 +1,35 @@
+# Known answers for the adapters' edge probes, for CI only: focus away and
+# back, key repeat, clicks on on-screen buttons and the state hook.
+id: edge-probes
+title: Edge probes
+viewport: [640, 360]
+engines: [browser, godot]
+brief: |
+  A test page for the harness's edge probes.
+controls:
+  - "Left / Right arrow keys: move"
+events:
+  start: "play begins"
+state:
+  held: "the keys the game believes are held"
+  x: "the player's x position"
+  repeats: "how many repeated key-downs the game has received"
+  clicks: "the labels of the buttons clicked so far"
+  focused: "whether the game has window focus"
+buttons: "The screen has two buttons, Restart and Play again."
+input_plan:
+  duration_ms: 9000
+  key_repeat: {delay_ms: 400, rate_hz: 25}
+  steps:
+    - {from: 500, to: 1500, hold_key: ArrowRight}
+    # Held into the time away: its last repeats and its release happen in the other window.
+    - {from: 2000, to: 3000, hold_key: ArrowLeft}
+    - {away: {from: 2500, to: 5500}}
+    - {at: 4000, tap: ArrowRight, hold: 100}
+    - {at: 6000, click: {button: "^restart$"}}
+    - {at: 6500, click: {button: "play again"}}
+    - {at: 7000, click: {button: "no such button"}}
+    - {at: 7500, click: {x: 0.5, y: 0.9}}
+metrics:
+  moved_while_away: {fn: state_changed, fields: [x]}
+  moved_late_in_away: {fn: state_changed, fields: [x], after: 400}

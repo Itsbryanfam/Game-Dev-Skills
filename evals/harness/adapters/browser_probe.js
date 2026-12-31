@@ -5,7 +5,8 @@
 // when the harness calls __harness.advance(ms).
 (() => {
   if (window.__harness) return;
-  const H = (window.__harness = { origin: null, frames: [], cost: [], pos: [], keys: [], tel: [], errors: [] });
+  const H = (window.__harness = { origin: null, frames: [], cost: [], pos: [], keys: [], tel: [], errors: [],
+                                  state: [], focus: [], repeats: 0, contexts: {} });
   const now = () => performance.now();
   const virtual = !!window.__HARNESS_VIRTUAL;
 
@@ -26,6 +27,20 @@
       if (typeof g !== "function") return;
       const p = g();
       if (p && Number.isFinite(+p.x) && Number.isFinite(+p.y)) H.pos.push([ts, +p.x, +p.y]);
+    } catch (e) {}
+  }
+
+  // The game's own state hook (window.getState), recorded whenever it changes.
+  let lastState = null;
+  function sampleState(ts) {
+    try {
+      const g = window.getState;
+      if (typeof g !== "function") return;
+      const s = JSON.stringify(g());
+      if (s !== lastState) {
+        H.state.push([ts, s]);
+        lastState = s;
+      }
     } catch (e) {}
   }
 
@@ -132,7 +147,10 @@
     // frame's callbacks have run (works for rAF and timer-driven games alike).
     const tick = (ts) => {
       H.frames.push(ts);
-      setTimeout(() => samplePos(ts), 0);
+      setTimeout(() => {
+        samplePos(ts);
+        sampleState(ts);
+      }, 0);
       origRaf(tick);
     };
     origRaf(tick);
@@ -140,8 +158,24 @@
 
   // Virtual mode stamps keys with the game's clock; real mode with the event's own time.
   const keyTime = (e) => (virtual ? now() : e.timeStamp);
-  window.addEventListener("keydown", (e) => { if (!e.repeat) H.keys.push([keyTime(e), e.code, 1]); }, true);
+  window.addEventListener("keydown", (e) => { if (!e.repeat) H.keys.push([keyTime(e), e.code, 1]); else H.repeats += 1; }, true);
   window.addEventListener("keyup", (e) => H.keys.push([keyTime(e), e.code, 0]), true);
+  window.addEventListener("blur", () => H.focus.push([now(), "out"]));
+  window.addEventListener("focus", () => H.focus.push([now(), "in"]));
+  document.addEventListener("visibilitychange", () => H.focus.push([now(), document.visibilityState]));
+
+  // What the game draws with: this renderer has no WebGPU, so a game that only
+  // asks for it draws nothing, while one that falls back to WebGL or 2D runs.
+  for (const C of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
+    if (!C || !C.prototype.getContext) continue;
+    const getContext = C.prototype.getContext;
+    C.prototype.getContext = function (type, ...rest) {
+      const ctx = getContext.call(this, type, ...rest);
+      const k = String(type) + (ctx ? "" : ":null");
+      H.contexts[k] = (H.contexts[k] || 0) + 1;
+      return ctx;
+    };
+  }
   window.addEventListener("error", (e) => H.errors.push([now(), String(e.message || e.error || "error")]));
   window.addEventListener("unhandledrejection", (e) => H.errors.push([now(), "unhandledrejection: " + String(e.reason)]));
 

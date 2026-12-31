@@ -130,6 +130,12 @@
       "sha256": "03d81ff40e797da3fb4d4095e171e5b1f4cf5e3dd9bc1840062ca69b1c253379"
     },
     {
+      "at": "2026-12-31T15:48:04Z",
+      "reason": "Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "e90a4fe0506eee4c9f7a9f234190f1251a5357464f4c93e896edddb3a4389347"
+    },
+    {
       "at": "2026-12-31T15:51:12Z",
       "reason": "Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict.",
       "file": "ship_rule",
@@ -142,10 +148,28 @@
       "sha256": "26dd9950fe730f32c88800c9ffda814a9f68d08abda579f8025e4e29a60f91dd"
     },
     {
+      "at": "2026-12-31T19:48:56Z",
+      "reason": "Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "79b67abb94c66265955e6fb250bb258040429001148c0164777aff9a2ffd7a22"
+    },
+    {
+      "at": "2026-12-31T19:58:46Z",
+      "reason": "Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "6f388c666b0741ff20a086cd53e0014732a9c6f7640301a2bedb886b7e89b0a0"
+    },
+    {
       "at": "2026-12-31T20:06:55Z",
       "reason": "Ship rule v6 text, before any v6 batch registered, after the validity review of agent play: verdicts take an exact sign-flip test on the summed-score differences of all pairs; the held-out test drops its counted-pick criterion and judges two set-ups (full and one-part) by a sequential rule on 25 to 50 decisive pairs; fix verdicts may use the one-part set-up once it passes; players have their own driver files; an originality question after the score is reported, never counted. This registration was already void as a verdict.",
       "file": "ship_rule",
       "sha256": "0598d36d5443590d4b776c4ac9772e5fa8ab37d4f3d8ebf20a3f0fbd38406269"
+    },
+    {
+      "at": "2026-12-31T20:11:59Z",
+      "reason": "Ship rule text after merging main into the agent-play branch: the merged file carries both the agent-play amendments and the edge-probe ones (reference families, started agents, hook checks); no rule changed in the merge. This registration was already void as a verdict.",
+      "file": "ship_rule",
+      "sha256": "e88d0779c9d4750a50610b6f5db5ff069a841693f6526a8560e79f6c20a927f2"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -175,6 +199,10 @@
       "reason": "changed after the first dispatch: Ship rule v6, written after this batch ran (Dec 31): agent players rebuilt from the calibration pilot. Three players, one per model family, score each build and their summed scores pick (counted when 2 or more apart); no panel; no description given to players; one driver for calibration games and harness builds; segmented playthroughs resumed by replay; prediction.yaml says kind fix or taste. This registration was already void as a verdict."
     },
     {
+      "at": "2026-12-31T15:48:04Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a label check's reference labellers must come from model families other than the check labeller's own (target_check.reference_families), for checks validated from Dec 31 on. No effect on this batch, whose registration is void."
+    },
+    {
       "at": "2026-12-31T15:51:12Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the next part of a playthrough starts unless the player stopped (a part ended early without --stop no longer ends the playthrough). This registration was already void as a verdict."
     },
@@ -183,8 +211,20 @@
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered: the set-up that a calibration belongs to also covers the play protocol (load check, replacements, exclusion, when a part follows, which score counts), and every part of a run is played on one set-up. This registration was already void as a verdict."
     },
     {
+      "at": "2026-12-31T19:48:56Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: an agent that a sealed agent starts runs on its machine, carries the started-agent rules word for word, is found by its prompt and held to the same exclusion rule (isolation.started_agents). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T19:58:46Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void."
+    },
+    {
       "at": "2026-12-31T20:06:55Z",
       "reason": "changed after the first dispatch: Ship rule v6 text, before any v6 batch registered, after the validity review of agent play: verdicts take an exact sign-flip test on the summed-score differences of all pairs; the held-out test drops its counted-pick criterion and judges two set-ups (full and one-part) by a sequential rule on 25 to 50 decisive pairs; fix verdicts may use the one-part set-up once it passes; players have their own driver files; an originality question after the score is reported, never counted. This registration was already void as a verdict."
+    },
+    {
+      "at": "2026-12-31T20:11:59Z",
+      "reason": "changed after the first dispatch: Ship rule text after merging main into the agent-play branch: the merged file carries both the agent-play amendments and the edge-probe ones (reference families, started agents, hook checks); no rule changed in the merge. This registration was already void as a verdict."
     }
   ]
 }

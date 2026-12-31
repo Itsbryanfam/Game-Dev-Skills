@@ -28,6 +28,27 @@ var frames_left := 0
 var sched: Array = []
 var pending_shot := ""
 var rx := ""
+# Edge probes in scripted play: focus moves to another X window and back through
+# xdotool, the way a player's alt-tab does, so the engine itself sees it; clicks
+# land on buttons found by label; held keys repeat as echo events.
+const FOCUS_CYCLE_FRAME := 10
+var focus_actions: Array = []
+var click_actions: Array = []
+var next_focus := 0
+var next_click := 0
+var focus_enabled := false
+var own_wid := ""
+var away_wid := ""
+var away_title := ""
+var away_pid := -1
+var app_focused_in := false
+var start_focus_reported := false
+var focus_notes: Array = []
+var clicks_out: Array = []
+var lost_out: Array = []
+var releases: Array = []
+var repeats_sent := 0
+var last_state := ""
 
 const KEY_MAP := {
 	"ArrowLeft": KEY_LEFT, "ArrowRight": KEY_RIGHT, "ArrowUp": KEY_UP, "ArrowDown": KEY_DOWN,
@@ -78,11 +99,128 @@ func _ready():
 			OS.delay_msec(5)
 	if plan.get("seed") != null:
 		seed(int(plan["seed"]))
+	for a in plan.get("actions", []):
+		if a.has("focus"):
+			focus_actions.append(a)
+		else:
+			click_actions.append(a)
+	focus_enabled = bool(plan.get("focus", false))
+	if focus_enabled:
+		own_wid = str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))
+		away_title = "harness-away-%d" % OS.get_process_id()
+		away_pid = OS.create_process("xmessage", ["-title", away_title, "-geometry", "160x40+0+0", "away"])
 	sampler = Sampler.new()
 	sampler.probe = self
 	add_child(sampler)
 	if realtime:
 		RenderingServer.frame_post_draw.connect(_pace)
+
+
+func _notification(what):
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			focus_notes.append("out")
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			focus_notes.append("in")
+			app_focused_in = true
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			focus_notes.append("window_out")
+		NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			focus_notes.append("window_in")
+		NOTIFICATION_PREDELETE:
+			if away_pid > 0:
+				OS.kill(away_pid)
+
+
+func _xdotool(args: Array) -> String:
+	var out := []
+	OS.execute("timeout", ["3", "xdotool"] + args, out, true)
+	return str(out[0]).strip_edges() if out.size() > 0 else ""
+
+
+func _focus_to(wid: String):
+	if wid != "":
+		_xdotool(["windowfocus", "--sync", wid])
+
+
+func _focus_cycle():
+	# Under Xvfb the engine counts the app as focused only after a real
+	# focus-in, so play starts by sending focus away and straight back.
+	for i in range(40):
+		away_wid = _xdotool(["search", "--name", away_title]).split("\n")[0]
+		if away_wid != "":
+			break
+		OS.delay_msec(50)
+	_focus_to(away_wid)
+	_focus_to(own_wid)
+
+
+func _find_button(pattern: String) -> Dictionary:
+	var re := RegEx.new()
+	re.compile("(?i)" + pattern)
+	var to_window := get_viewport().get_final_transform()
+	for n in get_tree().root.find_children("*", "BaseButton", true, false):
+		var b := n as BaseButton
+		if b == null or not b.is_visible_in_tree() or b.disabled:
+			continue
+		var label := str(b.get("text")) if b.get("text") != null else ""
+		if label == "":
+			label = b.tooltip_text
+		if re.search(label):
+			var center: Vector2 = b.get_global_transform_with_canvas() * (b.size / 2.0)
+			return {"pos": to_window * center, "label": label, "via": "control"}
+	var gs = get_tree().get_first_node_in_group("game_state")
+	if gs and gs.has_method("get_buttons"):
+		for d in gs.call("get_buttons"):
+			if d is Dictionary and re.search(str(d.get("label", ""))):
+				var c := Vector2(float(d["x"]) + float(d["w"]) / 2.0, float(d["y"]) + float(d["h"]) / 2.0)
+				return {"pos": to_window * c, "label": str(d["label"]), "via": "hook"}
+	return {}
+
+
+func _mouse(pos: Vector2, down: bool):
+	if down:
+		var m := InputEventMouseMotion.new()
+		m.position = pos
+		m.global_position = pos
+		Input.parse_input_event(m)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = pos
+	e.global_position = pos
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	Input.parse_input_event(e)
+
+
+func _click(a: Dictionary):
+	var target: Dictionary = a["click"]
+	var rec := {}
+	if target.has("button"):
+		rec["button"] = target["button"]
+	else:
+		rec["point"] = [target["x"], target["y"]]
+	if a.get("away", false):
+		rec["away"] = true
+		clicks_out.append(rec)
+		return
+	var pos := Vector2.ZERO
+	if target.has("button"):
+		var found := _find_button(str(target["button"]))
+		if found.is_empty():
+			rec["missed"] = true
+			clicks_out.append(rec)
+			return
+		pos = found["pos"]
+		rec["label"] = found["label"]
+		rec["via"] = found["via"]
+	else:
+		pos = Vector2(float(target["x"]), float(target["y"])) * Vector2(get_window().size)
+	_mouse(pos, true)
+	releases.append([_now_ms() + float(a.get("hold", 60)), pos])
+	rec["x"] = pos.x
+	rec["y"] = pos.y
+	clicks_out.append(rec)
 
 
 func _keycode(code: String) -> int:
@@ -184,6 +322,8 @@ func _inject(code: String, down: bool):
 func _process(_delta):
 	t_proc0 = Time.get_ticks_usec()
 	if Engine.get_process_frames() < start_frame:
+		if focus_enabled and Engine.get_process_frames() == FOCUS_CYCLE_FRAME:
+			_focus_cycle()
 		return
 	if interactive:
 		if frames_left <= 0:
@@ -200,16 +340,38 @@ func _process(_delta):
 		t_proc0 = Time.get_ticks_usec()
 		return
 	var t := _now_ms()
+	while next_focus < focus_actions.size() and float(focus_actions[next_focus]["t"]) <= t:
+		var away: bool = str(focus_actions[next_focus]["focus"]) == "away"
+		_focus_to(away_wid if away else own_wid)
+		focus_notes.append("set_away" if away else "set_back")
+		next_focus += 1
 	while next_event < events.size() and float(events[next_event]["t"]) <= t:
 		var e = events[next_event]
+		next_event += 1
+		if e.get("away", false):
+			lost_out.append([e["code"], 1 if e["down"] else 0])
+			continue
 		var ev := InputEventKey.new()
 		var kc := _keycode(str(e["code"]))
 		ev.keycode = kc
 		ev.physical_keycode = kc
 		ev.pressed = bool(e["down"])
+		ev.echo = bool(e.get("repeat", false))
 		Input.parse_input_event(ev)
-		sent.append([e["code"], 1 if e["down"] else 0])
-		next_event += 1
+		if ev.echo:
+			repeats_sent += 1
+		else:
+			sent.append([e["code"], 1 if e["down"] else 0])
+	var pending: Array = []
+	for r in releases:
+		if float(r[0]) <= t:
+			_mouse(r[1], false)
+		else:
+			pending.append(r)
+	releases = pending
+	while next_click < click_actions.size() and float(click_actions[next_click]["t"]) <= t:
+		_click(click_actions[next_click])
+		next_click += 1
 
 
 func sample():
@@ -228,6 +390,28 @@ func sample():
 	if sent.size() > 0:
 		rec["in"] = sent
 		sent = []
+	if not start_focus_reported and frame >= start_frame:
+		rec["sf"] = {"enabled": focus_enabled, "has_focus": get_window().has_focus(), "app_focus_in": app_focused_in}
+		start_focus_reported = true
+	if focus_notes.size() > 0:
+		rec["fo"] = focus_notes
+		focus_notes = []
+	if clicks_out.size() > 0:
+		rec["ck"] = clicks_out
+		clicks_out = []
+	if lost_out.size() > 0:
+		rec["lost"] = lost_out
+		lost_out = []
+	if repeats_sent > 0:
+		rec["rp"] = repeats_sent
+		repeats_sent = 0
+	var gs = get_tree().get_first_node_in_group("game_state")
+	if gs and gs.has_method("get_state"):
+		var st = gs.call("get_state")
+		var js := JSON.stringify(st)
+		if js != last_state:
+			rec["s"] = st
+			last_state = js
 	print("HARNESS ", JSON.stringify(rec))
 	if not interactive and frame >= start_frame and _now_ms() >= duration_ms:
 		get_tree().quit()
