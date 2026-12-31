@@ -24,7 +24,7 @@ state:
   screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
   hostiles: "every rock's position in pixels, as [{x, y}]"
 input_plan:
-  duration_ms: 40000
+  duration_ms: 43000
   key_repeat: {delay_ms: 500, rate_hz: 30}
   steps:
     - {at: 1500, tap: Enter, hold: 80}
@@ -39,16 +39,24 @@ input_plan:
     - {at: 24000, tap: KeyR, hold: 80, tag: restart}
     - {monkey: {from: 24300, to: 31800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
     - {at: 32000, tap: KeyR, hold: 80, tag: restart}
-    # Last: away for 5 s with a movement key held, let go in the other window,
-    # then 2 s back with no key, so a game that waits for its own key loses nothing.
-    - {from: 32400, to: 34000, hold_key: ArrowLeft, tag: away_hold}
+    # Last: away for 5 s with a movement key held from 0.3 s before, let go in
+    # the other window, then 2 s back with no key, so a game that waits for its
+    # own key loses nothing.
+    - {from: 32700, to: 34000, hold_key: ArrowLeft, tag: away_hold}
     - {away: {from: 33000, to: 38000}}
     - {label: away, at: 33000}
     - {label: back, at: 38000}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 40000, tap: Escape, hold: 80, tag: resume}
+    - {at: 40400, tap: KeyP, hold: 80, tag: resume}
+    - {at: 40800, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 41200, tap: Enter, hold: 80, tag: resume}
 metrics:
   input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
   input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}}
   restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500}
   survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart}
   moved_while_away: {fn: moved_while_away, fields: [points, hostiles], player: true, after: 400}
-  moved_after_return: {fn: moved_after_return, fields: [points, hostiles], player: true}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [points, hostiles], player: true}

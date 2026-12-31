@@ -345,9 +345,10 @@ def fn_moved_while_away(ctx, cfg):
     return out
 
 
-def fn_moved_after_return(ctx, cfg):
-    """pause-when-away, on return: 1 if the game's state or the player moved
-    after focus came back and before the player's next key, within max_ms."""
+def fn_resumed_on_its_own(ctx, cfg):
+    """pause-when-away, on return, reported and not a failure: 1 if the game's
+    state or the player moved after focus came back and before the player's
+    next key, within max_ms."""
     spans = away_spans(ctx["compiled"])
     if not spans:
         return None
@@ -365,6 +366,97 @@ def fn_moved_after_return(ctx, cfg):
             return None
         out = max(out, 1.0 if moved else 0.0)
     return out
+
+
+DIRECTIONS = {"ArrowLeft": (-1, 0), "KeyA": (-1, 0), "ArrowRight": (1, 0), "KeyD": (1, 0),
+              "ArrowUp": (0, -1), "KeyW": (0, -1), "ArrowDown": (0, 1), "KeyS": (0, 1)}
+
+
+def _moving_run(pos, d, min_ms, min_px=4.0, max_gap_ms=250.0):
+    """True if the player keeps moving along direction d for min_ms or more:
+    each step goes that way or stands still, with no stop longer than
+    max_gap_ms, and the run covers min_px."""
+    start = last = None
+    total = 0.0
+    for p0, p1 in zip(pos, pos[1:]):
+        adv = (p1["x"] - p0["x"]) * d[0] + (p1["y"] - p0["y"]) * d[1]
+        if adv > 0.5:
+            if start is None:
+                start, total = p0["t"], 0.0
+            last, total = p1["t"], total + adv
+            if last - start >= min_ms and total >= min_px:
+                return True
+        elif adv < -0.5 or (start is not None and p1["t"] - last > max_gap_ms):
+            start = None
+    return False
+
+
+def fn_stuck_key_after_return(ctx, cfg):
+    """pause-when-away, after the return: 1 if the key held down when focus
+    left (the plan step tagged cfg tag, let go in the other window) still acts
+    as if held once the player is back, for min_ms or more with the key up:
+    the player keeps moving in its direction (cfg player), or the count field
+    (cfg count) keeps going up with no key pressed in the 300 ms before. The
+    plan tries to resume after a quiet 2 s, so a game that pauses rightly but
+    keeps the key held shows it once it resumes. None if play wasn't on when
+    focus left, or the hook doesn't report what it needs."""
+    spans = away_spans(ctx["compiled"])
+    held = [e for e in ctx["compiled"]["events"] if e.get("src") == cfg.get("tag", "away_hold")]
+    if not spans or not held:
+        return None
+    a, b = spans[-1]
+    if not _in_play(ctx, cfg, a):
+        return None
+    key = held[0]["code"]
+    up = next((e["t"] for e in held if not e["down"]), b)
+    start = max(b, up) + float(cfg.get("settle", 150))
+    again = [e["t"] for e in ctx["compiled"]["events"] if e.get("code") == key and e["down"] and e["t"] > start]
+    end = again[0] if again else ctx["duration"]
+    min_ms = float(cfg.get("min_ms", 300))
+    if cfg.get("player"):
+        if key not in DIRECTIONS:
+            return None
+        pos = [p for p in _series(ctx["events"], "pos") if start <= p["t"] <= end]
+        if len(pos) < 2:
+            return None
+        return 1.0 if _moving_run(pos, DIRECTIONS[key], min_ms) else 0.0
+    field = cfg["count"]
+    states = _states(ctx)
+    first = _state_at(states, start)
+    vals = ([(start, first[field])] if first and field in first else []) + \
+           [(s["t"], s["v"][field]) for s in states if start < s["t"] <= end and field in s["v"]]
+    if not vals:
+        return None
+    presses = [e["t"] for e in ctx["compiled"]["events"] if e["down"]]
+    ups = [t for (_, v0), (t, v1) in zip(vals, vals[1:])
+           if isinstance(v0, (int, float)) and isinstance(v1, (int, float)) and v1 > v0
+           and not any(t - 300 <= p <= t for p in presses)]
+    gap = float(cfg.get("max_gap_ms", 600))
+    run = ups[:1]
+    for t in ups[1:]:
+        run = run + [t] if t - run[-1] <= gap else [t]
+        if run[-1] - run[0] >= min_ms:
+            return 1.0
+    return 0.0
+
+
+def fn_added_pause(ctx, cfg):
+    """pause-when-away on a turn-based request, where nothing should pause: a
+    key pressed soon after the player is back (the plan step tagged cfg tag)
+    must act at once. 1 if none of the state fields (cfg fields) changes
+    within within_ms of the press; None if the plan has no such press, play
+    wasn't on when focus left, or the hook doesn't report the fields."""
+    press = next((e["t"] for e in ctx["compiled"]["events"] if e.get("src") == cfg["tag"] and e["down"]), None)
+    spans = away_spans(ctx["compiled"])
+    if press is None or not spans or not _in_play(ctx, cfg, spans[-1][0]):
+        return None
+    states = _states(ctx)
+    s0 = _state_at(states, press - 1)
+    if not s0 or any(f not in s0 for f in cfg["fields"]):
+        return None
+    later = [s["v"] for s in states if press < s["t"] <= press + float(cfg.get("within_ms", 300))]
+    same = lambda v, f: json.dumps(v.get(f), sort_keys=True) == json.dumps(s0.get(f), sort_keys=True)
+    return 0.0 if any(f in v and not same(v, f) for v in later for f in cfg["fields"]) else 1.0
 
 
 def fn_turns_after_danger(ctx, cfg):
@@ -402,9 +494,10 @@ def fn_turns_after_danger(ctx, cfg):
 
 def fn_end_screen_left_early(ctx, cfg):
     """fresh-press, end screen: with the main action pressed again and again
-    across the end of a round (cfg from/to), 1 if the end screen was gone
-    within min_dwell_ms or a main-action press left it; None if the round
-    didn't end in that window."""
+    across the end of a round (cfg from/to), 1 if the end screen led straight
+    into a new round (cfg round screens) within min_dwell_ms or right after a
+    main-action press. Leaving it for a title or menu, on a timer or not,
+    isn't the failure. None if the round didn't end in that window."""
     states = _states(ctx)
     win = [s for s in states if float(cfg["from"]) <= s["t"] <= float(cfg["to"])]
     end = cfg.get("end", "game_over")
@@ -412,29 +505,34 @@ def fn_end_screen_left_early(ctx, cfg):
     if on is None:
         return None
     off = next((s for s in states if s["t"] > on["t"] and s["v"].get("screen") != end), None)
-    dwell = (off["t"] if off else ctx["duration"]) - on["t"]
-    by_key = off is not None and any(off["t"] - 300 <= t <= off["t"] for t in _presses(ctx, on["t"] - 300, cfg["key"]))
-    return 1.0 if dwell < float(cfg.get("min_dwell_ms", 300)) or by_key else 0.0
+    if off is None or off["v"].get("screen") not in cfg.get("round", ["play"]):
+        return 0.0
+    by_key = any(off["t"] - 300 <= t <= off["t"] for t in _presses(ctx, on["t"] - 300, cfg["key"]))
+    return 1.0 if off["t"] - on["t"] < float(cfg.get("min_dwell_ms", 300)) or by_key else 0.0
 
 
 def fn_hotkey_after_click(ctx, cfg):
     """fresh-press, on-screen buttons: after each click on a button, the
     hotkey (cfg key) must still do its own job (its effect field goes up)
-    and must not do the clicked button's (that button's field stays put).
-    1 if it fails after any click; None if no click found its button."""
+    and must not do the clicked button's: that button's field never changes
+    from the first press to the window's end, since an even number of
+    toggles would end where it started. 1 if it fails after any click; None
+    if no click found its button."""
     states = _states(ctx)
     clicks = [e for e in ctx["events"] if e["k"] == "click" and e.get("label") and not e.get("missed") and not e.get("away")]
     results = []
     for c in clicks:
         field = next((f for name, f in cfg.get("buttons", {}).items()
                       if re.search(r"\b" + re.escape(name), str(c["label"]), re.I)), None)
-        presses = [t for t in _presses(ctx, c["t"], cfg["key"]) if t <= c["t"] + float(cfg.get("window_ms", 1500))]
+        end = c["t"] + float(cfg.get("window_ms", 1500))
+        presses = [t for t in _presses(ctx, c["t"], cfg["key"]) if t <= end]
         if not presses:
             continue
-        s0, s1 = _state_at(states, presses[0] - 1), _state_at(states, c["t"] + float(cfg.get("window_ms", 1500)))
+        s0, s1 = _state_at(states, presses[0] - 1), _state_at(states, end)
         if not s0 or not s1 or cfg["effect"] not in s0 or cfg["effect"] not in s1:
             continue
-        took = field is not None and s1.get(field) != s0.get(field)
+        took = field is not None and any(field in s["v"] and s["v"][field] != s0.get(field)
+                                         for s in states if presses[0] <= s["t"] <= end)
         results.append(took or not s1[cfg["effect"]] > s0[cfg["effect"]])
     if not results:
         return None
@@ -443,7 +541,9 @@ def fn_hotkey_after_click(ctx, cfg):
 
 FUNCS = {
     "moved_while_away": fn_moved_while_away,
-    "moved_after_return": fn_moved_after_return,
+    "resumed_on_its_own": fn_resumed_on_its_own,
+    "stuck_key_after_return": fn_stuck_key_after_return,
+    "added_pause": fn_added_pause,
     "turns_after_danger": fn_turns_after_danger,
     "end_screen_left_early": fn_end_screen_left_early,
     "hotkey_after_click": fn_hotkey_after_click,

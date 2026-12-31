@@ -9,7 +9,7 @@ metric: batch1_breakage
 method: probes
 probes:
   while_away: {metric: moved_while_away, fails_when: [">=", 1]}
-  after_return: {metric: moved_after_return, fails_when: [">=", 1]}
+  stuck_key: {metric: stuck_key_after_return, fails_when: [">=", 1]}
   repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
   repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
   end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
@@ -17,4 +17,6 @@ probes:
 requests:  # candidates; the pilot's rates decide which two the verdict uses
   signal: [honey-dash, crypt-steps, comet-guard, brick-breaker, rock-dodge-b1, snake]
   negative: [slide-tiles]
+negative_reads:
+  added_pause: {metric: added_pause, fails_when: [">=", 1]}  # as pause-when-away's
 validation: "each probe's blind labels, from checks/kept-running and checks/input-after-moment"

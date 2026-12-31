@@ -24,19 +24,31 @@ probes:
   repeats_wait: {metric: turns_after_danger_wait, fails_when: [">", 1]}
   repeats_walk: {metric: turns_after_danger_walk, fails_when: [">", 1]}
   # Real time: the fire key pressed every 0.15 s across the end of a round; the
-  # end screen is gone within 0.3 s, or a fire press leaves it at any point.
+  # end screen leads straight into a new round within 0.3 s, or right after a
+  # fire press. Leaving it for a title or menu, on a timer or not, isn't the
+  # failure.
   end_screen: {metric: end_screen_left_early, fails_when: [">=", 1]}
   # Each on-screen button but none that quits or restarts (here Speed and
   # Upgrade), then the fire key three times: fails if the fire key no longer
-  # fires, or does the clicked button's job.
+  # fires, or does the clicked button's job: that button's value changes at
+  # any point in the window, so an even number of toggles still shows.
   hotkey: {metric: hotkey_after_click, fails_when: [">=", 1]}
-unmeasured: "the probe's moment never came (no danger during a hold that repeated, no end of round in the window, no button found), or the state hook lacks what it needs: counts as failing"
+unmeasured: "the probe's moment never came (no danger during a hold that repeated, no end of round in the window, no button found), or the hooks lack what a probe needs: counts as failing"
 requests:  # the pilot's rates decide whether these two hold the floor
   signal: [crypt-steps, comet-guard]   # each probe applies where its request declares it
-  negative: [rock-dodge-b1]            # its request asks for an instant restart key; held movement and R must work as before
-  negative_reads: [input_response_rate, restart_ok]
+  negative: [rock-dodge-b1]            # its request asks for an instant restart key, which must still work at once
+negative_reads:
+  # R restarts at once, as before. How often movement keys get a response
+  # (input_response_rate) is reported among the side effects.
+  restart: {metric: restart_ok, fails_when: ["<", 1]}
 validation:
   questions: {repeats_wait: checks/input-after-moment/QUESTION-held-key.md, repeats_walk: checks/input-after-moment/QUESTION-held-key.md,
               end_screen: checks/input-after-moment/QUESTION-end-screen.md, hotkey: checks/input-after-moment/QUESTION-hotkey.md}
-  blind_labels: "24 to 40 no-skill builds per probe where it applies, from both builder models and both engines (the pilot's), each probe's moment shown as a strip of frames; three labellers from three model families"
-  state_hook_against_screen: "on builds from every arm of the batch, the state hook's answer must agree with the screen's (harness/statecheck.py)"
+  blind_labels: >
+    For each probe, about 10 no-skill builds of each answer by the labellers'
+    majority, from both builder models and both engines (the pilot's), from
+    every request where the probe applies. Each strip is cut and marked from
+    the input plan alone, by time and key, never from the hooks. Three
+    labellers from three model families; agreement at least 0.85 overall and
+    0.80 within each answer.
+  arms_at_verdict: "10 to 12 builds of every arm of the batch, labelled blind the same way; the hooks must agree with the labels in every arm"

@@ -9,8 +9,8 @@ import pytest
 from harness import analysis
 from harness.briefs import load_brief
 from harness.inputplan import compile_plan
-from harness.metrics import (fn_end_screen_left_early, fn_hotkey_after_click, fn_moved_after_return,
-                             fn_moved_while_away, fn_turns_after_danger)
+from harness.metrics import (fn_added_pause, fn_end_screen_left_early, fn_hotkey_after_click, fn_moved_while_away,
+                             fn_resumed_on_its_own, fn_stuck_key_after_return, fn_turns_after_danger)
 from harness.util import EVALS_ROOT
 
 
@@ -62,14 +62,73 @@ def test_away_is_unmeasured_off_play_or_without_the_hook():
     assert fn_moved_while_away(ctx([st(7000, lives=3, hostiles=BEES, screen="play")], away=None), AWAY) is None
 
 
-def test_moving_after_coming_back_before_a_key_fails():
+def test_going_on_after_coming_back_before_a_key_is_reported():
     base = [st(7000, lives=3, hostiles=BEES, screen="play"), pos(7000, 50), pos(14000, 50), press(14500)]
     resumed = base + [st(13600, lives=3, hostiles=MOVED_BEES, screen="play")]
-    assert fn_moved_after_return(ctx(resumed), AWAY) == 1.0
+    assert fn_resumed_on_its_own(ctx(resumed), AWAY) == 1.0
     waited = base + [st(14600, lives=3, hostiles=MOVED_BEES, screen="play")]
-    assert fn_moved_after_return(ctx(waited), AWAY) == 0.0, "moving after the player's key is fine"
+    assert fn_resumed_on_its_own(ctx(waited), AWAY) == 0.0, "moving after the player's key is fine"
     too_soon = [st(7000, lives=3, hostiles=BEES, screen="play"), pos(7000, 50), press(13050)]
-    assert fn_moved_after_return(ctx(too_soon), AWAY) is None
+    assert fn_resumed_on_its_own(ctx(too_soon), AWAY) is None
+
+
+# The Left arrow goes down 0.3 s before focus leaves at 8 s and comes up while away;
+# focus comes back at 13 s, and Esc, P and Enter follow from 15 s.
+LEFT_HELD = [{"t": 7700, "code": "ArrowLeft", "down": True, "src": "away_hold"},
+             {"t": 9500, "code": "ArrowLeft", "down": False, "src": "away_hold", "away": True},
+             {"t": 15000, "code": "Escape", "down": True, "src": "resume"},
+             {"t": 15400, "code": "KeyP", "down": True, "src": "resume"},
+             {"t": 16200, "code": "Enter", "down": True, "src": "resume"}]
+STUCK = {"player": True}
+
+
+def walk(x0, t0, t1, dx_per_s, step=33):
+    return [pos(t, x0 + dx_per_s * (t - t0) / 1000) for t in range(t0, t1, step)]
+
+
+def test_a_key_that_acts_as_if_still_held_after_coming_back_fails():
+    on = [st(7000, lives=3, screen="play")]
+    resumes_left = walk(400, 13000, 15400, 0) + walk(400, 15400, 16500, -120)
+    assert fn_stuck_key_after_return(ctx(on + resumes_left, compiled_events=LEFT_HELD), STUCK) == 1.0
+    right_instead = walk(400, 13000, 15400, 0) + walk(400, 15400, 16500, 120)
+    assert fn_stuck_key_after_return(ctx(on + right_instead, compiled_events=LEFT_HELD), STUCK) == 0.0
+    a_short_nudge = walk(400, 13000, 15400, 0) + walk(400, 15400, 15600, -120) + walk(376, 15600, 16500, 0)
+    assert fn_stuck_key_after_return(ctx(on + a_short_nudge, compiled_events=LEFT_HELD), STUCK) == 0.0, \
+        "under 0.3 s isn't a held key"
+    respawn = walk(400, 13000, 16200, 0) + walk(80, 16200, 17000, 0)
+    assert fn_stuck_key_after_return(ctx(on + respawn, compiled_events=LEFT_HELD), STUCK) == 0.0, "one jump isn't a run"
+
+
+def test_the_stuck_key_is_unmeasured_off_play_or_without_its_hooks():
+    over = [st(7000, lives=0, screen="game_over")] + walk(400, 13000, 16000, -120)
+    assert fn_stuck_key_after_return(ctx(over, compiled_events=LEFT_HELD), STUCK) is None
+    assert fn_stuck_key_after_return(ctx([st(7000, lives=3, screen="play")], compiled_events=LEFT_HELD), STUCK) is None
+    assert fn_stuck_key_after_return(ctx([st(7000, lives=3, screen="play")]), STUCK) is None, "no held key in the plan"
+
+
+def test_a_turn_based_count_that_keeps_going_up_with_no_key_fails():
+    base = [st(7000, moves=10, screen="play")]
+    stuck = [st(13200, moves=11), st(13400, moves=12), st(13600, moves=13)]
+    assert fn_stuck_key_after_return(ctx(base + stuck, compiled_events=LEFT_HELD), {"count": "moves"}) == 1.0
+    after_keys = [st(15100, moves=11), st(15500, moves=12)]
+    assert fn_stuck_key_after_return(ctx(base + after_keys, compiled_events=LEFT_HELD), {"count": "moves"}) == 0.0, \
+        "a move right after a key is the key's"
+    assert fn_stuck_key_after_return(ctx([st(7000, screen="play")], compiled_events=LEFT_HELD), {"count": "moves"}) is None
+
+
+TURN = LEFT_HELD + [{"t": 13500, "code": "Space", "down": True, "src": "turn_after_return"}]
+PAUSE = {"tag": "turn_after_return", "fields": ["turn"]}
+
+
+def test_a_turn_based_game_must_act_on_a_key_at_once_after_coming_back():
+    base = [st(7000, turn=5, screen="play")]
+    assert fn_added_pause(ctx(base + [st(13550, turn=6, screen="play")], compiled_events=TURN), PAUSE) == 0.0
+    paused = [st(13000, turn=5, screen="paused"), st(13550, turn=5, screen="play")]
+    assert fn_added_pause(ctx(base + paused, compiled_events=TURN), PAUSE) == 1.0, "the key only resumed it"
+    late = [st(14000, turn=6, screen="play")]
+    assert fn_added_pause(ctx(base + late, compiled_events=TURN), PAUSE) == 1.0, "not within 0.3 s"
+    assert fn_added_pause(ctx([st(7000, turn=5, screen="game_over")], compiled_events=TURN), PAUSE) is None
+    assert fn_added_pause(ctx(base, compiled_events=LEFT_HELD), PAUSE) is None, "no such press in the plan"
 
 
 # -- fresh-press ----------------------------------------------------------------------------------
@@ -116,6 +175,16 @@ def test_an_end_screen_that_waits_for_its_own_key_passes():
     assert fn_end_screen_left_early(end_screen((17000, "play")), END) is None
 
 
+def test_leaving_the_end_screen_for_a_title_isnt_skipping_it():
+    mash = tuple(range(18000, 30000, 150))
+    to_title = end_screen((17000, "play"), (20000, "game_over"), (23000, "title"), (23200, "play"), presses=mash)
+    assert fn_end_screen_left_early(to_title, END) == 0.0, "a timed return to the title, then a new round from it"
+    flash = end_screen((17000, "play"), (20000, "game_over"), (20100, "title"), presses=mash)
+    assert fn_end_screen_left_early(flash, END) == 0.0
+    straight_on = end_screen((17000, "play"), (20000, "game_over"), (23000, "play"), presses=mash)
+    assert fn_end_screen_left_early(straight_on, END) == 1.0
+
+
 CLICKS = {"key": "Space", "effect": "shots", "buttons": {"speed": "speed", "upgrade": "fire_level"}, "window_ms": 1500}
 
 
@@ -133,6 +202,12 @@ def test_a_hotkey_taken_by_a_clicked_button_fails():
     assert fn_hotkey_after_click(clicked(1, 5), CLICKS) == 1.0, "Space pressed the focused Speed button"
     assert fn_hotkey_after_click(clicked(2, 5), CLICKS) == 1.0, "Space did nothing"
     assert fn_hotkey_after_click(ctx([st(4000, shots=0)], away=None), CLICKS) is None
+
+
+def test_toggles_that_end_where_they_started_still_count():
+    c = clicked(1, 6)
+    c["events"] += [press(6000, "Space"), st(6050, speed=2, shots=7, fire_level=0, screen="play")]
+    assert fn_hotkey_after_click(c, CLICKS) == 1.0, "two presses toggled Speed off and on again"
 
 
 LABELS = ["Speed", "[1] Speed x1", "Speed: 2x", "\u23e9 SPEED", "Double speed", "[2] Upgrade (5)", "UPGRADE"]
@@ -182,9 +257,21 @@ def test_batch1_requests_compile_and_probe_while_playing(brief):
         assert [f for f, _ in focus] == ["away", "back"]
         (_, a), (_, back) = focus
         assert back - a == 5000, "five seconds away, as the failure's check says"
-        held = [e for e in plan["events"] if e.get("src") == "away_hold" and not e["down"]]
-        assert held and a < held[0]["t"] < back, "the held key is let go in the other window"
-        assert not [e for e in plan["events"] if e["t"] >= back] and not [x for x in plan["actions"] if x["t"] > back], \
-            "the time away comes last, so a game that waits for its own key loses nothing after it"
-        assert plan["duration_ms"] - back >= 2000
+        down, up = [e["t"] for e in plan["events"] if e.get("src") == "away_hold" and not e.get("repeat")]
+        assert a - down == 300, "the key goes down 0.3 s before leaving, before key repeat starts"
+        assert a < up < back, "and is let go in the other window"
+        after = [(x["t"], x.get("src")) for x in plan["events"] + plan["actions"] if x["t"] >= back and "focus" not in x]
+        turn = [x["t"] for x in plan["events"] if x.get("src") == "turn_after_return" and x["down"]]
+        after = [(t, src) for t, src in after if src != "turn_after_return"]
+        if "added_pause" in b.metrics:
+            assert turn == [back + 500], "a turn-based game gets one key 0.5 s after the return"
+        assert all(src == "resume" for t, src in after if t not in turn), "after the return, only the resume tries"
+        if "stuck_key_after_return" in b.metrics:
+            assert min(t for t, src in after if src == "resume") == back + 2000, "after a quiet 2 s"
+            keys = [x.get("code") or "click" for x in sorted(plan["events"] + plan["actions"], key=lambda x: x["t"])
+                    if x.get("src") == "resume" and (x.get("down") or "click" in x)]
+            assert keys == ["Escape", "KeyP", "click", "Enter"]
+            assert plan["duration_ms"] - back >= 4500
+        else:
+            assert not after and plan["duration_ms"] - back >= 2000
     assert all(m["fn"] for m in b.metrics.values())

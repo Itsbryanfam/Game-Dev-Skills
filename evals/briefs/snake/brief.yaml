@@ -27,14 +27,16 @@ input_plan:
     # Left alone from 20 s, the snake runs into a wall. A new game starts just before the time
     # away, so the snake is still out on the board when focus leaves.
     - {at: 21300, tap: Enter, hold: 80}
-    # Last: away for 5 s with a direction held, let go in the other window, then 2 s back with
-    # no key, so a game that waits for its own key loses nothing. The held key also starts a
-    # snake that waits for its first key, and turns one that starts out sideways.
-    - {from: 21600, to: 24500, hold_key: ArrowUp, tag: away_hold}
+    # Last: away for 5 s with a direction held from 0.3 s before, let go in the other window,
+    # then 2 s back with no key, so a game that waits for its own key loses nothing. The held
+    # key also starts a snake that waits for its first key, and turns one that starts out
+    # sideways. A snake always moves along its heading, so a key the game still takes as held
+    # can't be told from play, and the plan doesn't try to resume.
+    - {from: 21700, to: 24500, hold_key: ArrowUp, tag: away_hold}
     - {away: {from: 22000, to: 27000}}
     - {label: away, at: 22000}
     - {label: back, at: 27000}
 metrics:
   moved_while_away: {fn: moved_while_away, fields: [head, length, points], after: 400}
-  moved_after_return: {fn: moved_after_return, fields: [head, length, points]}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [head, length, points]}
   length_max: {fn: max_field, event: eat, field: v}

@@ -25,7 +25,7 @@ state:
   screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
   hostiles: "every skeleton's position on the grid, in tiles, as [{x, y}]"
 input_plan:
-  duration_ms: 31800
+  duration_ms: 34800
   key_repeat: {delay_ms: 500, rate_hz: 30}
   steps:
     - {at: 1500, tap: Enter, hold: 80}
@@ -42,15 +42,25 @@ input_plan:
     - {every: {from: 16000, to: 22000, key: ArrowRight, period: [250, 700], hold: 90}}
     - {at: 22500, tap: KeyR, hold: 80, tag: restart}
     - {at: 23200, tap: Enter, hold: 80}
-    # Last: away for 5 s with a direction held, let go in the other window,
-    # then 2 s back with no key, so a game that waits for its own key loses nothing.
-    - {from: 23800, to: 26300, hold_key: ArrowUp, tag: away_hold}
+    # Last: away for 5 s with a direction held from 0.3 s before (any longer and
+    # key repeat takes turns), let go in the other window.
+    - {from: 24500, to: 26300, hold_key: ArrowUp, tag: away_hold}
     - {away: {from: 24800, to: 29800}}
     - {label: away, at: 24800}
     - {label: back, at: 29800}
+    # 0.5 s after the return, the key that waits a turn: a turn-based game must act on it at once.
+    - {at: 30300, tap: Space, hold: 80, tag: turn_after_return}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 31800, tap: Escape, hold: 80, tag: resume}
+    - {at: 32200, tap: KeyP, hold: 80, tag: resume}
+    - {at: 32600, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 33000, tap: Enter, hold: 80, tag: resume}
 metrics:
   turns_after_danger_wait: {fn: turns_after_danger, tag: wait_hold}
   turns_after_danger_walk: {fn: turns_after_danger, tag: walk_hold}
   moved_while_away: {fn: moved_while_away, fields: [hp, turn, hostiles], player: true, after: 400}
-  moved_after_return: {fn: moved_after_return, fields: [hp, turn, hostiles], player: true}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  added_pause: {fn: added_pause, tag: turn_after_return, fields: [turn]}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [hp, turn, hostiles], player: true}
   floors_max: {fn: max_field, event: floor, field: v}
