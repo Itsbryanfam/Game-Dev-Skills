@@ -916,6 +916,18 @@ def _push_more(work, handin, name, rec):
     _git("-C", str(work), "push", "-q", "origin", handin)
 
 
+def test_handing_in_again_after_the_branch_was_collected_still_pushes(tmp_path, monkeypatch):
+    repo, origin = _repo(tmp_path)
+    monkeypatch.setattr(playkit, "ROOT", repo)
+    (repo / "handin").mkdir()
+    (repo / "handin" / "answers.json").write_text("{}")
+    cfg = {"handin": "cursor/hand-t1-1a-x", "token": "t1"}
+    assert playkit._hand_in(cfg) == (True, cfg["handin"])
+    _git("push", "-q", str(origin), "--delete", cfg["handin"], cwd=repo)  # collect copied the branch and deleted it
+    assert playkit._hand_in(cfg) == (True, cfg["handin"])  # nothing new to commit, and the push recreates the branch
+    assert cfg["handin"] in _git("ls-remote", "--heads", str(origin))
+
+
 def test_a_session_run_goes_from_plan_to_preferences(tmp_path, monkeypatch):
     repo, origin = _repo(tmp_path)
     monkeypatch.setattr(panel_cmd, "load_check", lambda play, out, seed, viewport, takeover_ms=None: {"ok": True, "why": "ok"})

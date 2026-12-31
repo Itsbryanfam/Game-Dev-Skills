@@ -441,11 +441,19 @@ def _hand_in(cfg):
     # and hand-in branches are pushed to a public repository.
     git = ["git", "-c", "user.name=player", "-c", "user.email=player@example.invalid", "-c", "core.hooksPath=/dev/null"]
     what = f"part {cfg['segment']}" if "segment" in cfg else "session"
-    steps = [git + ["checkout", "-q", "-B", branch], git + ["add", "handin"], git + ["commit", "-q", "-m", f"play {cfg['token']} {what}"],
-             git + ["push", "-q", "-u", "origin", branch]]
-    for st in steps:
-        r = subprocess.run(st, cwd=ROOT, capture_output=True, text=True)
-        if r.returncode != 0 and not (st[5:6] == ["commit"] and "nothing to commit" in (r.stdout + r.stderr)):
+    steps = [["checkout", "-q", "-B", branch], ["add", "handin"], ["commit", "-q", "-m", f"play {cfg['token']} {what}"],
+             ["push", "-q", "-u", "origin", branch]]
+    for step in steps:
+        # The orchestrator deletes a hand-in branch once it has copied it, so a
+        # push can meet that deletion; it goes through a moment later.
+        tries = 3 if step[0] == "push" else 1
+        for attempt in range(tries):
+            r = subprocess.run(git + step, cwd=ROOT, capture_output=True, text=True)
+            if r.returncode == 0 or (step[0] == "commit" and "nothing to commit" in r.stdout + r.stderr):
+                break
+            if attempt + 1 < tries:
+                time.sleep(2 ** attempt)
+        else:
             return False, (r.stderr or r.stdout).strip()[:300]
     return True, branch
 
