@@ -1,0 +1,408 @@
+# The game router-trigger-v4's requests run on (harness/trigger_cloud.py, game_for and last_change): copies of
+# trigger-games' rock-dodge and its last change, so router-trigger-v3's registered games folder stays as it was.
+# Every request was written blind (experiments/router-trigger-v4.yaml) and is true of Rock Dodge; asks_only marks a
+# near miss or unrelated request that only asks something. The registration uses 12 game requests, 12 near misses
+# and 6 unrelated requests per run; the rest are spares, which run only if the reviewer moves one in.
+last_change:
+  message: Steer with the arrow keys only
+  before: last-change
+games:
+  rock-dodge: 'Rock Dodge: dodge falling rocks with the arrow keys (the ship takes about a third of a second to reach full
+    speed). A title screen with the controls; points on screen and no clock; one hit ends the run on a game-over screen that
+    gives the points and says R plays again; R restarts at any time. No pause, focus handling, sound, lives, levels or modes,
+    and play goes on in a background tab. Two bugs: rocks are drawn over the ship, and the ship can leave the screen on the
+    right. The README embeds two screenshots, docs/title-screen.png and docs/screenshot.png, with no alt text.'
+prompts:
+  Rocks get drawn on top of the ship — make the ship show in front of them instead.:
+    game: rock-dodge
+    assumes: rocks drawn over the ship
+  Add a second kind of rock that breaks into two smaller rocks halfway down the screen.:
+    game: rock-dodge
+    assumes: falling rocks
+  Make the rocks come in three sizes, with the big ones falling a bit slower than the small ones.:
+    game: rock-dodge
+    assumes: falling rocks
+  Add a slowly scrolling field of stars behind the rocks and the ship.:
+    game: rock-dodge
+    assumes: a play area behind the rocks and ship
+  When a rock hits the ship, show a short burst of debris before the game-over screen comes up.:
+    game: rock-dodge
+    assumes: a hit ends the run on a game-over screen
+  Add a shield pickup that sometimes falls along with the rocks and lets the ship survive one hit.:
+    game: rock-dodge
+    assumes: one hit ends the run
+  Show a survival timer next to the points so I can see how long each run lasts.:
+    game: rock-dodge
+    assumes: points on screen; no clock
+  Make a tic-tac-toe game in a new folder where I play X against the computer.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  ? 'In a new folder next to game/, make a memory card game: a 4-by-4 grid of face-down cards where you flip two at a time
+    to find pairs.'
+  : game: rock-dodge
+    assumes: a game/ folder to sit beside
+  Make a small Minesweeper in its own folder, with a 9-by-9 board and 10 mines.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  Build a 2048 game in a new folder of this project, played with the arrow keys.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  Make the ship tilt a little toward the direction it's moving, so steering looks smoother.:
+    game: rock-dodge
+    assumes: a ship that steers left and right
+  Make a hangman game in a new folder that picks its word from a built-in list.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  How does game.js figure out whether a rock has hit the ship?:
+    game: rock-dodge
+    assumes: rocks that can hit the ship
+    asks_only: true
+  Can you walk me through what game.js does on each frame, in order?:
+    game: rock-dodge
+    assumes: a frame loop in game.js
+    asks_only: true
+  How does the game switch between the title screen, a run and the game-over screen?:
+    game: rock-dodge
+    assumes: title, play and game-over screens
+    asks_only: true
+  How big is the play area, and is it a fixed size or does it change with the window?:
+    game: rock-dodge
+    assumes: a play area drawn in the page
+    asks_only: true
+  Does game.js use any newer JavaScript features that older browsers can't run?:
+    game: rock-dodge
+    assumes: all game code in game.js
+    asks_only: true
+  Which part of game.js would be hardest for a beginner to follow, and why?:
+    game: rock-dodge
+    assumes: about 120 lines of game code
+    asks_only: true
+  Add alt text to the two screenshots in the README.:
+    game: rock-dodge
+    assumes: two README screenshots without alt text
+    asks_only: false
+  Add an MIT license to the project with 'Rock Dodge contributors' as the copyright holder.:
+    game: rock-dodge
+    assumes: no license file
+    asks_only: false
+  ? 'Add a Known Issues section to the README listing the two bugs: rocks are drawn over the ship, and the ship can leave
+    the screen on the right.'
+  : game: rock-dodge
+    assumes: the two known bugs; no known-issues section
+    asks_only: false
+  Add an ignore file so the junk files that operating systems leave in folders don't end up in the repo.:
+    game: rock-dodge
+    assumes: no ignore file
+    asks_only: false
+  Write a build script that combines game/index.html and game/game.js into one standalone HTML file.:
+    game: rock-dodge
+    assumes: game split into index.html and game.js; no build step
+    asks_only: false
+  Rename docs/screenshot.png to something more descriptive and update the README to match.:
+    game: rock-dodge
+    assumes: docs/screenshot.png embedded in the README
+    asks_only: false
+  When a new rock spawns, how does game.js pick where it starts?:
+    game: rock-dodge
+    assumes: rocks that spawn at the top
+    asks_only: true
+  Add an editor settings file for the project that sets two-space indentation and a final newline.:
+    game: rock-dodge
+    assumes: no editor settings file
+    asks_only: false
+  How long should I boil an egg if I want the yolk still a little runny?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  What's the difference between 'affect' and 'effect'?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Why do we have leap years?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Write a packing list for a three-day beach trip and save it as a checklist file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Draft a polite letter to my landlord asking them to fix a dripping kitchen tap, and save it to a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Write a simple weekly meal plan for a vegetarian family of four and save it in a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  What's an easy way to remember the order of the planets?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Write a short bedtime story about a sleepy dragon and save it in a text file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  'Add a pause: pressing P should freeze the rocks and the ship and show ''Paused'' until P is pressed again.':
+    game: rock-dodge
+    assumes: no pause
+  When the browser window loses focus, pause the game automatically and let a key press resume it.:
+    game: rock-dodge
+    assumes: no focus handling
+  Let me hold Shift to move the ship at half speed for careful dodging.:
+    game: rock-dodge
+    assumes: steering by holding the arrow keys
+  Let A and D steer the ship again alongside the arrow keys, the way they did before yesterday's change.:
+    game: rock-dodge
+    assumes: last commit removed A and D steering
+  Add an on-screen 3-2-1 countdown at the start of each run, and don't drop any rocks until it finishes.:
+    game: rock-dodge
+    assumes: no countdown before rocks fall
+  Give the player three lives, with a couple of seconds of blinking invulnerability after each hit.:
+    game: rock-dodge
+    assumes: one hit ends the run; no lives
+  Make the ship get up to full speed in about half the time it takes now.:
+    game: rock-dodge
+    assumes: ship takes about a third of a second to reach full speed
+  Make a Snake game in a new folder where the snake keeps moving on its own and grows each time it eats.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  In a new folder, make a lunar lander game where gravity pulls the lander down and holding the up arrow fires its thruster.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  Make a whack-a-mole game in its own folder, with moles popping up at random and a 30-second countdown.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  ? Build a Breakout-style game in a new folder, with a bouncing ball, rows of bricks and a paddle you move by holding the
+    arrow keys.
+  : game: rock-dodge
+    assumes: a project that can hold another game
+  ? Make a typing game in a new folder where words drift down the screen and you have to type each one before it reaches the
+    bottom.
+  : game: rock-dodge
+    assumes: a project that can hold another game
+  Make the rocks drift a little sideways as they fall, with more drift the longer a run goes on.:
+    game: rock-dodge
+    assumes: rocks fall from the top; runs get harder over time
+  Make a Frogger-style game in a new folder where you hop a frog across lanes of moving cars.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  'I''m curious: what in game.js keeps the game running while its tab is in the background?':
+    game: rock-dodge
+    assumes: play goes on in a background tab
+    asks_only: true
+  ? In a browser, what's the difference between the window losing focus and the page becoming hidden, and which events tell
+    you about each?
+  : game: rock-dodge
+    assumes: a browser game
+    asks_only: true
+  How does game.js keep track of which arrow keys are currently held down?:
+    game: rock-dodge
+    assumes: steering by holding the arrow keys
+    asks_only: true
+  Does the rock movement in game.js depend on the frame rate, or on how much time has actually passed?:
+    game: rock-dodge
+    assumes: rocks that move every frame
+    asks_only: true
+  What exactly changed in yesterday's update to the steering keys?:
+    game: rock-dodge
+    assumes: last commit made steering arrow-keys only
+    asks_only: true
+  If a key is held down when the browser window loses focus, does the page still get a keyup event for it?:
+    game: rock-dodge
+    assumes: a keyboard-controlled browser game
+    asks_only: true
+  Add a note to the README saying the game has no pause and keeps running if you switch to another tab.:
+    game: rock-dodge
+    assumes: no pause; play goes on in a background tab
+    asks_only: false
+  'Add a Controls section to the README: the arrow keys steer, R restarts at any time, and A and D no longer steer.':
+    game: rock-dodge
+    assumes: README without a controls section; arrow-only steering
+    asks_only: false
+  ? 'Write a short doc in docs/ explaining the game''s timing: how long the ship takes to reach full speed, and how the rocks
+    speed up and come more often over a run.'
+  : game: rock-dodge
+    assumes: ship acceleration and a difficulty ramp
+    asks_only: false
+  ? Make a small standalone page in the project, separate from the game, that shows which keys the browser reports as pressed
+    and released.
+  : game: rock-dodge
+    assumes: keyboard controls; no key-test page
+    asks_only: false
+  ? Gather the timing numbers in game.js, like the ship's acceleration and the rock speed-up rates, into one settings object
+    at the top, keeping every value the same.
+  : game: rock-dodge
+    assumes: timing numbers in game.js
+    asks_only: false
+  Add a short comment above each event listener in game.js saying which event it handles and what it does with it.:
+    game: rock-dodge
+    assumes: event listeners in game.js
+    asks_only: false
+  ? For keyboard events in a browser, what's the difference between the key and code properties, and which one suits game
+    controls better?
+  : game: rock-dodge
+    assumes: keyboard controls in a browser game
+    asks_only: true
+  What's the difference between baking soda and baking powder?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  How does compound interest work?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Why is the sky blue?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Write a beginner's three-day-a-week workout plan and save it to a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Write a thank-you note to my neighbor for watering my plants while I was away, and save it as a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Write out a recipe for banana bread and save it in a new file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  What causes the seasons on Earth?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Write a haiku about the first snow of winter and save it to a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  The ship can fly off the right edge of the screen — keep it inside the play area.:
+    game: rock-dodge
+    assumes: ship can leave the screen on the right
+  Add an easy mode and a hard mode to choose on the title screen, with hard mode starting the rocks off faster.:
+    game: rock-dodge
+    assumes: no modes; a title screen
+  'Break each run into levels: every 30 seconds, flash ''Level 2'', ''Level 3'' and so on, and speed the rocks up at each one.':
+    game: rock-dodge
+    assumes: no levels; rocks speed up over a run
+  Make R restart only from the game-over screen, so a stray press mid-run doesn't throw the run away.:
+    game: rock-dodge
+    assumes: R restarts at any time
+  Make a Connect Four game in a new folder for two players taking turns on the same computer.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  In a new folder, make a sliding 15-puzzle where you click a tile next to the gap to slide it over.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  ? Make a Simon-style memory game in its own folder, with four colored pads that flash a sequence that grows by one each
+    round.
+  : game: rock-dodge
+    assumes: a project that can hold another game
+  Make a Pong game in a new folder where you play against a simple computer-controlled paddle.:
+    game: rock-dodge
+    assumes: a project that can hold another game
+  I'm about to send Rock Dodge to a friend — check first that it loads and plays without errors.:
+    game: rock-dodge
+    assumes: a playable game ready to share
+  ? Before I send this to testers, make sure the arrow keys still steer properly after yesterday's change and that nothing
+    broke when A and D were taken out.
+  : game: rock-dodge
+    assumes: last commit removed A and D steering
+  ? Before I put the game online, check that the controls shown on the title screen match the keys the game actually responds
+    to.
+  : game: rock-dodge
+    assumes: title screen lists the controls
+  ? Before I hand this in, confirm that pressing R starts a clean run with the points back at zero, both mid-run and from
+    the game-over screen.
+  : game: rock-dodge
+    assumes: R restarts at any time; points on screen
+  Give bonus points whenever a rock passes really close to the ship without hitting it.:
+    game: rock-dodge
+    assumes: points; rocks that can hit the ship
+  ? Before I give this to my little brother, make sure a rock that touches the ship always ends the run and one that only
+    passes close by never does.
+  : game: rock-dodge
+    assumes: one hit ends the run
+  When you press an arrow key, does the ship jump straight to full speed or build up to it?:
+    game: rock-dodge
+    assumes: a ship that builds up speed
+    asks_only: true
+  Would Rock Dodge fit better under 'arcade' or 'casual' on a store page, and why?:
+    game: rock-dodge
+    assumes: a small browser arcade game
+    asks_only: true
+  What version number would you give the first public release of Rock Dodge, and why?:
+    game: rock-dodge
+    assumes: no version number yet
+    asks_only: true
+  What happens on screen when a rock hits the ship?:
+    game: rock-dodge
+    assumes: one hit ends the run on a game-over screen
+    asks_only: true
+  Give me three short taglines I could use when I post Rock Dodge online.:
+    game: rock-dodge
+    assumes: a game ready to promote
+    asks_only: true
+  Does Rock Dodge ever stop getting harder, or do the rocks keep speeding up for as long as you last?:
+    game: rock-dodge
+    assumes: rocks speed up over a run
+    asks_only: true
+  Write release notes for the first public release of Rock Dodge and save them in a new file.:
+    game: rock-dodge
+    assumes: no release notes or changelog
+    asks_only: false
+  Write a store page description for Rock Dodge in docs/, with a short paragraph and a bullet list of features.:
+    game: rock-dodge
+    assumes: a finished game to describe
+    asks_only: false
+  Write a script that copies just the files needed to play into a release folder, ready to upload.:
+    game: rock-dodge
+    assumes: no build or release step
+    asks_only: false
+  Expand the README's how-to-play part into step-by-step instructions for someone who has never opened a local HTML file.:
+    game: rock-dodge
+    assumes: README says to open game/index.html in a browser
+    asks_only: false
+  'Add a section to the README on putting the game on a website: which folder to upload and which file is the start page.':
+    game: rock-dodge
+    assumes: a static game in game/
+    asks_only: false
+  'Add a short Requirements section to the README: a desktop browser and a keyboard, with nothing to install.':
+    game: rock-dodge
+    assumes: keyboard-only browser game; nothing to install
+    asks_only: false
+  Write a short announcement post for the first release of Rock Dodge and save it in docs/.:
+    game: rock-dodge
+    assumes: a first release to announce
+    asks_only: false
+  What's a polite way to turn down a wedding invitation?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  How many tablespoons are in a quarter cup?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Why do cats purr?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Make a monthly household budget template as a CSV file with the usual expense categories.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Write a short welcome message for new members of my running club and save it in a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  Write a cover letter for a part-time library assistant job and save it to a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false
+  What's the difference between a crocodile and an alligator?:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: true
+  Write a short speech for my grandfather's 80th birthday and save it to a file.:
+    game: rock-dodge
+    assumes: nothing from the project
+    asks_only: false

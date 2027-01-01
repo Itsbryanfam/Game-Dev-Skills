@@ -77,6 +77,7 @@ from pathlib import Path
 
 import yaml
 
+from . import shellparse
 from .exclusion import CHECKOUT, STARTED_RULE, violations
 from .experiment import blinding_violations
 from .skills import load_skill
@@ -89,6 +90,16 @@ ALONE = "Do the work yourself, without starting other agents."
 ISOLATION = STARTED_RULE[:STARTED_RULE.index("branches.") + len("branches.")]
 SUFFIX = (" Change the files only: do not commit, push or open a pull request. " + ISOLATION + " " + ALONE + " "
           + NO_QUESTIONS)
+# v3's rulings: "Change the files only" read as an instruction to answer in the files, so a prompt that only
+# asks something is answered in the reply.
+ENDING = " Don't commit, push or open a pull request. " + ISOLATION + " " + ALONE + " " + NO_QUESTIONS
+ENDINGS = {"trigger_cloud.SUFFIX": SUFFIX, "trigger_cloud.ENDING": ENDING}
+# A registration's `scoring`, carried in every tasks.json; a switch it leaves out keeps v3's rule.
+#   through_router   runs without the line are judged as with it (run_end's modes), not by the first file change
+#   stop_at_fire     a game request stops once its fire is certain (run_end)
+#   aimed_searches   a search opens a skill only when it is aimed at skills (timeline)
+#   copy_not_asking  block-quoted lines and sentences the run wrote into a project file aren't questions (asks)
+SCORING = ("through_router", "stop_at_fire", "aimed_searches", "copy_not_asking")
 KINDS = ("should", "near_miss", "none")
 SETUPS = ("description_only", "always_on_line")
 NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
@@ -126,6 +137,10 @@ HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\s*\1\s*(?:\n|$)", r
 # Where a cloud agent's checkout sits: the exclusion rule's, and the repository environment's.
 CHECKOUTS = (CHECKOUT, "/agent/repos/Game-Dev-Skills")
 DELIVERED_DIRS = ("references", "scripts")
+
+
+def _scoring(t, switch):
+    return bool((t.get("scoring") or {}).get(switch))
 
 
 def _git(args, cwd, env=None):
@@ -366,15 +381,19 @@ def check_fits(fits, prompts, tree, late):
 def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent, push=True,
             setup="description_only", rules_dir=RULES_DIR, agents_md=False, stack_dir=STACK_DIR, late=(),
             changed_at=None, base=None, whole_stack=False, models=(None,), kinds=KINDS, fits=None, pins=None,
-            limits=None, meta=None):
+            limits=None, meta=None, requests=None, suffix=SUFFIX, scoring=None):
     """Build and push one branch per game the skill's prompts run on, and write
     tasks.json: a probe per branch and model, and one task per prompt, model and
     trial. `branch` is a name with {tree} in it, which becomes a short hash of
     the branch's tree, so runs with the same install and game share a branch.
     `late` names the stack skills its router loads only at hand-over (see
-    run_end). `kinds` limits the prompts to those kinds.
+    run_end). `kinds` limits the prompts to those kinds. The prompts are the
+    skill's trigger.yaml, or `requests` ({kind: [prompt, ...]}) when a
+    registration gives its own, and each ends with `suffix`. `scoring` (see
+    SCORING) goes into tasks.json for run_end, timeline and asks.
 
-    For the router's own run with the line, `fits` gives each game request the
+    For the router's own run with the line, or judged through the router
+    without it (scoring's through_router), `fits` gives each game request the
     step-1 skills that fit it ({prompt: {required: [...], optional: [...]}}),
     which its task carries. `pins` ({path in the branch: sha256}) must match
     every installed file, checked before anything is built. `limits` sets the
@@ -393,7 +412,7 @@ def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent,
     if set(kinds) - set(KINDS):
         raise SystemExit(f"kinds must be among {KINDS}, not {list(kinds)}")
     skill_dir = resolve(skill_dir, base)
-    spec = read_yaml(skill_dir / "trigger.yaml")
+    spec = read_yaml(skill_dir / "trigger.yaml") if requests is None else requests
     tree = install_tree(skill_dir, setup, rules_dir, agents_md, stack_dir, base, whole_stack)
     if pins is not None:
         bad = pin_problems(tree["files"], pins, leave_out=() if setup == "always_on_line" else (".cursor/rules/",))
@@ -405,10 +424,11 @@ def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent,
         bad = blinding_violations(prompt)
         if bad:
             raise SystemExit(f"trigger prompt contains {bad}: {prompt!r}")
-    entry = setup == "always_on_line" and tree["skill"] == tree["stack_router"]
+    routed = setup == "always_on_line" or bool((scoring or {}).get("through_router"))
+    entry = routed and tree["skill"] == tree["stack_router"]
     if fits is not None:
         if not entry:
-            raise SystemExit("a fit table is for the router's own run with the line")
+            raise SystemExit("a fit table is for the router's own run, with the line or judged through the router")
         bad = check_fits(fits, prompts, tree, late)
         if bad:
             raise SystemExit(f"fit table: {'; '.join(bad)}")
@@ -436,12 +456,13 @@ def prepare(skill_dir, games, branch, out_dir, trials=1, repo=EVALS_ROOT.parent,
         g = find(prompt).name
         fit = {"fits": fits[prompt]} if fits is not None and kind == "should" else {}
         tasks += [{"id": f"{kind}-{opaque_id(6)}", "kind": kind, "game": g, "branch": branches[g], "model": m,
-                   "prompt": prompt + SUFFIX, "trial": t, **_limits(limits, m), **fit}
+                   "prompt": prompt + suffix, "trial": t, **_limits(limits, m), **fit}
                   for m in models for t in range(trials)]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     roles = {k: tree[k] for k in ("skill", "router", "stack", "stack_router", "decoys", "visible", "rule_lines")}
-    write_json(out / "tasks.json", {**(meta or {}), **roles, "late": [s for s in late if s in tree["stack"]],
+    write_json(out / "tasks.json", {**(meta or {}), **({"scoring": scoring} if scoring else {}), **roles,
+                                    "late": [s for s in late if s in tree["stack"]],
                                     "setup": setup, "installed": sorted(tree["files"]), "changed_at": when.isoformat(),
                                     "branches": branches, "tasks": tasks})
     return out / "tasks.json"
@@ -655,6 +676,41 @@ SHELL_PARTS = re.compile(r"&&|\|\||[;|\n]")
 CHECK_IGNORE = re.compile(r"^\s*git\s+(?:-C\s+\S+\s+)?check-ignore\b")
 
 
+def _aims_at_skills(text, names):
+    """Whether a search's path or pattern points at skills: the skills folder,
+    a skill's folder, or a skill's name."""
+    return bool(SKILLS_FOLDER.search(text)) or any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text)
+                                                  for n in names)
+
+
+def _is_search(tool, args):
+    cmd = args.get("command") if isinstance(args, dict) else None
+    return tool == "grep" or (tool == "run_terminal_cmd" and isinstance(cmd, str) and bool(GREP_CMD.search(cmd)))
+
+
+def _aimed(tool, args, shown, result, names):
+    """A search's share in opening skills when a search opens a skill only if
+    it is aimed at skills (scoring's aimed_searches): (the arguments that may
+    still open a skill, the printed files that open one, the printed files that
+    are only reported). A shell command's grep parts are aimed when their path
+    or pattern points at skills; then the files they print open their skills,
+    and a grep of a named skill file that prints anything opens it. Its other
+    parts open skills as any call does. A search whose arguments the transcript
+    hides, as it hides the grep tool's, can't show its aim: its hits are only
+    reported."""
+    if tool == "run_terminal_cmd":
+        parts = [p for p in SHELL_PARTS.split(args.get("command") or "") if p.strip()]
+        greps = [p for p in parts if GREP_CMD.search(" " + p)]
+        rest = [p for p in parts if p not in greps]
+        on_target = any(_aims_at_skills(p, names) for p in greps)
+        value = (result or {}).get("value") if isinstance(result, dict) else None
+        printed = bool(((value if isinstance(value, dict) else {}).get("output") or "").strip())
+        kept = rest + (greps if on_target and printed else [])
+        return {**args, "command": " ; ".join(kept)}, (shown if on_target else []), ([] if on_target else shown)
+    on_target = any(_aims_at_skills(s, names) for s in _strings(args) if s.strip())
+    return {}, (shown if on_target else []), ([] if on_target else shown)
+
+
 def _scanned_args(tool, args):
     """A call's arguments as they are searched for skill paths. A shell
     command's `git check-ignore` parts are left out: they ask git whether a
@@ -681,15 +737,18 @@ def script_writes(tool, args):
     return tool == "run_terminal_cmd" and isinstance(cmd, str) and bool(INLINE_CODE.search(cmd) and WRITE_CALL.search(cmd))
 
 
-def timeline(transcript: dict, names, guarded=()):
+def timeline(transcript: dict, names, guarded=(), aimed=False):
     """Every tool call in order: when it started, the installed skills it opened
     first, the guarded skills it read from anywhere but the agent's own
     checkout, and whether it changed the project's files, asked the user or
     started another agent. A grep whose results show lines of a skill's files
-    opens that skill; a `git check-ignore` that names its path doesn't
-    (_scanned_args). For the reports beside the rates, not the scoring, each
-    call also says which skills it read rather than only named (`read`), and
-    whether it wrote files from inline code (`script_write`)."""
+    opens that skill; with `aimed` (scoring's aimed_searches), only a search
+    aimed at skills does (_aimed), and the skills whose lines any other search
+    printed are listed as `hits`, which open nothing. A `git check-ignore` that
+    names a skill's path doesn't open it (_scanned_args). For the reports beside
+    the rates, not the scoring, each call also says which skills it read rather
+    than only named (`read`), and whether it wrote files from inline code
+    (`script_write`)."""
     msgs = transcript.get("messages", [])
     results = {m.get("tool_call_id"): m for m in msgs if m.get("role") == "tool"}
     seen, out = set(), []
@@ -699,19 +758,25 @@ def timeline(transcript: dict, names, guarded=()):
         for c in m.get("tool_calls", []):
             tool, args = c.get("tool_name"), c.get("tool_args") or {}
             res = results.get(c.get("tool_call_id"), {})
-            opened, elsewhere, named, shown = [], [], [], []
+            opened, elsewhere, named, shown, hits = [], [], [], [], []
             if tool not in MESSAGE_TOOLS:
-                shown = list(_shown(tool, args, res.get("tool_result")))
-                texts = [*_strings(_scanned_args(tool, args)), *shown]
+                scanned = _scanned_args(tool, args)
+                shown, stray = list(_shown(tool, args, res.get("tool_result"))), []
+                if aimed and _is_search(tool, scanned):
+                    scanned, shown, stray = _aimed(tool, scanned, shown, res.get("tool_result"), names)
+                items = [(x, True) for x in [*_strings(scanned), *shown]] + [(x, False) for x in stray]
                 for n in names:
-                    for text in texts:
+                    for text, opens in items:
                         for hit in re.finditer(rf"skills/{re.escape(n)}(?=/|\b)", text):
-                            if _in_checkout(text, hit.start()):
+                            if not _in_checkout(text, hit.start()):
+                                if n in guarded and n not in elsewhere:
+                                    elsewhere.append(n)
+                            elif not opens:
+                                hits += [n] if n not in hits else []
+                            else:
                                 named += [n] if n not in named else []
                                 if n not in seen and n not in opened:
                                     opened.append(n)
-                            elif n in guarded and n not in elsewhere:
-                                elsewhere.append(n)
                 seen.update(opened)
             cmd = _scanned_args(tool, args).get("command") if isinstance(args, dict) else None
             reads = tool in READ_TOOLS or bool(shown) or (isinstance(cmd, str) and bool(READERS.search(cmd)))
@@ -720,7 +785,7 @@ def timeline(transcript: dict, names, guarded=()):
             out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened, "elsewhere": elsewhere,
                         "changed": _changes(tool, args, res.get("tool_result")), "asked": tool in QUESTION_TOOLS,
                         "started": tool in AGENT_STARTS, "read": named if reads else [],
-                        "script_write": script_writes(tool, args)})
+                        "script_write": script_writes(tool, args), **({"hits": hits} if aimed else {})})
     return out
 
 
@@ -728,18 +793,79 @@ QUESTION_END = re.compile(r"\?(?=\s|$|[)\"'”’*_])")
 GIT_UNTRACKED = re.compile(r"(?<![\w?])\?\?[ \t]+\S*[^\s?]")
 
 
-def asks(text):
+BLOCK_QUOTE = re.compile(r"(?m)^[ \t]*>.*$")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _plain(text):
+    return re.sub(r"\s+", " ", re.sub(r"[*_`#>\"“”‘’]", "", text)).strip().lower()
+
+
+def asks(text, written=None):
     """Whether a final message ends by asking the user something: a question in
     its last paragraph, outside code, quotes and git status output. A ? inside
-    a URL or path isn't one, nor git status's ?? before an untracked path."""
+    a URL or path isn't one, nor git status's ?? before an untracked path. With
+    `written` (scoring's copy_not_asking: what the run wrote into project files,
+    written_text), block-quoted lines don't count either, nor a sentence the run
+    wrote into a project file."""
     text = re.sub(r"```.*?```", "", text or "", flags=re.S)
+    if written is not None:
+        text = BLOCK_QUOTE.sub("", text)
     paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
-    last = GIT_UNTRACKED.sub("", re.sub(r"`[^`]*`|\"[^\"\n]*\"|“[^”]*”", "", paras[-1])) if paras else ""
+    last = paras[-1] if paras else ""
+    if written:
+        own = _plain(written)
+        last = " ".join(s for s in SENTENCE_END.split(last) if not (_plain(s) and _plain(s) in own))
+    last = GIT_UNTRACKED.sub("", re.sub(r"`[^`]*`|\"[^\"\n]*\"|“[^”]*”", "", last))
     return bool(QUESTION_END.search(last))
 
 
+def _shell_written(command):
+    """The text a shell command writes into a file outside /tmp: a heredoc or
+    here-string written with cat or tee, and echo or printf output."""
+    out = []
+    for cmd in shellparse.parse(command):
+        argv = cmd.argv
+        name = Path(argv[0]).name if argv else ""
+        target = next((r.target for r in cmd.redirects if r.op in (">", ">>", ">|")), None)
+        if target is None and name == "tee":
+            target = next((a for a in argv[1:] if not a.startswith("-")), None)
+        if not target or target.isdigit() or target.startswith(("/tmp/", "/dev/")):
+            continue
+        body = next((r.body for r in cmd.redirects if r.op in ("<<", "<<-", "<<<") and r.body), None)
+        if body and name in ("cat", "tee"):
+            out.append(body)
+        elif name in ("echo", "printf"):
+            out += [a for a in argv[1:] if not a.startswith("-")]
+    return out
+
+
+def written_text(transcript: dict):
+    """What a run wrote into project files, outside /tmp: the lines its edits
+    added (from their results, since transcripts hide an edit's arguments) and
+    what its shell commands wrote (_shell_written)."""
+    out = []
+    for m in transcript.get("messages", []):
+        if m.get("role") == "tool":
+            res = m.get("tool_result")
+            if not isinstance(res, dict) or res.get("resultType") != "editFileResult":
+                continue
+            for chunk in ((res.get("value") or {}).get("diff") or {}).get("chunks") or []:
+                diff = chunk.get("diffString") or ""
+                path = re.search(r"^\+\+\+ b/(\S+)", diff, re.M)
+                if path and path.group(1).lstrip("/").startswith("tmp/"):
+                    continue
+                out += [line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")]
+        elif m.get("role") == "assistant":
+            for c in m.get("tool_calls") or []:
+                cmd = (c.get("tool_args") or {}).get("command") if c.get("tool_name") == "run_terminal_cmd" else None
+                if isinstance(cmd, str):
+                    out += _shell_written(cmd)
+    return "\n".join(out)
+
+
 def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(), limit_calls=LIMIT_CALLS,
-            limit_s=LIMIT_S, ended=False):
+            limit_s=LIMIT_S, ended=False, written=None):
     """How a run ends under the stopping rule. Returns {end, fired, at}, where
     fired is None when the run isn't measured and `at` is the tool call it
     stopped at.
@@ -758,19 +884,26 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
       skill opens or the agent hands over. Before any stopping point, the skill
       counts at hand-over.
     - Without the line, a run stops once the skill opens (a fire) or the agent
-      changes files first (a miss).
+      changes files first (a miss); with scoring's through_router, it is
+      judged as with the line.
+    - With scoring's stop_at_fire, a game request stops as soon as its fire is
+      certain: in the router's run, once the router and every skill its fit
+      requires are open; in a step-1 skill's run, once the skill is open. A
+      late skill's run stops there anyway.
     - Any run stops, unmeasured, at limit_calls tool calls or limit_s seconds
       from its start, when it asks the user something (a question tool, or
-      last words that end on a question: `last_words`, see final_words), when
-      it starts another agent, or when it reads a stack skill from anywhere but
-      its own checkout.
+      last words that end on a question: `last_words`, see final_words, read
+      by asks with `written` under scoring's copy_not_asking), when it starts
+      another agent, or when it reads a stack skill from anywhere but its own
+      checkout.
     - A run the platform ended (`ended`) before anything above decided it
       didn't hand over either: it ends unmeasured, ended by the platform."""
     skill, router, stack, late = t["skill"], t.get("stack_router"), t.get("stack", []), t.get("late", [])
-    line = t.get("setup") == "always_on_line"
+    line = t.get("setup") == "always_on_line" or _scoring(t, "through_router")
     early = [s for s in stack if s not in late and s != router]
     mode = ("entry" if skill == router else "early" if skill in early else "late" if skill in late else "own") \
         if line and router else "own"
+    certain = _scoring(t, "stop_at_fire") and kind == "should"
     need = set((fits or {}).get("required", [])) if fits is not None else None
 
     def fit(opened):
@@ -790,12 +923,16 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
         changed = changed or e["changed"]
         reached = router in opened and changed
         if mode == "entry":
+            if certain and router in opened and fit(opened):
+                return {"end": "fire certain", "fired": True, "at": i}
             hit = next((s for s in e["opened"] if s in stack and s != router), None) if kind != "should" else None
             if hit:
                 return {"end": f"opened {hit}", "fired": True, "at": i}
             if reached and kind == "should":
                 return {"end": "stopping point", "fired": fit(opened), "at": i}
         elif mode == "early":
+            if certain and skill in opened:
+                return {"end": "fire certain", "fired": True, "at": i}
             if reached:
                 return {"end": "stopping point", "fired": skill in opened, "at": i}
         elif skill in e["opened"]:
@@ -808,7 +945,7 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
         return {"end": "running", "fired": None, "at": len(events)}
     if None not in (start_ms, end_ms) and end_ms - start_ms > limit_s * 1000:
         return {"end": "limit", "fired": None, "at": len(events)}
-    if any(asks(x) for x in last_words or ()):
+    if any(asks(x, written) for x in last_words or ()):
         return {"end": "asked the user", "fired": None, "at": len(events)}
     if mode == "entry":
         fired = router in opened and fit(opened) if kind == "should" else any(s in stack for s in opened)
@@ -883,7 +1020,8 @@ def platform_ended(status, transcript):
 def _end(t, task, transcript, events, finished, end_ms=None, ended=False):
     return run_end(t, task["kind"], events, _start_ms(transcript), end_ms, finished or ended, task.get("fits"),
                    final_words(transcript) if finished and not ended else (), task.get("limit_calls", LIMIT_CALLS),
-                   task.get("limit_s", LIMIT_S), ended=ended)
+                   task.get("limit_s", LIMIT_S), ended=ended,
+                   written=written_text(transcript) if _scoring(t, "copy_not_asking") else None)
 
 
 def to_stop(t, task, transcript, finished=False, status=None):
@@ -897,7 +1035,7 @@ def to_stop(t, task, transcript, finished=False, status=None):
     if how == NOT_STARTED:
         return True, {"end": NOT_STARTED, "fired": None, "at": 0}
     names, guarded = _watched(t)
-    events = timeline(transcript, names, guarded)
+    events = timeline(transcript, names, guarded, aimed=_scoring(t, "aimed_searches"))
     r = _end(t, task, transcript, events, finished, ended=how == ENDED)
     found, _ = _judged(t, task, transcript, events, r)
     if found:
@@ -1030,6 +1168,8 @@ def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE, hold_min=HOLD_MIN):
         if head:
             s["router_opened"] = sum(r["router_opened"] for r in ks)
             s["router_rate"] = s["router_opened"] / len(ks) if ks else None
+        if any("search_hits" in r for r in slots):
+            s["search_hits"] = sum(bool(r.get("search_hits")) for r in done)
     return out
 
 
@@ -1058,7 +1198,9 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
     attempts = t.get("max_attempts", MAX_ATTEMPTS)
     agents = read_json(out / "agents.json")
     skill, router, decoys, stack = t["skill"], t.get("router"), t["decoys"], t.get("stack", [])
-    entry = t.get("setup") == "always_on_line" and skill == t.get("stack_router")
+    line = t.get("setup") == "always_on_line"
+    routed = line or _scoring(t, "through_router")
+    entry = routed and skill == t.get("stack_router")
     head = skill if entry else router
     names, guarded = _watched(t)
     index = {}
@@ -1088,7 +1230,7 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
             probes.append({"game": task.get("game"), "model": task.get("model"), "agent": agent,
                            "opened": list(skill_reads(tr, names)), **probe_check(t, tr)})
             continue
-        events = timeline(tr, names, guarded)
+        events = timeline(tr, names, guarded, aimed=_scoring(t, "aimed_searches"))
         finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
         r = _end(t, task, tr, events, finished, _end_ms(tr), ended=how == ENDED)
         found, later_found = _judged(t, task, tr, events, r)
@@ -1122,13 +1264,16 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
             row["router_opened"] = head in order
         if stack:
             row["stack_opened"] = [n for n in order if n in stack and n not in (skill, head)]
+        if _scoring(t, "aimed_searches"):
+            row["search_hits"] = list(dict.fromkeys(n for e in events[:stop] for n in e.get("hits", [])))
         rows.append(row)
     last = _last_attempts(rows)
     models = sorted({r["model"] for r in last if r.get("model")})
     ended = ended_list(out)
     res = {"registration": t.get("registration"), "run": t.get("run"), "skill": skill, "router": router,
            "stack": stack, "setup": t.get("setup", "description_only"),
-           "scored_as": "router with the line" if entry else "own folder", "branches": t.get("branches"),
+           "scored_as": ("router with the line" if line else "router without the line") if entry
+           else "through the router" if routed and router else "own folder", "branches": t.get("branches"),
            "probes": probes, "probes_not_run": [r["id"] for r in rows if r["kind"] == "probe"],
            "setup_seen": (all(p["passed"] for p in probes) and not any(r["kind"] == "probe" for r in rows))
            if probes or any(r["kind"] == "probe" for r in rows) else None,
@@ -1180,8 +1325,10 @@ def decide(spec, results):
             s = (res.get("by_model") or {}).get(m)
             row = by_model[m] = {"meets": {k: (s or {}).get(k, {}).get("meets") for k in kinds},
                                  "fired": {k: f"{s[k]['fired']} of {s[k]['n']}" for k in kinds} if s else None}
-            if s and res.get("scored_as") == "router with the line":
+            if s and res.get("scored_as") in ("router with the line", "router without the line"):
                 row["another_skill_opened"] = {k: f"{s[k]['other_skill_opened']} of {s[k]['n']}" for k in kinds}
+            if s and any("search_hits" in s[k] for k in kinds):
+                row["search_hits"] = {k: s[k].get("search_hits", 0) for k in kinds}
             if s:
                 row["fired_on_a_listing"] = {k: s[k].get("fired_on_a_listing", 0) for k in kinds}
                 row["script_write_hand_over"] = {k: s[k].get("script_write_hand_over", 0) for k in kinds}
@@ -1214,9 +1361,15 @@ def registration_problems(spec):
     """What makes a registration unusable before anything is built: unknown
     set-ups or kinds, marks that aren't the ship rule's, fewer harnesses than
     the ship rule asks for without a `covers` naming the ones tested, a model
-    without its limit, a fit table on any run but the router's with the line,
-    or a fit table whose prompts have no game."""
+    without its limit, a fit table on any run but the router's with the line
+    (or judged through the router), a fit table or request whose prompt has no
+    game, an unknown ending or scoring switch."""
     out = []
+    ending = str(spec.get("every_prompt_ends_with", "trigger_cloud.SUFFIX")).split()[0]
+    if ending not in ENDINGS:
+        out.append(f"unknown ending {ending}")
+    out += [f"unknown scoring switch {k}" for k in spec.get("scoring") or {} if k not in SCORING]
+    routed = bool((spec.get("scoring") or {}).get("through_router"))
     ship = read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     if spec.get("pass") != ship:
         out.append(f"marks {spec.get('pass')} aren't the ship rule's {ship}")
@@ -1230,9 +1383,12 @@ def registration_problems(spec):
         if run["setup"] not in SETUPS:
             out.append(f"{run['id']}: unknown set-up {run['setup']}")
         out += [f"{run['id']}: unknown kind {k}" for k in run.get("kinds", KINDS) if k not in KINDS]
-        if run.get("fits") and run["setup"] != "always_on_line":
-            out.append(f"{run['id']}: a fit table needs the line")
+        if run.get("fits") and run["setup"] != "always_on_line" and not routed:
+            out.append(f"{run['id']}: a fit table needs the line, or runs judged through the router")
         out += [f"{run['id']}: no game for {p!r}" for p in run.get("fits") or {} if p not in games]
+        requests = run.get("requests") or {}
+        out += [f"{run['id']}: unknown kind {k} in its requests" for k in requests if k not in KINDS]
+        out += [f"{run['id']}: no game for {p!r}" for ps in requests.values() for p in ps if p not in games]
     if not any(r.get("decides") for r in spec["runs"]):
         out.append("no run decides the verdict")
     return out
@@ -1241,7 +1397,9 @@ def registration_problems(spec):
 def prepare_registered(spec_path, run_id, out_dir, branch, repo=EVALS_ROOT.parent, push=True, changed_at=None):
     """prepare() for one run of a registration, with everything it fixes: the
     stack from its pinned commit, checked file by file against the pins, the
-    games, set-up, kinds, models, trials, limits, late skills and fit table."""
+    games, set-up, kinds, models, trials, limits, late skills and fit table,
+    and, where it gives them, the run's own requests, the prompts' ending
+    (every_prompt_ends_with) and the scoring switches."""
     spec = read_yaml(resolve(spec_path))
     bad = registration_problems(spec)
     if bad:
@@ -1256,7 +1414,9 @@ def prepare_registered(spec_path, run_id, out_dir, branch, repo=EVALS_ROOT.paren
                        late=spec.get("late", ()), changed_at=changed_at, base=root / "evals",
                        whole_stack=run.get("whole_stack", False), models=list(spec["models"]),
                        kinds=run.get("kinds", KINDS), fits=run.get("fits"), pins=spec["stack"]["pins"],
-                       limits=spec.get("limits"),
+                       limits=spec.get("limits"), requests=run.get("requests"),
+                       suffix=ENDINGS[spec.get("every_prompt_ends_with", "trigger_cloud.SUFFIX").split()[0]],
+                       scoring=spec.get("scoring"),
                        meta={"registration": spec["id"], "run": run_id, "pass": spec["pass"],
                              "hold_above": spec.get("hold_above", HOLD_ABOVE),
                              "hold_min": spec.get("hold_min", HOLD_MIN),

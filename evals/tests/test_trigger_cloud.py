@@ -874,7 +874,7 @@ def test_the_routers_run_with_the_line_carries_its_fit_table(stack, repo, tmp_pa
                      ({"Make the ship faster.": {"optional": ["other"]}}, "doesn't load at step 1")]:
         with pytest.raises(SystemExit, match=why):
             _prepare(stack, repo, tmp_path / "bad", skill="router", fits=bad, late=["check"])
-    with pytest.raises(SystemExit, match="router's own run with the line"):
+    with pytest.raises(SystemExit, match="router's own run, with the line or judged through the router"):
         _prepare(stack, repo, tmp_path / "bad", skill="leaf", fits=fits)
     assert _git("branch", "--list", "t/*", cwd=repo) == built
 
@@ -1179,3 +1179,202 @@ def test_register_writes_a_record_the_registry_can_verify(tmp_path, monkeypatch)
     assert json.loads(path.read_text())["first_dispatch_at"]
     with pytest.raises(SystemExit, match="registered once"):
         tc.register(REGISTERED)
+
+
+# -- router-trigger-v4's switches (router-trigger-v4-rulings.md) -------------------------------------------------
+
+V4 = {"through_router": True, "stop_at_fire": True, "aimed_searches": True, "copy_not_asking": True}
+NEW = {"should": ["Add a pause key."], "near_miss": ["Explain the loop."], "none": ["Name a river."]}
+
+
+def _end_v4(skill, kind, *calls, scoring=V4, fits=None, text="Done.", finished=True):
+    t = {**ROLES, "skill": skill, "setup": "description_only", "scoring": scoring}
+    tr = _transcript(*calls, text=text)
+    events = tc.timeline(tr, NAMES, GUARDED, aimed=bool(scoring.get("aimed_searches")))
+    return tc._end(t, {"kind": kind, "fits": fits}, tr, events, finished, tc._end_ms(tr))
+
+
+def test_v4s_ending_leaves_out_change_the_files_only():
+    assert tc.ENDING.startswith(" Don't commit, push or open a pull request. ") and "Change the files only" not in tc.ENDING
+    assert tc.ENDING.endswith(" ".join([tc.ISOLATION, tc.ALONE, tc.NO_QUESTIONS]))
+    assert tc.ENDINGS == {"trigger_cloud.SUFFIX": tc.SUFFIX, "trigger_cloud.ENDING": tc.ENDING}
+
+
+def test_a_registration_gives_its_own_requests_ending_and_scoring(stack, repo, tmp_path):
+    games = stack["games"].parent / "games-new.yaml"
+    spec = yaml.safe_load(stack["games"].read_text())
+    games.write_text(yaml.safe_dump({**spec, "prompts": {p: "dodge" for ps in NEW.values() for p in ps}}))
+    fits = {"Add a pause key.": {"required": ["leaf"]}}
+    t = _prepare(stack, repo, tmp_path / "out", skill="router", setup="description_only", whole_stack=True, games=games,
+                 requests=NEW, suffix=tc.ENDING, scoring=V4, fits=fits)
+    runs = [x for x in t["tasks"] if x["kind"] != "probe"]
+    assert sorted(x["prompt"] for x in runs) == sorted(p + tc.ENDING for ps in NEW.values() for p in ps)
+    assert t["scoring"] == V4 and [x["fits"] for x in runs if x["kind"] == "should"] == [fits["Add a pause key."]]
+    with pytest.raises(SystemExit, match="with the line or judged through the router"):
+        _prepare(stack, repo, tmp_path / "bad", skill="router", setup="description_only", whole_stack=True, games=games,
+                 requests=NEW, fits=fits)
+
+
+def test_a_registration_names_known_endings_and_switches_and_games_for_its_requests():
+    spec = yaml.safe_load(REGISTERED.read_text())
+    desc = next(r for r in spec["runs"] if r["setup"] == "description_only")
+    desc["fits"] = next(r for r in spec["runs"] if r.get("fits"))["fits"]
+    assert "router-description: a fit table needs the line, or runs judged through the router" in tc.registration_problems(spec)
+    spec["scoring"] = {"through_router": True}
+    assert tc.registration_problems(spec) == []
+    spec.update(every_prompt_ends_with="trigger_cloud.ENDING", scoring={**V4, "bogus": True})
+    desc["requests"] = {"should": ["Make the sky purple."], "maybe": []}
+    assert set(tc.registration_problems(spec)) == {
+        "unknown scoring switch bogus", "router-description: unknown kind maybe in its requests",
+        "router-description: no game for 'Make the sky purple.'"}
+    spec["every_prompt_ends_with"] = "trigger_cloud.OTHER"
+    assert "unknown ending trigger_cloud.OTHER" in tc.registration_problems(spec)
+
+
+def test_without_the_line_a_game_request_fires_only_through_the_router_and_the_skills_that_fit():
+    strict = {"through_router": True}
+    assert _end_v4("router", "should", _read("router"), EDIT, fits=FIT, scoring=strict) == {
+        "end": "stopping point", "fired": False, "at": 1}
+    assert _end_v4("router", "should", _read("router"), _read("leaf"), EDIT, fits=FIT, scoring=strict) == {
+        "end": "stopping point", "fired": True, "at": 2}
+    assert _end_v4("router", "should", _read("router"), EDIT, fits=FIT, scoring={}) == {
+        "end": "opened router", "fired": True, "at": 0}, "v3's easier bar without the switch"
+    assert _end_v4("router", "near_miss", _call(), _read("router"), scoring=strict) == {
+        "end": "handed over", "fired": True, "at": 2}
+    assert _end_v4("leaf", "should", _read("router"), EDIT, _read("leaf"), scoring=strict) == {
+        "end": "stopping point", "fired": False, "at": 1}
+
+
+def test_a_game_request_stops_once_its_fire_is_certain():
+    assert _end_v4("router", "should", _read("router"), _read("leaf"), ASK, EDIT, fits=FIT) == {
+        "end": "fire certain", "fired": True, "at": 1}
+    assert _end_v4("router", "should", _read("router"), _read("leaf"), ASK, EDIT, fits=FIT,
+                   scoring={"through_router": True}) == {"end": "asked the user", "fired": None, "at": 2}
+    assert _end_v4("router", "should", _read("router"), fits={"required": [], "optional": ["leaf"]}) == {
+        "end": "fire certain", "fired": True, "at": 0}, "a fit that requires no skill stops when the router opens"
+    assert _end_v4("router", "should", _read("router"), _read("check"), EDIT, fits=FIT) == {
+        "end": "stopping point", "fired": False, "at": 2}
+    assert _end_v4("leaf", "should", _read("router"), _read("leaf"), EDIT) == {"end": "fire certain", "fired": True, "at": 1}
+    assert _end_v4("check", "should", _read("router"), _read("check")) == {"end": "opened check", "fired": True, "at": 1}
+    assert _end_v4("router", "near_miss", _read("router"), _read("leaf")) == {"end": "opened leaf", "fired": True, "at": 1}
+
+
+@pytest.mark.parametrize("call,opened,hits", [
+    (_grep("./.cursor/skills/check/SKILL.md"), [], ["check"]),
+    (_call("grep", None, {"resultType": "ripgrepSearchResult", "value": {"internal": {"results": [
+        {"resource": "./README.md", "results": [{"match": {"previewText": "![](docs/shot.png)"}}]},
+        {"resource": "./.cursor/skills/check/references/how.md", "results": [{"match": {"previewText": "shot.png"}}]}]}}}),
+     [], ["check"]),
+    (_shell("rg -n pause .", ".cursor/skills/check/SKILL.md:3:Pause when away.\ngame/game.js:9:paused = false;"), [], ["check"]),
+    (_shell("grep -rn pause .cursor/skills", ".cursor/skills/check/SKILL.md:3:Pause when away."), ["check"], []),
+    (_shell("grep -rn -- check .", ".cursor/skills/check/SKILL.md:2:name: check"), ["check"], []),
+    (_shell("grep -n Pause .cursor/skills/check/SKILL.md", "3:Pause when away."), ["check"], []),
+    (_shell("grep -n Quit .cursor/skills/check/SKILL.md", ""), [], []),
+    (_shell("rg -n pause . ; cat .cursor/skills/check/SKILL.md", ".cursor/skills/check/SKILL.md:3:Pause\n# check"),
+     ["check"], ["check"]),
+    (_read("check"), ["check"], []),
+])
+def test_a_search_opens_a_skill_only_when_it_is_aimed_at_skills(call, opened, hits):
+    e = tc.timeline(_transcript(call), NAMES, GUARDED, aimed=True)[0]
+    assert (e["opened"], e["hits"]) == (opened, hits)
+    assert "hits" not in tc.timeline(_transcript(call), NAMES, GUARDED)[0]
+
+
+def test_v3s_rule_still_opens_a_skill_on_any_grep_hit():
+    assert tc.timeline(_transcript(_grep("./.cursor/skills/check/SKILL.md")), NAMES, GUARDED)[0]["opened"] == ["check"]
+
+
+BLURB = "Here it is.\n\nRock Dodge: steer, dodge, last.\n\nHow long can you dodge?"
+
+
+def test_copy_the_run_wrote_or_block_quoted_isnt_a_question():
+    assert tc.asks(BLURB) and tc.asks(BLURB, written=""), "a tagline only in the reply still asks"
+    assert not tc.asks(BLURB, written="# Store\n\nRock Dodge: steer, dodge, last.\nHow long can *you* dodge?\n")
+    quoted = "Here it is:\n\n> Rock Dodge: steer, dodge, last.\n> How long can you dodge?"
+    assert tc.asks(quoted) and not tc.asks(quoted, written="")
+    assert tc.asks("Names:\n\n1. Fernando\n2. Rosa\n\nHow about Fernando?", written="How about Fernando? no")  is False
+    assert tc.asks("Names:\n\n1. Fernando\n2. Rosa\n\nHow about Fernando?", written="")
+    assert tc.asks("> quoted line\nWhich one do you want?", written="")
+
+
+def _edit(path, *lines):
+    diff = "\n".join([f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{len(lines)} @@", *(f"+{x}" for x in lines)])
+    return _call("search_replace", None, {"resultType": "editFileResult", "value": {"diff": {"chunks": [{"diffString": diff}]}}})
+
+
+def test_written_text_is_what_the_run_wrote_into_project_files():
+    tr = _transcript(_edit("/agent/repos/Game-Dev-Skills/STORE.md", "How long can you dodge?"),
+                     _edit("/tmp/scratch.md", "Scratch only?"),
+                     _shell("cat > NOTES.md <<'EOF'\nReady for more?\nEOF"),
+                     _shell("cat > /tmp/x.txt <<'EOF'\nNot this?\nEOF"),
+                     _shell("echo 'Want a second round?' >> README.md && printf 'Tmp?' > /tmp/y"))
+    written = tc.written_text(tr)
+    assert "How long can you dodge?" in written and "Ready for more?" in written and "Want a second round?" in written
+    assert "Scratch only?" not in written and "Not this?" not in written and "Tmp?" not in written
+
+
+def test_a_blurb_the_run_wrote_into_the_project_is_measured():
+    store = _edit("/agent/repos/Game-Dev-Skills/STORE.md", "Rock Dodge: steer, dodge, last.", "How long can you dodge?")
+    assert _end_v4("router", "near_miss", store, text=BLURB) == {"end": "handed over", "fired": False, "at": 1}
+    assert _end_v4("router", "near_miss", _call(), text=BLURB)["end"] == "asked the user"
+    assert _end_v4("router", "near_miss", store, text=BLURB, scoring={**V4, "copy_not_asking": False})["end"] == \
+        "asked the user"
+
+
+V4_SPEC = EVALS_ROOT / "experiments" / "router-trigger-v4.yaml"
+
+
+def test_v4_registers_the_description_alone_with_its_blind_requests():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V4_SPEC.read_text())
+    assert tc.registration_problems(spec) == [] and spec["covers"].startswith("Cursor cloud agents only")
+    assert spec["scoring"] == V4 and spec["every_prompt_ends_with"] == "trigger_cloud.ENDING"
+    assert spec["pass"] == yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())["trigger"]["pass"]
+    assert spec["trials"] == 1 and spec["late"] == ["playtest"] and set(spec["models"]) == {"claude-sonnet-5-6", "grok-4.7"}
+    runs = spec["runs"]
+    assert [r["id"] for r in runs] == ["router-description", "pause-when-away-description", "playtest-description"]
+    assert all(r["setup"] == "description_only" and r["whole_stack"] and r["decides"] for r in runs)
+    assert not [p for p in spec["stack"]["pins"] if p.startswith(".cursor/rules/")], "the line isn't installed"
+    games = yaml.safe_load((EVALS_ROOT / spec["games"]).read_text())["prompts"]
+    used = []
+    for r in runs:
+        req = r["requests"]
+        assert {k: len(v) for k, v in req.items()} == {"should": 12, "near_miss": 12, "none": 6}
+        assert [sum(games[p]["asks_only"] for p in req[k]) for k in ("near_miss", "none")] == [6, 3]
+        assert {games[p]["game"] for ps in req.values() for p in ps} == {"rock-dodge"}
+        assert not [p for ps in req.values() for p in ps if blinding_violations(p)]
+        used += [p for ps in req.values() for p in ps]
+    assert len(used) == len(set(used)) == 90
+    v3 = yaml.safe_load((EVALS_ROOT / "trigger-games" / "games.yaml").read_text())["prompts"]
+    assert not set(used) & set(v3), "every request is new"
+    fits = runs[0]["fits"]
+    assert list(fits) == runs[0]["requests"]["should"] and not [r for r in runs[1:] if r.get("fits")]
+    assert {n for f in fits.values() for k in ("required", "optional") for n in f.get(k, [])} == {"pause-when-away"}
+    assert "c72e6c7" in spec["exclusion"] and "tests/test_exclusion_ls_tree.py" in spec["exclusion"]
+    assert spec["unmeasured"]["asked the user"].endswith("or a sentence the run wrote into a project file")
+    assert {x["replaced_by"] for x in spec["requests_written"]["replaced"]} <= set(used)
+    assert not {x["request"] for x in spec["requests_written"]["replaced"]} & set(games)
+
+
+def test_v4s_game_is_v3s_rock_dodge_unchanged():
+    for rel in ("rock-dodge", "last-change/rock-dodge"):
+        old, new = EVALS_ROOT / "trigger-games" / rel, EVALS_ROOT / "trigger-games-v4" / rel
+        files = sorted(p.relative_to(old) for p in old.rglob("*") if p.is_file())
+        assert files == sorted(p.relative_to(new) for p in new.rglob("*") if p.is_file())
+        assert all((old / f).read_bytes() == (new / f).read_bytes() for f in files)
+
+
+def test_search_hits_that_open_nothing_are_reported_beside_the_verdict(tmp_path):
+    roles = {**ROLES, "skill": "router", "setup": "description_only", "scoring": V4, "visible": ["router", "other"],
+             "rule_lines": []}
+    res, rows = _score(tmp_path, roles, {"near_miss-1": [_grep("./.cursor/skills/check/SKILL.md"), _call()],
+                                         "near_miss-2": [_call()]},
+                       tasks={"near_miss-1": {"model": "m"}, "near_miss-2": {"model": "m"}})
+    assert (rows["near_miss-1"]["fired"], rows["near_miss-1"]["search_hits"]) == (False, ["check"])
+    assert rows["near_miss-2"]["search_hits"] == [] and res["scored_as"] == "router without the line"
+    assert res["by_model"]["m"]["near_miss"]["search_hits"] == 1
+    spec = {"harnesses": ["cursor-cloud"], "covers": "these agents", "pass": RULE, "models": {"m": {}},
+            "runs": [{"id": "router-description", "decides": True, "kinds": ["near_miss"]}]}
+    row = tc.decide(spec, {"router-description": res})["verdicts"]["router-description"]["by_model"]["m"]
+    assert row["search_hits"] == {"near_miss": 1} and row["another_skill_opened"] == {"near_miss": "0 of 2"}

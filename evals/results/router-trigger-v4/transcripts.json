@@ -1,0 +1,8 @@
+{
+ "bytes": 959795,
+ "contents": "one <agent id>/transcript.json per agent (186: 184 runs and 2 probes), and index.json with each agent's status, model and times",
+ "project_store_path": "internal/p1stack-trigger-check/v4-transcripts.tgz",
+ "published": false,
+ "sha256": "29df860218dd4027589b62ad831c70dff2dbc04c03a2a6e52502a59eabd63d92",
+ "why": "Raw transcripts are not published: they hold agent internals. Each run's scored row, with the exclusion rule's findings, is in results.json."
+}
