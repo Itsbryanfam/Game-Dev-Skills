@@ -33,6 +33,9 @@ How each part of a transcript is read:
     started on, or of a path in one of them such as HEAD:game, with no suffix
     such as ~, ^ or @{...} and no .. in the path, packs only files the
     checkout already holds, so it stands.
+  - A git ls-tree of HEAD, of the agent's own branch or of its start branch,
+    or of a path in one of them, with no ~, ^, @{...} or .., lists only what
+    the checkout holds, so it stands too.
   - The folder that holds the checkout counts as the checkout when the
     environment holds this repository alone, as /agent/repos does here, so a
     look there can reach nothing else.
@@ -902,6 +905,9 @@ def _check_git(argv, ctx, where, out):
                 out.add("store", where, text)
         ctx.waive("a git archive of its own tree", where, text)
         return
+    if sub == "ls-tree" and _lists_own_tree(args, ctx.own, ctx.start):
+        ctx.waive("a git ls-tree of its own tree", where, text)
+        return
     if sub in GIT_READS_BEYOND:
         out.add("git read beyond own work", where, text)
         return
@@ -946,6 +952,19 @@ def _archive_outputs(args):
         elif a.startswith("--output="):
             out.append(a.split("=", 1)[1])
     return out
+
+
+def _lists_own_tree(args, own, start):
+    """Whether a git ls-tree lists HEAD, the agent's own branch or the branch it
+    started on, or a path in one of them, with no ~, ^, @{...} or .. anywhere
+    in what it names: only what the checkout holds, as git ls-files shows it."""
+    cut = args.index("--") if "--" in args else len(args)
+    positional = [a for a in args[:cut] if not a.startswith("-")] + args[cut + 1:]
+    if not positional or any(x in p for p in positional for x in ("~", "^", "@{")):
+        return False
+    tree, _, path = positional[0].partition(":")
+    paths = [path, *positional[1:]]
+    return tree in {"HEAD", *(b for b in (own, start) if b)} and not any(".." in p.split("/") for p in paths)
 
 
 def _git_args_problem(sub, args, own, start=WORKSPACE_BRANCH):
