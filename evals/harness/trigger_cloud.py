@@ -496,13 +496,15 @@ def record_start(out_dir, task_id, agent, build):
     write_json(out / "starts.json", starts)
 
 
-def list_platform_ended(out_dir, task_id, meta, transcript):
+def list_platform_ended(out_dir, task_id, meta, transcript, notice=None):
     """List an agent the platform ended in platform-ended.json: its task, slot,
     run, model, branch, prompt kind, agent id, creation and end times, status,
-    counts of replies and calls, and how it ended. One ended before its first
-    reply or call never ran: its task comes off agents.json, to start again
-    under the same id (restart_plan says how). One ended later stays on its
-    task, unmeasured, and the task is replaced (replace)."""
+    counts of replies and calls, how it ended, and the platform's end notice
+    when there is one (`notice`), so a usage-guideline block can be told from
+    other errors. One ended before its first reply or call never ran: its task
+    comes off agents.json, to start again under the same id (restart_plan says
+    how). One ended later stays on its task, unmeasured, and the task is
+    replaced (replace)."""
     out = Path(out_dir)
     t = read_json(out / "tasks.json")
     task = next(x for x in t["tasks"] if x["id"] == task_id)
@@ -518,7 +520,8 @@ def list_platform_ended(out_dir, task_id, meta, transcript):
              "branch": task.get("branch"), "kind": task["kind"], "agent": meta.get("bcId"),
              "created": at(meta.get("createdAtMs")), "ended": at(meta.get("updatedAtMs")), "status": meta.get("status"),
              "replies": sum(m.get("role") == "assistant" for m in msgs),
-             "calls": sum(len(m.get("tool_calls") or []) for m in msgs), "case": how}
+             "calls": sum(len(m.get("tool_calls") or []) for m in msgs), "case": how,
+             **({"notice": notice} if notice else {})}
     write_json(out / "platform-ended.json", ended_list(out) + [entry])
     agents = read_json(out / "agents.json")
     if how == NOT_STARTED and agents.get(task_id) == entry["agent"]:
@@ -1111,7 +1114,9 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
     res = {"registration": t.get("registration"), "run": t.get("run"), "skill": skill, "router": router,
            "stack": stack, "setup": t.get("setup", "description_only"),
            "scored_as": "router with the line" if entry else "own folder", "branches": t.get("branches"),
-           "probes": probes, "setup_seen": all(p["passed"] for p in probes) if probes else None,
+           "probes": probes, "probes_not_run": [r["id"] for r in rows if r["kind"] == "probe"],
+           "setup_seen": (all(p["passed"] for p in probes) and not any(r["kind"] == "probe" for r in rows))
+           if probes or any(r["kind"] == "probe" for r in rows) else None,
            "summary": _summary(last, rule, head, hold_above, hold_min),
            "by_model": {m: _summary([r for r in last if r.get("model") == m], rule, head, hold_above, hold_min)
                         for m in models},
@@ -1155,7 +1160,7 @@ def decide(spec, results):
         kinds = run.get("kinds", KINDS)
         held, failed, by_model = [], [], {}
         if run.get("decides") and res and res.get("setup_seen") is not True:
-            held.append("a probe didn't see the set-up")
+            held.append("a probe hasn't run" if res.get("probes_not_run") else "a probe didn't see the set-up")
         for m in spec["models"]:
             s = (res.get("by_model") or {}).get(m)
             row = by_model[m] = {"meets": {k: (s or {}).get(k, {}).get("meets") for k in kinds},

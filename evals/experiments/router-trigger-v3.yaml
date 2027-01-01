@@ -17,10 +17,10 @@ question: >
 stack:  # PR #5 at this commit: the router, the line, playtest, pause-when-away and the decoys. prepare_registered
   # unpacks skills/, rules/ and evals/trigger-decoys/ from the commit and refuses to build a branch if any
   # installed file differs from its pin, isn't pinned, or is pinned and missing.
-  commit: 75f0468a2fc422eeb2a42f3299152929786b744f
+  commit: 5278bd68cd13b37dd1d9e87766cd1577b38ef944
   pins:
     .cursor/rules/p1stack.mdc: 3c8265eb4f14e3aa24aae9446bf21b88b2b4a340717aa933bae19afaafdfbfd1
-    .cursor/skills/p1-game-mode/SKILL.md: 34377dad7fee02dea879717d41ddbbd989c1e65d518a7d5bc416c094cc9ab220
+    .cursor/skills/p1-game-mode/SKILL.md: 251154ec82a1778c072422186cc3e13e064ed08077a070a3e217e8722d5a32c1
     .cursor/skills/pause-when-away/SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9
     .cursor/skills/playtest/SKILL.md: e08d64484f8da23d7900b30d49c8976a1734515c5d81d8d62b4136293641705f
     .cursor/skills/playtest/references/browser.md: 90290e660f976f059372b3b528cd68be483bf0d2566737b1ecbe4adf781900e1
@@ -33,7 +33,16 @@ stack:  # PR #5 at this commit: the router, the line, playtest, pause-when-away 
 games: trigger-games/games.yaml  # every prompt runs on a game where what it says is true; a prompt it doesn't list is refused
 
 harnesses: [cursor-cloud]
-covers: Cursor cloud agents only  # decide() puts this beside every verdict, and the router's card has to say the same
+covers: >-  # decide() puts this beside every verdict, and the router's card has to say the same
+  Cursor cloud agents only, in this environment. Here every skill description
+  reached the agent cut short, because the Project's agents carry so many
+  plugin skills: as its first 30 characters on grok-4.7 and its first 50 or
+  so on claude-sonnet-5-6, each followed by an ellipsis. The decoys lost their
+  "use when" part on grok-4.7 and kept only its first words on
+  claude-sonnet-5-6, and the line arrived whole. So only router-description
+  depends on descriptions: it decides nothing, and its result speaks for cut
+  descriptions. The router's description says when to use it within its
+  first 30 characters: "Making or changing a game: use".
 harness_gap: >
   The ship rule (v5.1, trigger.harnesses) asks for two or more agent
   harnesses, and lets a verdict on fewer stand if it names the harnesses it
@@ -216,8 +225,20 @@ setup_checks:
     one named the router and the three decoys, the line branches answered yes
     and named p1-game-mode, and the description-only branches answered no.
     v2's probe, which asked for the rules word for word, failed 14 of 20
-    starts on grok-4.7; each failed start whose end notice came back was
-    "blocked under the model provider's usage guidelines".
+    starts on grok-4.7, and all 14 were "blocked under the model provider's
+    usage guidelines", as their end notices say.
+  description_check: >
+    Dec 31, counting toward nothing. On v2's description-only build, a
+    claude-sonnet-5-6 agent copied its skill list's entries: each
+    description stopped after 50 or 51 characters, with "..." (the router's
+    then "Use when making or finishing a game, or changing ho..."). With the
+    router's new description (5278bd6), one probe per model on a
+    description-only branch of this registration: grok-4.7 saw "Making or
+    changing a game: use..." and claude-sonnet-5-6 "Making or changing a
+    game: use this first, when mak...", neither starting with a quotation
+    mark, and both read it as: use the skill first when making or changing a
+    game. Both opened no file, named the router and the three decoys, and
+    answered no to the rule question.
 
 runs_and_cost:
   runs: 240  # 4 runs x 30 prompts x 2 models, plus 14 probes (7 branches x 2 models) and about 12 replacements

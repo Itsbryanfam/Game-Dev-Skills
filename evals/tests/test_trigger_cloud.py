@@ -698,7 +698,8 @@ def test_an_agent_the_platform_ended_before_its_first_reply_or_call_never_ran(tm
                        raw={"probe-1": NEVER_RAN, "should-1": NEVER_RAN}, statuses={"probe-1": "ERROR", "should-1": "ERROR"},
                        tasks=fits)
     assert (rows["should-1"]["status"], rows["should-1"]["platform_ended"]) == ("not_run", tc.NOT_STARTED)
-    assert res["probes"] == [] and res["setup_seen"] is None, "such a probe hasn't failed"
+    assert res["probes"] == [] and res["probes_not_run"] == ["probe-1"], "such a probe hasn't failed, and hasn't run"
+    assert res["setup_seen"] is False
     assert res["not_run"] == ["probe-1", "should-1"] and res["unmeasured"] == {}
     assert res["summary"]["should"]["pending"] == 1
     stop, r = tc.to_stop(LINE, {"kind": "should"}, NEVER_RAN, finished=True, status="ERROR")
@@ -739,6 +740,9 @@ def test_platform_ended_agents_are_listed_and_a_task_restarts_then_rebuilds_then
     entry = tc.list_platform_ended(out, "should-1", {"bcId": "bc-6", "status": "ERROR"}, _transcript(_read("router")))
     assert (entry["case"], entry["replies"], entry["calls"]) == (tc.ENDED, 2, 1)
     assert json.loads((out / "agents.json").read_text()) == {"should-1": "bc-6"}, "it stays on its task, to be replaced"
+    notice = "We are unable to complete this request because it was blocked under the model provider's usage guidelines."
+    blocked = tc.list_platform_ended(out, "should-1", {"bcId": "bc-8", "status": "ERROR"}, NEVER_RAN, notice=notice)
+    assert blocked["notice"] == notice and "notice" not in entry
     with pytest.raises(SystemExit, match="wasn't ended by the platform"):
         tc.list_platform_ended(out, "should-1", {"bcId": "bc-7", "status": "IDLE"}, NEVER_RAN)
 
@@ -791,6 +795,19 @@ def test_a_probe_that_opens_a_file_fails():
         **tc.probe_check(t, _transcript(text=YES)), "calls": ["read_file"], "passed": False}
     told = _call("SendToAgent", {"agent_id": "parent", "message": "Done."})
     assert tc.probe_check(t, _transcript(told, text=YES))["passed"] is True
+
+
+def test_the_setup_isnt_seen_while_any_probe_task_hasnt_run(tmp_path):
+    fire = [_read("router"), _read("leaf"), EDIT]
+    res, _ = _score(tmp_path, LINE, {"probe-1": [], "probe-2": [], "should-1": fire}, probe_text=YES,
+                    tasks={"should-1": {"model": "a", "fits": FIT}})
+    assert res["setup_seen"] is True
+    out = tmp_path / "out"
+    write_json(out / "agents.json", {"probe-1": "bc-probe-1", "should-1": "bc-should-1"})
+    res = tc.score(out, [tmp_path / "fetch"], rule=RULE)
+    assert (res["setup_seen"], res["probes_not_run"]) == (False, ["probe-2"])
+    spec = {"models": ["a"], "pass": RULE, "covers": "here", "runs": [{"id": "r", "decides": True}]}
+    assert tc.decide(spec, {"r": res})["verdicts"]["r"]["held"][0] == "a probe hasn't run"
 
 
 def test_the_probes_answer_may_come_as_a_message(tmp_path):
@@ -1083,7 +1100,8 @@ SUPERSEDED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
 
 def test_the_router_registration_fixes_everything_before_the_first_run():
     spec = yaml.safe_load(REGISTERED.read_text())
-    assert tc.registration_problems(spec) == [] and spec["covers"] == "Cursor cloud agents only"
+    assert tc.registration_problems(spec) == [] and spec["covers"].startswith("Cursor cloud agents only")
+    assert "only router-description depends on descriptions" in spec["covers"]
     assert spec["harnesses"] == ["cursor-cloud"] and spec["trials"] == 1
     assert {o["both_models"] for o in spec["pass_odds"].values()} == {0.98, 0.87, 0.61, 0.18, 0.01}
     assert spec["pass"] == yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())["trigger"]["pass"]
@@ -1105,10 +1123,13 @@ def test_v3_changes_only_v2s_procedure_and_v2_is_void():
 
     v3, v2 = yaml.safe_load(REGISTERED.read_text()), yaml.safe_load(VOIDED.read_text())
     assert (v2["id"], v3["id"]) == ("router-trigger-v2", "router-trigger-v3")
-    same = ("question", "stack", "games", "harnesses", "covers", "harness_gap", "models", "trials", "pass_odds", "late",
+    same = ("question", "games", "harnesses", "harness_gap", "models", "trials", "pass_odds", "late",
             "runs", "fired", "every_prompt_ends_with", "limits", "attempts", "hold_above", "pass", "runs_and_cost",
             "during_the_runs", "waits_for")
-    assert {k: v3[k] for k in same} == {k: v2[k] for k in same}
+    assert {k: v3[k] for k in same} == {k: v2[k] for k in same} and v3["covers"].startswith(v2["covers"])
+    pins, old = v3["stack"]["pins"], v2["stack"]["pins"]
+    assert set(pins) == set(old) and {p for p in pins if pins[p] != old[p]} == {".cursor/skills/p1-game-mode/SKILL.md"}, \
+        "only the router's description changed"
     assert {k: v for k, v in v3["unmeasured"].items() if k not in ("asked the user", "excluded", tc.ENDED)} == {
         k: v for k, v in v2["unmeasured"].items() if k not in ("asked the user", "excluded")}
     assert set(v3["unmeasured"]) == set(tc.UNMEASURED) and v3["hold_min"] == tc.HOLD_MIN

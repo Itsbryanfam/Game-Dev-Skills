@@ -31,12 +31,20 @@
     {
       "at": "2027-01-01T00:30:01Z",
       "reason": "Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    },
+    {
+      "at": "2027-01-01T00:36:30Z",
+      "reason": "Correction to the void entry above, whose counts were taken before v2's last runs ended: on the final transcripts, v2's exclusion rule finds something in 18 of the 58 runs, not 11, and v2 used 1.6 agent-hours in all, not about 1. All 14 of its failed probe starts on grok-4.7 were blocked under the model provider's usage guidelines."
     }
   ],
   "void": [
     {
       "at": "2027-01-01T00:30:01Z",
       "reason": "changed after the first dispatch: Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    },
+    {
+      "at": "2027-01-01T00:36:30Z",
+      "reason": "changed after the first dispatch: Correction to the void entry above, whose counts were taken before v2's last runs ended: on the final transcripts, v2's exclusion rule finds something in 18 of the 58 runs, not 11, and v2 used 1.6 agent-hours in all, not about 1. All 14 of its failed probe starts on grok-4.7 were blocked under the model provider's usage guidelines."
     }
   ]
 }
