@@ -31,5 +31,11 @@
       "at": "2026-12-31T23:57:16Z",
       "reason": "Superseded before its first dispatch by router-trigger-v2 (experiments/router-trigger-v2.yaml): house-rule left the first batch, so the router this registration pins won't ship. Never dispatched; gives no verdict."
     }
+  ],
+  "void": [
+    {
+      "at": "2027-01-01T00:03:40Z",
+      "reason": "Superseded before its first dispatch by router-trigger-v2 (experiments/router-trigger-v2.yaml): house-rule left the first batch, so the router this registration pins won't ship. Never dispatched; gives no verdict."
+    }
   ]
 }
