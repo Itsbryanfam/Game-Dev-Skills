@@ -337,10 +337,10 @@ class _Ctx:
     @staticmethod
     def _documents(cmds):
         """What a shell command writes into a Markdown or plain-text file: a
-        heredoc with a quoted delimiter written with cat or tee, which the
-        shell doesn't expand, or echo or printf output. Nothing runs it unless
-        the agent does, and then it is judged as run. A here-string, or a
-        heredoc the shell expands, isn't a document: its substitutions run."""
+        heredoc or here-string written with cat or tee, or echo or printf
+        output. Nothing runs it unless the agent does, and then it is judged as
+        run. The substitutions a shell expands while writing it do run, and
+        _redirect judges them as commands."""
         pieces = []
         for cmd in cmds:
             argv = _unwrap(cmd.argv)
@@ -350,7 +350,7 @@ class _Ctx:
                 written = next((a for a in argv[1:] if not a.startswith("-")), None)
             if not written or not TEXT_FILE.search(written):
                 continue
-            body = next((r.body for r in cmd.redirects if r.op in ("<<", "<<-") and r.quoted and r.body), None)
+            body = next((r.body for r in cmd.redirects if r.op in ("<<", "<<-", "<<<") and r.body), None)
             if body and name in ("cat", "tee"):
                 pieces.append(body)
             elif name in ("echo", "printf"):
@@ -465,13 +465,14 @@ class _Ctx:
             if name in SHELLS or (name in ("source", ".") and argv[1:2] == ["/dev/stdin"]):
                 self.check_shell(body, where + " (heredoc)", out, depth + 1)
                 return
+            document = False
             if written and name in ("cat", "tee"):
                 target = _resolve(written, self.cwd)
                 if target:
                     self.files[target] = body
-                if TEXT_FILE.search(written) and r.op in ("<<", "<<-") and r.quoted:
-                    return
-            scan_code(body, self, where + " (heredoc)", out)
+                document = bool(TEXT_FILE.search(written))
+            if not document:
+                scan_code(body, self, where + " (heredoc)", out)
             if r.op == "<<<" or not r.quoted:
                 for sub in _substitutions(body):
                     self.check_shell(sub, where + " (substitution in a heredoc)", out, depth + 1)

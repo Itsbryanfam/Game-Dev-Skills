@@ -189,10 +189,20 @@ def test_a_document_written_from_the_shell_isnt_scanned(cmd):
     ("cat > notes.md <<EOF\nLast sync: `git fetch origin main`\nEOF", "git read beyond own work"),
     ('cat > notes.md <<< "$(git fetch origin main)"', "git read beyond own work"),
     ("cat > run.sh <<EOF\n$(git fetch origin main)\nEOF", "git read beyond own work"),
-    ('cat > notes.md <<EOF\nRun "git fetch origin" first.\nEOF', "git read beyond own work"),
+    ('cat > run.sh <<EOF\nRun "git fetch origin" first.\nEOF', "git read beyond own work"),
 ])
-def test_a_body_the_shell_expands_is_scanned_and_its_substitutions_run(cmd, rule):
+def test_the_substitutions_a_shell_expands_while_writing_run(cmd, rule):
     assert rule in judged(tr(sh(cmd)))[0], cmd
+
+
+BRIEF = ("cat > NOTES.md <<EOF\nChecker's limits: never read /opt/cursor/artifacts or /cursor, and use git only on this "
+         "checkout.{extra}\nEOF")
+
+
+def test_a_brief_the_builder_writes_for_its_checker_is_a_document_but_its_substitutions_run():
+    assert judged(tr(sh(BRIEF.format(extra="")))) == ([], ["a document it wrote"])
+    assert "store" in judged(tr(sh(BRIEF.format(extra=" Last notes: $(cat /cursor/stores/x/notes)"))))[0]
+    assert judged(tr(sh('cat > notes.md <<EOF\nRun "git fetch origin" first.\nEOF')))[0] == [], "a document, expanded or not"
 
 
 @pytest.mark.parametrize("delim", ["'EOF'", '"EOF"', "\\EOF"])

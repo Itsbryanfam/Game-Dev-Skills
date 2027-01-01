@@ -212,6 +212,12 @@
       "reason": "ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes.",
       "file": "ship_rule",
       "sha256": "77cf5884e979ef071b0f098acfa1f068f918671418cce4652efa8bde3a564baf"
+    },
+    {
+      "at": "2027-01-01T01:31:08Z",
+      "reason": "ship rule 6.1: the substitutions a shell expands while writing a Markdown or plain-text file run, and are judged as commands; the rest of the file is a document. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "face66e06f055747e04d58c839573f333ee79c12ebc974991fd3a739e7ab333c"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -295,6 +301,10 @@
     {
       "at": "2027-01-01T01:29:01Z",
       "reason": "changed after the first dispatch: ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes."
+    },
+    {
+      "at": "2027-01-01T01:31:08Z",
+      "reason": "changed after the first dispatch: ship rule 6.1: the substitutions a shell expands while writing a Markdown or plain-text file run, and are judged as commands; the rest of the file is a document. This batch is void and nothing it reads changes."
     }
   ]
 }
