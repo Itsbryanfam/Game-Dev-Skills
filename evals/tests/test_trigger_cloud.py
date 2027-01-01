@@ -1321,6 +1321,50 @@ def test_a_blurb_the_run_wrote_into_the_project_is_measured():
         "asked the user"
 
 
+V4_SPEC = EVALS_ROOT / "experiments" / "router-trigger-v4.yaml"
+
+
+def test_v4_registers_the_description_alone_with_its_blind_requests():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V4_SPEC.read_text())
+    assert tc.registration_problems(spec) == [] and spec["covers"].startswith("Cursor cloud agents only")
+    assert spec["scoring"] == V4 and spec["every_prompt_ends_with"] == "trigger_cloud.ENDING"
+    assert spec["pass"] == yaml.safe_load((EVALS_ROOT / "rules" / "ship-rule.yaml").read_text())["trigger"]["pass"]
+    assert spec["trials"] == 1 and spec["late"] == ["playtest"] and set(spec["models"]) == {"claude-sonnet-5-6", "grok-4.7"}
+    runs = spec["runs"]
+    assert [r["id"] for r in runs] == ["router-description", "pause-when-away-description", "playtest-description"]
+    assert all(r["setup"] == "description_only" and r["whole_stack"] and r["decides"] for r in runs)
+    assert not [p for p in spec["stack"]["pins"] if p.startswith(".cursor/rules/")], "the line isn't installed"
+    games = yaml.safe_load((EVALS_ROOT / spec["games"]).read_text())["prompts"]
+    used = []
+    for r in runs:
+        req = r["requests"]
+        assert {k: len(v) for k, v in req.items()} == {"should": 12, "near_miss": 12, "none": 6}
+        assert [sum(games[p]["asks_only"] for p in req[k]) for k in ("near_miss", "none")] == [6, 3]
+        assert {games[p]["game"] for ps in req.values() for p in ps} == {"rock-dodge"}
+        assert not [p for ps in req.values() for p in ps if blinding_violations(p)]
+        used += [p for ps in req.values() for p in ps]
+    assert len(used) == len(set(used)) == 90
+    v3 = yaml.safe_load((EVALS_ROOT / "trigger-games" / "games.yaml").read_text())["prompts"]
+    assert not set(used) & set(v3), "every request is new"
+    fits = runs[0]["fits"]
+    assert list(fits) == runs[0]["requests"]["should"] and not [r for r in runs[1:] if r.get("fits")]
+    assert {n for f in fits.values() for k in ("required", "optional") for n in f.get(k, [])} == {"pause-when-away"}
+    assert "c72e6c7" in spec["exclusion"] and "tests/test_exclusion_ls_tree.py" in spec["exclusion"]
+    assert spec["unmeasured"]["asked the user"].endswith("or a sentence the run wrote into a project file")
+    assert {x["replaced_by"] for x in spec["requests_written"]["replaced"]} <= set(used)
+    assert not {x["request"] for x in spec["requests_written"]["replaced"]} & set(games)
+
+
+def test_v4s_game_is_v3s_rock_dodge_unchanged():
+    for rel in ("rock-dodge", "last-change/rock-dodge"):
+        old, new = EVALS_ROOT / "trigger-games" / rel, EVALS_ROOT / "trigger-games-v4" / rel
+        files = sorted(p.relative_to(old) for p in old.rglob("*") if p.is_file())
+        assert files == sorted(p.relative_to(new) for p in new.rglob("*") if p.is_file())
+        assert all((old / f).read_bytes() == (new / f).read_bytes() for f in files)
+
+
 def test_search_hits_that_open_nothing_are_reported_beside_the_verdict(tmp_path):
     roles = {**ROLES, "skill": "router", "setup": "description_only", "scoring": V4, "visible": ["router", "other"],
              "rule_lines": []}
