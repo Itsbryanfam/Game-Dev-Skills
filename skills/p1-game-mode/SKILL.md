@@ -1,11 +1,22 @@
 ---
 name: p1-game-mode
-description: "Making or changing a game: use this first, when making or finishing a game or changing how one plays or looks, in any engine or language. Picks the game skills that fit this game and runs their checks before hand-over."
+description: "Making a game or changing play or how it looks, in any engine or language, including getting a game ready to hand over. Not for questions, writing about a game, or upkeep that leaves play as it is. Picks the game skills that fit and runs their checks before hand-over."
 ---
 
 # p1 game mode
 
-The entry point to p1stack. It decides which of the stack's skills fit the game in front of you, has you play the game before you hand it over, and makes sure the project says how to run it. It holds no design advice of its own: each rule lives in one skill, and this file only points to it.
+## First: is this work on the game itself?
+
+Go on only if the task makes a game, changes how one plays or looks, or gets one ready to hand over. If it doesn't, stop reading here, load no other skill, and just do the task. That covers:
+
+- a question, or a request to explain something;
+- writing about a game rather than changing it;
+- upkeep of the project that leaves play as it is;
+- anything that isn't about a game.
+
+## What this skill does
+
+It is the entry point to p1stack. It decides which of the stack's skills fit the game in front of you, has you play the game before you hand it over, and makes sure the project says how to run it. It holds no design advice of its own: each rule lives in one skill, and this file only points to it.
 
 The other skills sit next to this one, in the same skills folder. To load one, read its `SKILL.md`.
 
@@ -31,7 +42,3 @@ A line in the README, or a script: the command, and what to open. Not only in yo
 ## 5. Hand over with playtest's list
 
 playtest's hand-over says what goes in it.
-
-## When not to use it
-
-Step aside for work next to a game that doesn't change how it plays or looks: store-page copy, engine questions, CI setup, asset conversion.
