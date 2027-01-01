@@ -1,0 +1,12 @@
+{
+  "id": "batch1",
+  "registered_at": "2026-12-31T23:50:40Z",
+  "bundle_sha256": "074f465947e2e2226dea785711c67b77af777d8bd54f1c6d7d069e2f3aa50be5",
+  "harness_code_sha256": "fc6e27af15b65cb4600fa383163defa151143a2d5b5dbe930aa25a348aaf5973",
+  "void": [
+    {
+      "at": "2027-01-01T01:17:37Z",
+      "reason": "changed after the first dispatch: Voided after its first wave: the registered exclusion rule excluded builds for false alarms, not for isolation breaches (a start call that returned no agent and started nothing, a quoted tool name read as a branch, a forbidden path named only to forbid it). Nothing from the first wave counts, and its 24 builds are never played, measured or labelled. A rerun registers afresh with the fixed rule."
+    }
+  ]
+}

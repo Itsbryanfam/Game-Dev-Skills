@@ -99,12 +99,18 @@ def merge_into_runs(exp, agents: dict, fetch_dirs):
 
 
 def summarize(transcript_path, own_dir: str | None = None):
-    """The build's own turn: everything before the second user message."""
+    """The build's own work: everything before the follow-up that asks for the
+    agent's calls (sealed.QUOTE_PROMPT), or before the second user message when
+    no follow-up came. A notice sent while it builds is part of the build."""
+    from .sealed import QUOTE_MARK
+
     t = json.loads(Path(transcript_path).read_text())
     msgs = t.get("messages", [])
     users = [i for i, m in enumerate(msgs) if m.get("role") == "user"]
     first_ms = int(msgs[users[0]]["timestamp_ms"]) if users and msgs[users[0]].get("timestamp_ms") else None
-    msgs = msgs[: users[1]] if len(users) > 1 else msgs
+    follow = next((i for i in users[1:] if QUOTE_MARK in (msgs[i].get("text") or "")), None)
+    cut = follow if follow is not None else (users[1] if len(users) > 1 else None)
+    msgs = msgs[:cut] if cut is not None else msgs
     stamps = [int(m.get("completed_at_ms") or m.get("timestamp_ms") or 0) for m in msgs]
     end_ms = max(stamps) if stamps else None
     starts, ends, calls = [], [], []

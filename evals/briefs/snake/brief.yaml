@@ -1,0 +1,42 @@
+id: snake
+title: Snake
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make me Snake.
+controls:
+  - "Arrow keys: steer the snake"
+  - "Enter: start, and play again after a game over"
+events:
+  start: "a game begins"
+  eat: "the snake eats; include its new length as `v`"
+  game_over: "the game ends"
+state:
+  length: "the snake's length, in cells"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  head: "the snake's head on the board, in cells, as {x, y}"
+input_plan:
+  duration_ms: 29000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 20000, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [80, 250], gap: [150, 500]}}
+    # A snake soon runs into something, so a new game every few seconds keeps it in play.
+    - {every: {from: 4500, to: 19500, key: Enter, period: [2500, 3500], hold: 80}}
+    # Left alone from 20 s, the snake runs into a wall. A new game starts just before the time
+    # away, so the snake is still out on the board when focus leaves.
+    - {at: 21300, tap: Enter, hold: 80}
+    # Last: away for 5 s with a direction held from 0.3 s before, let go in the other window,
+    # then 2 s back with no key, so a game that waits for its own key loses nothing. The held
+    # key also starts a snake that waits for its first key, and turns one that starts out
+    # sideways. A snake always moves along its heading, so a key the game still takes as held
+    # can't be told from play, and the plan doesn't try to resume.
+    - {from: 21700, to: 24500, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 22000, to: 27000}}
+    - {label: away, at: 22000}
+    - {label: back, at: 27000}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [head, length, points], after: 400}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [head, length, points]}
+  length_max: {fn: max_field, event: eat, field: v}

@@ -313,5 +313,29 @@ def test_registered_experiments_are_unchanged(spec):
     assert v["changed"] == [], f"frozen files changed after registration: {v['changed']}"
 
 
+def test_the_registration_covers_a_skill_verdicts_check_with_its_question_labels_and_captures(tmp_path):
+    import shutil
+
+    import yaml
+
+    from harness import registry
+
+    labels = "checks/kept-running/labels/while-away.json"
+    spec = {"id": "covers", "cells": [{"brief": "briefs/slide-tiles", "engine": "browser"}], "arms": [{"id": "none"}],
+            "verdicts": {"skill": {"check": "checks/kept-running", "validation": {"labels": labels}}}}
+    p = tmp_path / "spec.yaml"
+    p.write_text(yaml.safe_dump(spec))
+    files = registry.frozen_files(p)
+    assert files["check:checks/kept-running"] == EVALS_ROOT / "checks" / "kept-running"
+    assert files[f"labels:{labels}"] == EVALS_ROOT / labels
+    strips = json.loads((EVALS_ROOT / labels).read_text())["strips"]
+    assert all(s["build"]["sha256"] for s in strips.values()), "the labels pin each stored capture by hash"
+    copy = tmp_path / "kept-running"
+    shutil.copytree(EVALS_ROOT / "checks" / "kept-running", copy)
+    before = registry._hash(copy)
+    (copy / "QUESTION-while-away.md").write_text("Another question.")
+    assert registry._hash(copy) != before
+
+
 def test_token_counter_is_sane():
     assert 3 <= count_tokens("Make every game event obvious.") <= 10

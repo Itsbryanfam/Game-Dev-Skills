@@ -34,8 +34,9 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
       - run: pip install -r requirements.txt
+      # Every end-to-end test that isn't Godot's runs here, so none falls between the two jobs.
       - name: Known-answer check through headless Chrome
-        run: python -m pytest -q -m e2e -k browser
+        run: python -m pytest -q -m e2e -k "not godot"
 
   godot-e2e:
     runs-on: ubuntu-24.04

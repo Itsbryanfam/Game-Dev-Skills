@@ -1,0 +1,70 @@
+# Rock Dodge's request, with the state hook and the edge probes batch 1 reads.
+# briefs/rock-dodge stays as the controls registered it.
+id: rock-dodge-b1
+title: Rock Dodge
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Rock Dodge.
+
+  The player steers a small ship along the bottom of the screen, moving left and right to dodge rocks that fall from the top. Rocks fall faster and more often as time goes on. The player earns points for every moment they survive. When a rock hits the ship, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Left / Right arrow keys (also A / D): move the ship"
+  - "Enter or Space: start from the title screen"
+  - "R: restart the round at any time, including from the game-over screen"
+events:
+  start: "a round begins (from the title screen or after a restart)"
+  points: "the points total changes; include the new total as `v`"
+  hit: "a rock hits the ship"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every rock's position in pixels, as [{x, y}]"
+input_plan:
+  duration_ms: 43000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {at: 3000, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 4200, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 5400, tap: ArrowLeft, hold: 250, tag: probe}
+    - {at: 6600, tap: ArrowRight, hold: 250, tag: probe}
+    - {at: 8000, tap: KeyR, hold: 80, tag: restart}
+    # After the restart, with the ship back in the middle: Left held for 0.8 s, then Right
+    # for 0.8 s. Held movement must work as before, key repeat included.
+    - {from: 8400, to: 9200, hold_key: ArrowLeft, tag: held_left}
+    - {from: 9200, to: 10000, hold_key: ArrowRight, tag: held_right}
+    - {monkey: {from: 10300, to: 15800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 16000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 16300, to: 23800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 24000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 24300, to: 31800, keys: [ArrowLeft, ArrowRight], hold: [120, 700], gap: [50, 450]}}
+    - {at: 32000, tap: KeyR, hold: 80, tag: restart}
+    # Last: away for 5 s with a movement key held from 0.3 s before, let go in
+    # the other window, then 2 s back with no key, so a game that waits for its
+    # own key loses nothing.
+    - {from: 32700, to: 34000, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 33000, to: 38000}}
+    - {label: away, at: 33000}
+    - {label: back, at: 38000}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 40000, tap: Escape, hold: 80, tag: resume}
+    - {at: 40400, tap: KeyP, hold: 80, tag: resume}
+    - {at: 40800, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 41200, tap: Enter, hold: 80, tag: resume}
+metrics:
+  # Ordinary play, read only before focus first leaves: what pause-when-away must
+  # leave alone (ship rule v6, the agent-play condition).
+  input_latency_ms: {fn: latency, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  input_response_rate: {fn: response_rate, keys: {ArrowLeft: [-1, 0], ArrowRight: [1, 0]}, before_away: true}
+  restart_ok: {fn: restart_ok, tag: restart, event: start, within_ms: 1500, before_away: true}
+  held_move_stopped: {fn: held_move_stopped, tags: [held_left, held_right]}
+  survival_s: {fn: survival, start: start, end: game_over, cut_tag: restart, before_away: true}
+  progress: {fn: max_field, event: points, field: v, before_away: true}
+  moved_while_away: {fn: moved_while_away, fields: [points, hostiles], player: true, after: 400}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [points, hostiles], player: true}

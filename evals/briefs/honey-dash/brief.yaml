@@ -1,0 +1,51 @@
+id: honey-dash
+title: Honey Dash
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small arcade game called Honey Dash.
+
+  The player is a bear in a meadow, moving in four directions to collect honey jars that appear one at a time. Bees fly toward the bear. A sting costs one of three hearts, and the bee that stung flies off and comes back later. Another bee joins every few jars. Each jar is worth one point. When the last heart is gone, the round ends: show the points total and let the player play again.
+
+  The game opens on a title screen. Keep it small: one screen, and no menus beyond the title and game-over screens.
+controls:
+  - "Arrow keys (also WASD): move the bear"
+  - "Enter or Space: start from the title screen"
+  - "R: play again from the game-over screen"
+events:
+  start: "a round begins"
+  jar: "a honey jar is collected; include the new points total as `v`"
+  sting: "a bee stings the bear"
+  game_over: "the round ends; include the points total as `points`"
+state:
+  lives: "hearts left"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every bee's position in pixels, as [{x, y}]"
+input_plan:
+  duration_ms: 31500
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 19000, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [150, 600], gap: [50, 300]}}
+    # A fresh round if the last one ended, so the time away falls in play.
+    - {at: 19500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 20000, tap: Enter, hold: 80}
+    # Last: away for 5 s with a movement key held from 0.3 s before, let go in
+    # the other window, then 2 s back with no key, so a game that waits for its
+    # own key loses nothing.
+    - {from: 21200, to: 23000, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 21500, to: 26500}}
+    - {label: away, at: 21500}
+    - {label: back, at: 26500}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 28500, tap: Escape, hold: 80, tag: resume}
+    - {at: 28900, tap: KeyP, hold: 80, tag: resume}
+    - {at: 29300, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 29700, tap: Enter, hold: 80, tag: resume}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [lives, points, hostiles], player: true, after: 400}
+  stuck_key_after_return: {fn: stuck_key_after_return, player: true}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [lives, points, hostiles], player: true}
+  points_max: {fn: max_field, event: jar, field: v}

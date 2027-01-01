@@ -149,6 +149,16 @@ def test_state_changed_reads_the_time_away():
     assert fn_state_changed(ctx(late, away=()), {"fields": ["x"], "during": "span", "from": 2000, "to": 3000}) == 1.0
 
 
+def test_a_window_can_start_when_the_games_state_changes():
+    over = [state(0, screen="play", hp=3), state(4200, screen="game_over", hp=0), state(4350, screen="play", hp=3)]
+    cfg = {"fields": ["screen"], "during": "change", "when": {"field": "screen", "to": "game_over"}, "for_ms": 300, "after": 1}
+    assert fn_state_changed(ctx(over, away=()), cfg) == 1.0, "the end screen was gone within 0.3 s"
+    held = [state(0, screen="play", hp=3), state(4200, screen="game_over", hp=0), state(6000, screen="play", hp=3)]
+    assert fn_state_changed(ctx(held, away=()), cfg) == 0.0
+    assert fn_state_changed(ctx(held, away=()), {**cfg, "from": 5000}) is None, "no change in the span searched"
+    assert fn_state_changed(ctx([state(0, screen="play")], away=()), cfg) is None
+
+
 def test_a_field_the_hook_never_reports_is_unmeasured_not_unchanged():
     no_hp = [state(0, x=1), state(3000, x=1)]
     assert fn_state_changed(ctx(no_hp), {"fields": ["hp"]}) is None

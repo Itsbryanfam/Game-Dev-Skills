@@ -1,0 +1,90 @@
+id: crypt-steps
+title: Crypt Steps
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a small turn-based dungeon game called Crypt Steps.
+
+  The player explores a dungeon floor on a grid. Skeletons start a few tiles away. Each time the player moves or waits, every skeleton steps one tile toward the player, and a skeleton next to the player hits for one point of damage instead. The player has 10 HP and attacks a skeleton by moving into it; two hits destroy it. A potion on the floor restores 3 HP. When every skeleton is destroyed, stairs appear and lead to the next floor, which is a little bigger and has one more skeleton. When HP reaches zero, show how many floors were cleared and let the player play again.
+
+  The game opens on a title screen. Keep it small: no menus beyond the title and game-over screens.
+controls:
+  - "Arrow keys (also WASD): move one tile, or attack a skeleton next to you"
+  - "Space: wait one turn"
+  - "Enter: start from the title screen"
+events:
+  start: "a round begins"
+  hit: "a skeleton hits the player; include the player's HP after the hit as `hp`"
+  floor: "a new floor begins; include its number as `v`"
+  game_over: "the round ends; include the number of floors cleared as `floors`"
+state:
+  hp: "the player's HP"
+  turn: "how many turns have passed since the round began"
+  floor: "the floor number"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  hostiles: "every skeleton's position on the grid, in tiles, as [{x, y}]"
+input_plan:
+  duration_ms: 43000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {at: 2500, tap: ArrowRight, hold: 100}
+    - {at: 2900, tap: ArrowDown, hold: 100}
+    # Holding the wait key while skeletons come and hit.
+    - {from: 3500, to: 7500, hold_key: Space, tag: wait_hold}
+    # The request names no play-again key, so each time try the likely ones:
+    # R, Enter (which also starts a round from the title), a play-again button,
+    # a click in the middle, then Enter again in case one led to the title.
+    - {at: 8500, tap: KeyR, hold: 80, tag: restart}
+    - {at: 8900, tap: Enter, hold: 80, tag: restart}
+    - {at: 9300, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 9700, click: {x: 0.5, y: 0.5}, tag: restart}
+    - {at: 10100, tap: Enter, hold: 80}
+    # Holding a direction into the room.
+    - {from: 10600, to: 14100, hold_key: ArrowRight, tag: walk_hold}
+    - {at: 15000, tap: KeyR, hold: 80, tag: restart}
+    - {at: 15400, tap: Enter, hold: 80, tag: restart}
+    - {at: 15800, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 16200, click: {x: 0.5, y: 0.5}, tag: restart}
+    - {at: 16600, tap: Enter, hold: 80}
+    - {every: {from: 17200, to: 20200, key: ArrowRight, period: [250, 700], hold: 90}}
+    - {at: 20800, tap: KeyR, hold: 80, tag: restart}
+    - {at: 21200, tap: Enter, hold: 80, tag: restart}
+    - {at: 21600, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 22000, click: {x: 0.5, y: 0.5}, tag: restart}
+    - {at: 22400, tap: Enter, hold: 80}
+    # The wait key, pressed again and again until the skeletons end the round, in
+    # 1 s bursts with 1 s gaps, so a game that leaves the end screen by itself
+    # isn't taken for one a press left. Each press is a turn.
+    - {every: {from: 23000, to: 24000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 25000, to: 26000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 27000, to: 28000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {every: {from: 29000, to: 30000, key: Space, period: 150, hold: 60, tag: mash}}
+    - {at: 31000, tap: KeyR, hold: 80, tag: restart}
+    - {at: 31400, tap: Enter, hold: 80, tag: restart}
+    - {at: 31800, click: {button: '\b(play|again|restart|retry|new game)'}, tag: restart}
+    - {at: 32200, click: {x: 0.5, y: 0.5}, tag: restart}
+    - {at: 32600, tap: Enter, hold: 80}
+    # Last: away for 5 s with a direction held from 0.3 s before (any longer and
+    # key repeat takes turns), let go in the other window.
+    - {from: 33200, to: 35000, hold_key: ArrowUp, tag: away_hold}
+    - {away: {from: 33500, to: 38500}}
+    - {label: away, at: 33500}
+    - {label: back, at: 38500}
+    # 0.5 s after the return, the key that waits a turn: a turn-based game must act on it at once.
+    - {at: 39000, tap: Space, hold: 80, tag: turn_after_return}
+    # Then the usual ways to resume, so a key the game still takes as held shows
+    # once play goes on.
+    - {at: 40500, tap: Escape, hold: 80, tag: resume}
+    - {at: 40900, tap: KeyP, hold: 80, tag: resume}
+    - {at: 41300, click: {button: '\b(resume|continue)'}, tag: resume}
+    - {at: 41700, tap: Enter, hold: 80, tag: resume}
+metrics:
+  turns_after_danger_wait: {fn: turns_after_danger, tag: wait_hold}
+  turns_after_danger_walk: {fn: turns_after_danger, tag: walk_hold}
+  end_screen_left_early: {fn: end_screen_left_early, key: Space, from: 23000, to: 30500, end: game_over, min_dwell_ms: 300}
+  moved_while_away: {fn: moved_while_away, fields: [hp, turn, hostiles], player: true, after: 400}
+  stuck_key_after_return: {fn: stuck_key_after_return, count: turn}
+  added_pause: {fn: added_pause, tag: turn_after_return, fields: [turn]}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [hp, turn, hostiles], player: true}
+  floors_max: {fn: max_field, event: floor, field: v}

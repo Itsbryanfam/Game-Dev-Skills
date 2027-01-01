@@ -1,0 +1,32 @@
+id: crate-puzzle
+title: Sokoban-style puzzle
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make a Sokoban-style puzzle game with five short levels.
+
+  Show the level number, and let the player restart the current level. The game opens on a title screen and ends with a short message after the last level. Keep it small: no menus beyond the title screen.
+controls:
+  - "Arrow keys (also WASD): move"
+  - "R: restart the level"
+  - "Enter: start from the title screen"
+events:
+  start: "play begins"
+  level: "a level begins; include its number as `v`"
+  solved: "a level is solved"
+  win: "the last level is solved"
+state:
+  level: "the level number"
+  moves: "how many moves the player has made on this level"
+  screen: "which screen is showing: \"title\", \"play\" or \"won\""
+input_plan:
+  duration_ms: 30000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 14500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [90, 260], gap: [120, 400]}}
+    - {at: 15000, tap: KeyR, hold: 80, tag: restart}
+    - {monkey: {from: 15800, to: 29500, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown], hold: [90, 260], gap: [120, 400]}}
+metrics:
+  level_max: {fn: max_field, event: level, field: v}
+  levels_solved: {fn: count, event: solved}

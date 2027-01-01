@@ -1,0 +1,94 @@
+# The generic-advice pool (generic-advice.yaml) with a reason added to every
+# item, so a placebo can reach the length of a skill with long reference files,
+# such as playtest. The first 66 are the original items, tags and headings,
+# each with a reason that says why and adds no advice of its own. The last 8
+# are new, on topics the independent reviewer named, each with a reason in the
+# same style. A batch uses this pool only when it names it (placebo_pool);
+# earlier registrations keep the original.
+#
+# The reasons stay clear of what the first batch's skills change: playing or
+# testing the finished game, having another agent check it, and handling focus,
+# pausing or input. They share no word with either skill's target failure, so
+# each item stays eligible exactly where it was before.
+headings:
+  - General practice
+  - Working method
+  - Code
+  - Finishing
+  - Planning
+  - Quality
+items:
+  - {tags: [process], text: "Read the whole request before starting, and keep it in mind while you work. A detail missed in the first reading tends to surface late, when the code around it is already written and harder to adjust, and the cost of fitting it in has grown."}
+  - {tags: [process], text: "Make a short plan before writing code, then follow it. A plan written down first makes the order of the work clear and shows early which parts depend on others, before any of them has been built in the wrong order."}
+  - {tags: [process], text: "Work in small steps and check each step before moving to the next. Small steps put any mistake close to the edit that caused it, so it is quick to find and cheap to undo."}
+  - {tags: [process], text: "When something is unclear, choose a reasonable option and note the choice. A recorded choice saves the next person from guessing what was meant and makes a later decision easy to trace, even when the reasons are long forgotten."}
+  - {tags: [process], text: "Keep track of what is done and what is left. A short list of open items stops small tasks from being forgotten in the last stretch of the work and shows at a glance how much is left."}
+  - {tags: [process], text: "Prefer simple solutions that you can finish over ambitious ones you cannot. A finished simple version is worth more than an unfinished ambitious one, and it leaves room to add more later without putting what already works at risk."}
+  - {tags: [process], text: "Re-read your work at the end with fresh eyes. Errors that were invisible while writing often stand out after a short break from the material, because the mind stops filling in what it expects to see."}
+  - {tags: [process], text: "Do not leave placeholder code or TODO notes in the final result. Placeholders tend to be forgotten, and a stray note signals unfinished work to anyone who reads the code later, even when the work behind it was completed long ago."}
+  - {tags: [scope], text: "Keep the scope of the project small enough to finish well. A small scope leaves enough time for the details that make a project feel complete instead of rushed, and it makes the remaining work easy to estimate."}
+  - {tags: [scope], text: "Build the core of the game first, then add extras if there is time. The core is what the request is really about, so securing it first protects the most important part from a shortage of time, whatever happens to the extras."}
+  - {tags: [scope], text: "Cut features that do not serve the main idea of the game. Every extra feature adds code to write and maintain, and features that pull in other directions make the purpose of the game harder to see."}
+  - {tags: [scope], text: "Finish one thing properly before starting the next. Half-finished parts pile up quickly, and closing each one before the next leaves the project in a usable state at every stage of the work."}
+  - {tags: [code], text: "Organize the code into small functions with clear names. Small, well-named functions read like a description of what the code does, are easier to reuse, and make it obvious where a new piece of logic belongs."}
+  - {tags: [code], text: "Use consistent naming for files, variables and functions. Consistent names make it easy to guess what a thing is called and where to find it, which saves searching and avoids two names for one idea."}
+  - {tags: [code], text: "Keep related code together and unrelated code apart. Code that sits near the code it works with is easier to understand, and edits stay in one area instead of spreading across files that seem unrelated."}
+  - {tags: [code], text: "Avoid duplicated code; extract shared logic into a helper. Duplicated logic tends to drift apart over time, so a fix made in one copy is easily missed in the other, and the two copies end up behaving differently."}
+  - {tags: [code], text: "Write comments only where the purpose of the code is not obvious. Comments that repeat the code add reading time and go stale, while a note on intent explains what the code alone cannot and stays true longer."}
+  - {tags: [code], text: "Keep constants in one place so they are easy to find and change. Values gathered in one spot can be tuned quickly without hunting through every file for each copy, and no stray copy is left behind with an old value."}
+  - {tags: [code], text: "Handle errors instead of ignoring them. An ignored error usually shows up later as a confusing problem far from its cause, where it takes much longer to trace than it would have taken to handle."}
+  - {tags: [code], text: "Avoid global state where a local variable will do. Global state can be modified from anywhere, which makes the flow of the program harder to follow and to reason about, especially as the code grows."}
+  - {tags: [code], text: "Keep each file focused on one responsibility. A file with one job is easy to name, easy to find and small enough to understand in a single reading, which makes it a safe place to work in."}
+  - {tags: [code], text: "Remove code that is no longer used. Dead code still has to be read and maintained, and it can mislead someone into thinking it matters, so removing it makes the rest easier to follow."}
+  - {tags: [code], text: "Prefer clear code over clever code. Clear code can be understood and fixed quickly by anyone, including its author weeks later, while clever code saves a few lines and costs far more time in reading."}
+  - {tags: [code], text: "Use the standard tools and conventions of the language you are writing. Standard approaches are well documented and familiar to other developers, so there is less to explain, fewer surprises, and more help available when something is unclear."}
+  - {tags: [code], text: "Make the code easy for another developer to read and extend. Code is read far more often than it is written, and a clear structure makes later additions quicker and safer for whoever has to make them."}
+  - {tags: [code], text: "Check the documentation when you are unsure how an API behaves. Guessing at an API's behavior leads to subtle bugs, while the documentation usually settles the question in a minute and often shows a simpler way."}
+  - {tags: [checking], text: "Run the project after every significant change. Small problems found at once are cheaper to fix than the same problems found after more code is built on top of them."}
+  - {tags: [checking], text: "Play the game from start to finish before calling it done. Calling something done is a promise that the whole of it fits together, not only the parts written last."}
+  - {tags: [checking], text: "Check the browser console or engine output for errors and fix them. Messages in the output often name the exact line at fault, which is far quicker than guessing, and warnings left alone tend to grow into errors later."}
+  - {tags: [checking], text: "Try unusual sequences of actions to find bugs. Bugs tend to hide in combinations nobody planned for, rather than in the ordinary path the code was written around."}
+  - {tags: [checking], text: "Fix the cause of a bug rather than hiding its symptom. A hidden symptom tends to reappear in another form, while fixing the cause settles the matter once and often clears up related problems at the same time."}
+  - {tags: [checking], text: "Make sure the project starts cleanly from a fresh checkout. A project that relies on files or settings outside the repository will not work for anyone else who opens it."}
+  - {tags: [checking], text: "Verify that every requirement in the request is met. Requests often contain small requirements that are easy to overlook, and each missed one leaves the result short of what was asked."}
+  - {tags: [performance], text: "Keep the game running smoothly on ordinary hardware. Many people use modest machines, and a game that needs powerful hardware shuts most of them out, while a light game reaches everyone who opens it."}
+  - {tags: [performance], text: "Avoid doing expensive work every frame when it is not needed. Work repeated every frame adds up quickly, and moving it out of the frame loop frees time for what matters, such as drawing and the game's own logic."}
+  - {tags: [performance], text: "Clean up objects that are no longer needed. Objects left behind go on using memory and processing time, and they can cause odd behavior long after they stop being useful, which is hard to trace."}
+  - {tags: [player], text: "Think about the game from the point of view of someone playing it for the first time. Someone new to the game has none of the knowledge the author built up while making it, so anything that depends on that knowledge stays a mystery to them."}
+  - {tags: [player], text: "Keep the rules of the game consistent. Rules that apply the same way everywhere can be learned once, while exceptions make every situation a guess and leave people unsure what will happen next."}
+  - {tags: [player], text: "Make sure the player can always tell what the goal is. A clear goal gives every action a purpose; without one, even a well-made game feels aimless and people do not know what they are working toward."}
+  - {tags: [player], text: "Respect the player's time. Long waits, repeated steps and padding wear down goodwill, and nothing is lost by cutting them, since time spent waiting adds nothing to the experience."}
+  - {tags: [difficulty], text: "Make the game fair: losing should feel like the player's mistake. When a loss seems random or hidden, people stop trying to improve and lose interest instead, while a loss they understand teaches them something they can use."}
+  - {tags: [difficulty], text: "Let the difficulty grow gradually. A steady rise gives people time to learn each idea before the next one arrives, which feels rewarding rather than abrupt and leaves room for mastery."}
+  - {tags: [difficulty], text: "Play through the difficulty yourself and adjust it if it feels wrong. Difficulty set on paper rarely matches how it feels in practice, and small adjustments make a large difference."}
+  - {tags: [controls], text: "Make sure the controls match what the request asks for. The request describes the game it wants, and departing from it means building something other than what was asked."}
+  - {tags: [controls], text: "Keep the controls simple and consistent. Simplicity and consistency here mean less to learn and less to remember, which leaves more room for the ideas that make the game worth making."}
+  - {tags: [ui], text: "Keep on-screen text short and readable. Short text is read at a glance, while long text on a busy screen tends to be skipped entirely, taking with it whatever it was meant to say."}
+  - {tags: [ui], text: "Use a consistent visual style across the game. A shared style makes the parts look like one piece of work and helps people tell at a glance what belongs together, even in a very small game."}
+  - {tags: [ui], text: "Show the information the player needs, and no more. Extra information crowds the screen and buries the few facts that actually matter at each moment, so every item shown should earn its place."}
+  - {tags: [feedback], text: "Make sure the player can tell when something important happens. Important events that pass unnoticed might as well not have happened, however much work went into them, so the effort behind them deserves a visible result."}
+  - {tags: [art], text: "Choose a small color palette and use it consistently. A limited palette gives a coherent look with little effort, avoids colors that clash, and makes it easier to give the important things a color of their own."}
+  - {tags: [art], text: "Keep the art simple and coherent rather than detailed and inconsistent. Simple art that fits together reads more clearly than detailed art in mixed styles, and it takes far less time to make, leaving more for everything else."}
+  - {tags: [audio], text: "If you add sound, keep it at a comfortable volume. Sound that is too loud or too sudden is unpleasant, and people often mute a game that startles them, losing whatever the sound was meant to add."}
+  - {tags: [finishing], text: "Leave the project in a state where it runs without extra setup. Every extra setup step is a chance for something to go wrong on another machine and a reason for someone to give up."}
+  - {tags: [finishing], text: "Include a short note on how to run the game. A few lines of instructions save the next person from working out the steps alone, and they record decisions that would otherwise exist only in the author's head."}
+  - {tags: [finishing], text: "Spend the last part of the work polishing what exists rather than adding more. Polish on a small game shows more than a pile of rough new features, and late additions bring late bugs that there is little time left to fix."}
+  - {tags: [finishing], text: "Check that the game can be restarted without reloading. A game that can only be started over by reloading loses its state and makes every new attempt slower than it needs to be."}
+  - {tags: [finishing], text: "Make sure the game does not crash when it ends. The ending is the last thing people see, and a crash there spoils everything that came before it."}
+  - {tags: [planning], text: "Decide what makes the game fun before deciding how to build it. Knowing the fun first gives every later decision a purpose and shows which parts deserve the most effort, so the time goes where it counts."}
+  - {tags: [planning], text: "Write down the main loop of the game in one sentence. If the loop cannot be stated in one sentence, the design is probably still unclear, and the code will inherit that confusion in every part that touches it."}
+  - {tags: [planning], text: "List the objects in the game and what each one does. A short inventory of objects and their jobs gives the code a ready-made structure and exposes gaps early, before any of them is costly to fill."}
+  - {tags: [planning], text: "Decide on the screen size and layout early. Layout decisions made late force rework across many parts that assumed a different size, from the art and the text to the spacing of everything on screen."}
+  - {tags: [quality], text: "Aim for a small game that works well over a large game that works badly. People remember whether a game worked, not how many features it had, so a small finished game makes the better impression and is a better base to build on."}
+  - {tags: [quality], text: "Be consistent: similar things should look and behave alike. Consistency lets people apply what they learned in one place everywhere else, which makes the whole game easier to understand and the code simpler to write."}
+  - {tags: [quality], text: "Hold the work to the standard you would expect from a released game. A high bar catches the small rough edges that are easy to excuse during development but obvious to anyone else, and those edges shape how the whole work is seen."}
+  - {tags: [quality], text: "Prefer fixing rough edges over adding new features. Rough edges are what people notice first, and smoothing them improves the whole game more than one more feature would, at a fraction of the cost."}
+  - {tags: [quality], text: "Keep the experience focused on one clear idea. A single clear idea is easy to explain and easy to build well, while several half ideas compete and dilute each other until none of them stands out."}
+  - {tags: [ui], text: "Give the game a title screen that shows its name. A name on the first screen tells people what they have opened and gives the game an identity before anything else happens."}
+  - {tags: [ui], text: "Make every piece of text large enough to read easily. Small type strains the eyes and hides what the words were meant to say, so size it for an ordinary screen seen from an ordinary distance."}
+  - {tags: [ui], text: "Give text and important shapes strong contrast with what is behind them. Pale text on a pale background fades into it, while clear contrast makes every word and outline easy to pick out."}
+  - {tags: [code], text: "Gather the values that tune the game, such as sizes, colors and counts, into one block near the top of the code. One clear block of named values shows at a glance what the game is made of and where to adjust it."}
+  - {tags: [code], text: "Keep data such as level layouts and text apart from the logic that uses them. Layouts written as data are easy to read, add to and copy, while layouts buried inside logic are tangled with everything around them."}
+  - {tags: [planning], text: "Give each level a short name of its own. Names make levels easy to talk about, to find in the code and to tell apart, far more than numbers alone."}
+  - {tags: [code], text: "Put images, sounds and other assets in a folder of their own. Assets gathered in one place are easy to find, to replace and to count, and they leave the code folders clean."}
+  - {tags: [art], text: "Use one or two fonts across the whole game. A small set of fonts looks deliberate and makes headings and body text easy to tell apart."}

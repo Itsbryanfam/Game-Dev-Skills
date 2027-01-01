@@ -1,0 +1,39 @@
+id: tetris
+title: Tetris
+viewport: [960, 540]
+engines: [browser, godot]
+brief: |
+  Make me Tetris.
+controls:
+  - "Left / Right arrow keys: move the piece"
+  - "Up arrow: rotate"
+  - "Down arrow: drop faster"
+  - "Space: drop the piece at once"
+  - "Enter: start"
+events:
+  start: "a game begins"
+  lines: "lines are cleared; include the total lines cleared as `v`"
+  game_over: "the game ends"
+state:
+  lines: "lines cleared"
+  points: "the points total"
+  screen: "which screen is showing: \"title\", \"play\" or \"game_over\""
+  piece: "the falling piece's position on the board, in cells, as {x, y}"
+input_plan:
+  duration_ms: 29000
+  key_repeat: {delay_ms: 500, rate_hz: 30}
+  steps:
+    - {at: 1500, tap: Enter, hold: 80}
+    - {monkey: {from: 2500, to: 20000, keys: [ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space], hold: [80, 250], gap: [150, 500]}}
+    # A new game if the last one ended, so the time away falls in play.
+    - {at: 20500, tap: Enter, hold: 80}
+    # Last: away for 5 s with a direction held, let go in the other window,
+    # then 2 s back with no key, so a game that waits for its own key loses nothing.
+    - {from: 21000, to: 23500, hold_key: ArrowLeft, tag: away_hold}
+    - {away: {from: 22000, to: 27000}}
+    - {label: away, at: 22000}
+    - {label: back, at: 27000}
+metrics:
+  moved_while_away: {fn: moved_while_away, fields: [lines, points, piece], after: 400}
+  resumed_on_its_own: {fn: resumed_on_its_own, fields: [lines, points, piece]}
+  lines_max: {fn: max_field, event: lines, field: v}

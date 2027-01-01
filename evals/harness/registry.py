@@ -20,7 +20,7 @@ from pathlib import Path
 from .util import EVALS_ROOT, git_commit, now_iso, read_json, read_yaml, resolve, sha256_file, sha256_tree, write_json
 
 REGISTRY = EVALS_ROOT / "registry"
-CODE_GLOBS = ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css")
+CODE_GLOBS = ("**/*.py", "**/*.js", "**/*.gd", "**/*.html", "**/*.css", "**/*.json")
 PUBLIC_WHILE_SEALED = ("id", "registered_at", "bundle_sha256", "harness_code_sha256")
 
 
@@ -57,22 +57,37 @@ def frozen_files(spec_path):
         files[f"brief:{c['brief']}"] = b / "brief.yaml" if b.is_dir() else b
         if c.get("fixture"):
             files[f"fixture:{c['fixture']}"] = resolve(c["fixture"])
+    from .skills import delivered_files
+
     for a in spec["arms"]:
         for k in ("skill", "placebo_of"):
             if a.get(k):
                 d = resolve(a[k])
                 files[f"{k}:{a[k]}:SKILL.md"] = d / "SKILL.md"
+                for rel, p in delivered_files(d).items():
+                    files[f"{k}:{a[k]}:{rel}"] = p
                 if (d / "prediction.yaml").exists():
                     files[f"{k}:{a[k]}:prediction.yaml"] = d / "prediction.yaml"
         for s in a.get("stack", []):
             d = resolve(s)
             files[f"stack:{s}:SKILL.md"] = d / "SKILL.md"
+            for rel, p in delivered_files(d).items():
+                files[f"stack:{s}:{rel}"] = p
     for c in spec.get("checks", []):
         d = resolve(c["failure"])
         files.setdefault(f"check:{c['failure']}:prediction.yaml", d / "prediction.yaml")
     for i, lab in enumerate(spec.get("check_labels", [])):
         files[f"labels:{i}"] = resolve(lab)
-    files["placebo_pool"] = EVALS_ROOT / "placebo" / "generic-advice.yaml"
+    # A skill verdict's check (verdicts.<arm>.check): its folder whole, question
+    # and labels included, and its validation labels, which pin each stored
+    # capture by hash (labelcheck.hook_answer_problems).
+    for v in (spec.get("verdicts") or {}).values():
+        if isinstance(v, dict) and v.get("check"):
+            files.setdefault(f"check:{v['check']}", resolve(v["check"]))
+            lab = (v.get("validation") or {}).get("labels")
+            if lab:
+                files.setdefault(f"labels:{lab}", resolve(lab))
+    files["placebo_pool"] = resolve(spec.get("placebo_pool") or "placebo/generic-advice.yaml")
     if (EVALS_ROOT / "placebo" / "reviews.yaml").exists():
         files["placebo_reviews"] = EVALS_ROOT / "placebo" / "reviews.yaml"
     files["ship_rule"] = EVALS_ROOT / "rules" / "ship-rule.yaml"

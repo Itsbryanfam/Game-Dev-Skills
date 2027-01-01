@@ -1,0 +1,286 @@
+id: batch1
+status: draft  # not registered; the independent reviewer said yes to it and ship rule v6 at 33eb887, with the fixes below
+purpose: >
+  The first batch of skill verdicts: pause-when-away and playtest, each against
+  none and its own placebo, on the same two real-time requests, under ship rule
+  v6. The design is the independent review's cheaper batch (Dec 31), sized on
+  the no-skill pilot (experiments/batch1-pilot.yaml). Each build loads one
+  skill, so the batch needs only these two skills' final text.
+skills:  # each verdict loads one skill at a time; pinned in PR #5 at 4c2401c: f0bbe3d's text, with playtest's prediction quoting fresh-press's corrected pilot figure
+  pause-when-away:
+    frozen: "PR #5 at 4c2401c3b0e2ef40ea7b16fbab125c1acf7f257b"
+    sha256:
+      SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9  # unchanged since 81fe0c6
+      prediction.yaml: 46cd4d26937d272d6b0289a4dee8fd9e860e5bc9e4b10ffe1f0babb3871e3184
+      CARD.md: af4dfb986dbaec60adb442ad2cc52f9f16d149ac773f7e5971343bc53b45903c
+      trigger.yaml: 19cc79c37e1b335663d1f936a3b9b3e120f46a669aec3e987e37abf64304c242
+  playtest:
+    frozen: "PR #5 at 4c2401c3b0e2ef40ea7b16fbab125c1acf7f257b"  # pinned for the reviewer's check of every pin; final once the coordinator confirms it after its last trial build
+    sha256:
+      SKILL.md: e08d64484f8da23d7900b30d49c8976a1734515c5d81d8d62b4136293641705f
+      prediction.yaml: 6c80fd7276c3f9a97b5117ac8b558dad13039e992c517b165359a36abfe1a7a8  # at 4c2401c; f0bbe3d's quoted fresh-press's faulty pilot figure
+      CARD.md: 2ace0e7f0468243c0d63b9b34a0ac535fdd21fe66b358210534e6280c7e583de
+      trigger.yaml: ebabbc61a7d700cd03bc9514346d0060952e12b0db9c8cb8f77b6e8b9455fa0c
+      references/browser.md: 90290e660f976f059372b3b528cd68be483bf0d2566737b1ecbe4adf781900e1
+      references/godot.md: eba8edf103e0f3df27ea8685be6f9dfd0cfab24cdc0aca505e49897ad876d041
+      references/native-window.md: 583914d4019753613623cd83e6091df411c1176b27cf72b7e14254b26849eed7
+      references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
+waits_for:
+  - "the coordinator's word that playtest's text, pinned at 4c2401c, is final after its last trial build, on grok-4.7 at medium"
+  - "the independent reviewer's yes on this plan and on ship rule v6, the agent-play exception below included"
+  - "the harness work under before_registration"
+publish: hash_until_done
+cells:
+  # Signal: 2 requests x 2 engines x 2 model families x 3 replicates = 24 pairs. Both
+  # requests showed kept-running's failure in nearly every measured no-skill build
+  # (brick-breaker 11 of 12, rock-dodge-b1 7 of 7) and lost the fewest builds to
+  # "unmeasured" (0 of 12 and 1 of 8; honey-dash lost 2 of 12 to players dying
+  # before the time away, and unmeasured builds count as failing in every arm).
+  - {brief: briefs/brick-breaker, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: browser, model: grok-4.7, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: signal}
+  - {brief: briefs/rock-dodge-b1, engine: godot, model: grok-4.7, reasoning: medium, role: signal}
+  # Neutral: slide-tiles, 6 pairs, 3 per engine and 3 per model family.
+  - {brief: briefs/slide-tiles, engine: browser, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 2}
+  - {brief: briefs/slide-tiles, engine: browser, model: grok-4.7, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: godot, model: claude-sonnet-5-6, reasoning: medium, role: negative, replicates: 1}
+  - {brief: briefs/slide-tiles, engine: godot, model: grok-4.7, reasoning: medium, role: negative, replicates: 2}
+replicates: 3
+delivery: branch  # the skill's text in the prompt and its files in the checkout (delivery_route)
+delivery_route: >
+  Every attempt at a job starts on a branch of its own, made by the
+  orchestrator for that attempt and named like a hand-in branch. It holds the
+  workspace README and its arm's files and nothing else: the skill's or the
+  placebo's SKILL.md and reference files (and scripts/, if a skill ever has
+  one), exactly the files this plan pins (skills: for each skill, sha256: on
+  each placebo arm), under .cursor/skills/<the skill's own name>/. So
+  playtest's builders never get pause-when-away's files or the reverse, and
+  the none arms get the README alone. The orchestrator commits the branch with
+  git's hooks off as Cursor Agent, reads it back from the remote and checks it
+  file by file against the pins before anything is dispatched; a file that
+  differs, is missing or isn't pinned deletes every branch the dispatch made
+  and stops it (Experiment._start_branches). Each builder starts with its
+  branch as its base branch. The builder does nothing to get the files, which
+  come from that branch and nowhere else: no other ref, store path or
+  download. Every arm's prompt is the same apart from the skill's own text,
+  which it carries as before, with one sentence, the same in every arm that
+  carries files, that the skill's files are also in its folder under
+  .cursor/skills/ and the paths it names are relative to that folder, so every
+  file the text names exists where it says. Each attempt's record keeps its
+  start branch's commit and the hashes of its files; a hand-in counts only if
+  it descends from that commit, and otherwise the job is replaced for that
+  cause; the verdict refuses a build whose recorded hashes differ from its
+  arm's pins (verdict.delivery_problems). The one step left to an agent is the
+  dispatcher's copy of each prompt into the start call. The orchestrator reads
+  every builder's first message as soon as it starts, and one whose prompt
+  didn't arrive exactly is stopped and replaced before it builds; the verdict
+  refuses any build the check never saw arrive.
+  Replacements are counted per arm and by cause beside each verdict and held
+  to the same bound as exclusions.
+builder: {runner: sealed, model: claude-sonnet-5-6, reasoning: medium, start: "repository environment, on a start branch made for each attempt (delivery_route)"}
+agent_play_setup: null  # none registered: no set-up can pass the held-out rating test before batch 1 registers
+builder_options:  # passed to CreateAgent as model_options; both at medium (ship rule v6)
+  claude-sonnet-5-6: {reasoning_effort: medium}
+  grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
+dispatch:
+  silence_minutes: 60  # a builder that says nothing this long after it starts is reported by its dispatcher
+  silence_minutes_by_arm: {playtest: 90}  # playtest's trial builds ran 34 to 53 minutes
+  waves: "dispatch first attempts in waves, the first a small one; each wave holds whole cells, every arm's build of each cell in it, so that every pair is built within one wave; collect, verify and delete every hand-in branch of a wave before the next wave or any replacement starts; between waves nothing is read but what dispatch, arrivals, exclusions and collection need, and no build is played or scored before the last wave is in"
+  first_wave:  # every arm's build of each of these four cells at replicate 0: 24 builds
+    replicate: 0
+    cells:
+      - {brief: briefs/brick-breaker, engine: browser, model: claude-sonnet-5-6}
+      - {brief: briefs/brick-breaker, engine: browser, model: grok-4.7}
+      - {brief: briefs/brick-breaker, engine: godot, model: claude-sonnet-5-6}
+      - {brief: briefs/brick-breaker, engine: godot, model: grok-4.7}
+  steps: >
+    Each round, from evals/ on the orchestrator's machine. (1) `python -m
+    harness dispatch-sealed experiments/batch1.yaml --out runs/batch1 --repo ..
+    --round N`, with `--wave first` for the first wave and nothing for the
+    second, which holds every job still due, refuses while the store scan
+    finds anything, while an earlier hand-in branch still exists or when a wave
+    leaves out part of a cell; it makes and checks each attempt's start branch,
+    and writes the round's rows and its dispatcher's instructions
+    (harness/dispatcher.py), each row with its own start branch, model options
+    and silence limit. (2) A dispatcher on the
+    orchestrator's machine starts every row's builder from those instructions
+    and records the agents (`python -m harness agents`). (3) Within minutes of
+    each start, the orchestrator fetches the started builders' transcripts and
+    runs `python -m harness arrivals ... --fetch DIR --repo ..` (the
+    first-message check): a builder whose prompt didn't arrive exactly is
+    recorded for replacement, and its dispatcher stops it before it builds.
+    (4) The dispatcher sends each finished builder the follow-up for its
+    quotes, records when (`python -m harness follow-up`), and reports any
+    that says nothing for longer than its row's limit.
+    (5) `python -m harness collect-sealed` copies, verifies and deletes each
+    hand-in; `python -m harness exclusions ... --fetch DIR --record` holds
+    every collected build to the exclusion rule with its quotes and the
+    agents it started, fetched into DIR (with a listing saved in
+    DIR/listings for a start whose result names no agent), keeping the starts
+    exclusion.start_reports reports beside each decision; a builder is judged
+    without its quotes only with `--final`, once its recorded follow-up is
+    older than its arm's silence limit and still unanswered; the verdict
+    refuses any counted build the rule never judged; and the next wave
+    or any replacement starts only once every hand-in branch of the round is
+    gone. (6) After every build is in and played, `python -m harness
+    arm-labels` picks and cuts the verdict-time labels (labels_at_verdict),
+    starts nothing itself, and with `--collect` takes the three labellers'
+    labels only once each stands under the exclusion rule; then `python -m
+    harness verdict experiments/batch1.yaml --out runs/batch1 --text` gives
+    both skills' verdicts, each against none and its own placebo, the
+    other's beside it.
+placebo_policy: v4
+# The generic-advice items with a reason added to each, so playtest's placebo
+# can reach playtest's length without new topics; earlier batches keep the
+# original pool.
+placebo_pool: placebo/generic-advice-reasons.yaml
+arms:
+  - {id: none}                                     # shared by both skills, its 6 neutral pairs included
+  - {id: none_twin, same_as: none, replicates: 1}  # the A/A on the batch's own requests: one twin per cell, 12
+  - {id: pause-when-away, skill: ../skills/pause-when-away}
+  - id: placebo-pause-when-away
+    placebo_of: ../skills/pause-when-away
+    roles: [signal]
+    sha256: {SKILL.md: 48864753133d87572b68d2749760bb2fcef71573ad8482efef709bcdc219e06e}  # approved by the independent reviewer at 251a211 (placebo/reviews.yaml)
+  - {id: playtest, skill: ../skills/playtest}
+  - id: placebo-playtest
+    placebo_of: ../skills/playtest
+    roles: [signal]
+    # Length and shape: a SKILL.md matched to playtest's, ending in a section
+    # that points to its reference files as playtest's does, and one reference
+    # file for each of playtest's, of that file's length and shape. No file is
+    # named for a window, a word of the target failure.
+    placebo_references:
+      files:
+        references/browser.md: {path: references/browser.md, title: "# Notes for a browser game"}
+        references/godot.md: {path: references/godot.md, title: "# Notes for a Godot 4 game"}
+        references/native-window.md: {path: references/desktop.md, title: "# Notes for a desktop game"}
+        references/terminal.md: {path: references/terminal.md, title: "# Notes for a terminal game"}
+      pointer: "## Engine notes\n\nRead the one that fits: `references/browser.md`, `references/godot.md`, `references/desktop.md` (a desktop app) or `references/terminal.md`."
+    sha256:  # approved by the independent reviewer at 251a211, approval hash 4e87be92ff0e7bfba5a5ef868a95617234a52ead2976e86111cd26d22cb13636 (placebo/reviews.yaml)
+      SKILL.md: 8c2f11a3f5ec900cd4e3cdf92c28d94a8868ae6ab93903f04314ec4d035b7ba8
+      references/browser.md: 3dad76721951b90ef71067426af57479e787618432fd3f70204840e996cb3d6a
+      references/godot.md: 359512f7a415af0ac392059ede2af1017562afc909b163b73002ec35f81533c9
+      references/desktop.md: c8bcf0b3f9f3d9500fa0a841ac73822cb8359d28b0e309d153e8b2e6ecc00fa8
+      references/terminal.md: d9cf0efbfdb9903c45bea1fed19d38bbc2ab53bb701a0498f93837c8329ef47c
+controls: experiments/batch1-controls.yaml  # as controls-v4: Rock Dodge in the browser, with Sonnet
+
+verdicts:
+  pause-when-away:
+    check: checks/kept-running
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: "independent reviewer, agent bc-2eae57c3-f94c-59ff-976f-6eae02d65525"}  # approved on PR #6 at d20dca8
+    against: [none, placebo-pause-when-away]
+    agent_play: left_out  # under ship rule v6 agents_prefer_it.left_out_only_when; the record is agent_play_exception below
+  playtest:
+    # This batch judges playtest on the while-away failure only, as its
+    # prediction does (about 90% without it, 40% or fewer with it): its check is
+    # the harness owner's check for pause-when-away.
+    check: checks/kept-running
+    validation: {labels: checks/kept-running/labels/while-away.json, author: claude-opus-5-5, approved_by: "independent reviewer, agent bc-2eae57c3-f94c-59ff-976f-6eae02d65525"}  # approved on PR #6 at d20dca8
+    against: [none, placebo-playtest]
+    agent_play: none  # no agent-play set-up can pass the held-out rating test before batch 1 registers, so stage 2 stays off
+  both:
+    futility_look: "each skill on its own, at the first 12 signal pairs in dispatch order (replicate 0 of every signal cell, then replicate 1 of the first four); guardrails are not judged there, and no verdict stops early for success"
+    labels_at_verdict: "kept-running's while-away question on 12 builds of every arm (none, none_twin, both skills and both placebos), chosen among builds the hooks measured, labelled blind by the same three references as its validation; a build the hooks can't measure drops out of the count, an arm left under 10 refuses the verdict, and the hooks must agree with the labels in every arm"
+    shown_beside_each: [the guardrails' power at its size (verdict.guardrail_power), placebo against none, the placebo's tokens, sections and bullets beside the skill's (verdict.placebo_shape), missing rate per arm, exclusions and replacements per arm and by cause, the other skill's verdict, since the two share none, cost per arm, the batch's running agent-hours]
+
+agent_play_exception:  # pause-when-away, ship rule v6 agents_prefer_it.left_out_only_when
+  input_the_driver_never_gives: >
+    Window focus moving away. Every form of kept-running's failure needs it:
+    the game goes on while its window is unfocused, and the driver keeps the
+    game's page focused for the whole session, so agent players never leave.
+  ordinary_play_unchanged: >
+    pause-when-away's prediction says it works "without changing how the games
+    play while focused", and its text says "Change nothing else ... don't
+    change how the game plays while focused" and "Treat the game as focused
+    until it first loses focus"; its paused message shows only once focus has
+    gone. The independent reviewer said yes to this condition on Dec 31, on
+    the text frozen in PR #5 at 81fe0c61f8161530c11737c119e1f70770b7dbce
+    (SKILL.md sha256 f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9),
+    which is unchanged at 88e70d0, where the plan pins it.
+  at_the_verdict: >
+    On the signal pairs, against none: no guardrail rises, and launch_ok,
+    input_response_rate, input_latency_ms, survival_s, progress and restart_ok
+    don't move (two-sided exact McNemar for yes-or-no reads, exact Wilcoxon for
+    amounts, Holm at 0.10 across the six; verdict.ordinary_play). Each but
+    launch_ok is read only from the part of a play before focus first leaves,
+    where ordinary play happens, so the skill's own effect while away can't
+    move it. progress is the bricks broken on brick-breaker (its `brick`
+    events) and the highest points total reached on rock-dodge-b1 (its
+    `points` events). A read a request can't measure, on fewer than half of
+    that request's pairs, counts against the exception: agent play runs
+    instead of the read being dropped. If the condition fails,
+    pause-when-away's agent play runs (the two-build set-up, 24 pairs) before its verdict,
+    if that set-up passed the held-out rating test before registration;
+    otherwise this batch gives pause-when-away no verdict. None can pass it
+    before batch 1 registers (agent_play_setup, above).
+  reviewer_yes: "the plan at 33eb887, and condition 2 on the text frozen at 81fe0c6, the same SKILL.md as at 88e70d0 (above)"
+
+budget:  # Bryan's limit for testing both skills, Dec 31
+  limit_agent_hours: 100
+  tell_the_coordinator_at: 70
+  stop_before: 100  # unless the coordinator says otherwise
+  counted_from: "the first verdict build; the pilot's work doesn't count"
+  counts: "builders from their start to the follow-up, replacements, labellers and agent players to their final answer; dispatchers, which only wait, are listed apart in every report"
+  minutes_per_build: {claude-sonnet-5-6: 2.5, grok-4.7 at medium: 17.5, playtest adds: {claude: 34, grok: 20}}  # pilot means; playtest's from its trial builds
+  agent_hours:
+    none (30 builds): 5.0
+    none_twin (12): 2.0
+    pause-when-away (30) and its placebo (24): 9.0
+    playtest (30) and its placebo (24): 22.5
+    controls (92, Sonnet on Rock Dodge): 3.8
+    labels and replacements: 7
+    agent play (none in batch 1): 0
+  total: "about 49 agent-hours, with no agent play. playtest's 36 minutes a build stands: its first trial build, on Sonnet at medium, took 34 minutes with two checker rounds, and the one on grok-4.7 at medium is still to come"
+  reserve: "pause-when-away's agent play in the two-build set-up (24 pairs, about 15), used only if its condition at the verdict fails, and only if that set-up passed the rating test before the first dispatch"
+
+before_registration:  # harness work, each with the reviewer's yes where it defines a measure
+  - "done: the six reads of the agent-play condition on both signal requests, read before focus first leaves (metrics before_away), and verdict.ordinary_play, which a skill whose agent play is left out must pass before its verdict"
+  - "done: the target check from this plan for a skill whose prediction leaves it to the harness owner (pause-when-away's says check: null), in verdict._target_failure"
+  - "done: a skill verdict reads its own placebo arm and the shared none arm, as verdicts.<arm>.against names them (verdict.comparison_arms), and `python -m harness verdict` without --skill gives both skills' verdicts, each with the other's beside it (verdict.skill_verdicts)"
+  - "done: the running agent-hours total (harness/hours.py), from every agent's transcript since the first verdict build, in every report, with a message to the coordinator at 70"
+  - "done: the dispatchers' silence limit at 90 minutes for playtest's arm, in each dispatch row and the dispatchers' instructions (dispatch above, harness/dispatcher.py)"
+  - "done: every arm's prompt says where Chrome and Godot are on PATH (exclusion.LOOKUP_RULE), as on the builders' machines"
+  - "done: the skill files' route (delivery_route): a start branch for each attempt with exactly its arm's pinned files, checked before dispatch; hand-ins that must descend from it; the verdict refusing a build whose recorded hashes differ; replacements counted per arm and by cause under the exclusions' bound"
+  - "done: the dispatch step refuses while the stores hold a path a lookup for a program or for a skill the batch delivers would match (isolation)"
+  - "done: the orchestrator's first-message check on every builder as it starts, stopping and replacing one whose prompt didn't arrive exactly (`python -m harness arrivals`, Experiment.check_arrivals; dispatch.steps)"
+  - "done: a dry run of both verdicts through `python -m harness verdict` on made-up results for exactly this batch's arms, with a case that ships, one that doesn't, and two that give no verdict, and every arm's pair count checked (tests/test_batch1_dry_run.py)"
+  - "done: placebos of each skill's length and shape, from a pool that gives each generic-advice item a reason, with 8 new items on topics the reviewer named: playtest's has a reference file for each of playtest's and a SKILL.md that points to them as playtest's does (2,258 of 2,271 tokens), pause-when-away's is 762 of 767. Both leave out the reviewer's 17 items (placebo/reviews.yaml)"
+  - "done: both placebos pinned after the reviewer's reading at 251a211, with the approvals in placebo/reviews.yaml; playtest's are taken again only if its text changes"
+
+pass_rule: >
+  As ship rule v6, for each skill on its own: its target check's failure falls
+  significantly against none and against its placebo (one-sided exact McNemar,
+  p < 0.05 each, 24 signal pairs); no guardrail rises (Holm across the four);
+  on slide-tiles' 6 neutral pairs no guardrail rises and what its check's
+  negative_reads read doesn't move; and the batch's controls pass. The batch is
+  held if its controls miss, if more than 15% of the builds a check reads are
+  unmeasurable or of all runs are excluded, or if an arm's unmeasurable or
+  excluded builds are significantly above none's.
+
+isolation: >
+  As controls-v4, except where builders start. Builders start in the
+  repository environment on a start branch made for each attempt
+  (delivery_route), get their prompt inline with the exclusion rule and the
+  no-questions line, and hand the game in on a branch named for the job,
+  committed with hooks off and their author lines checked. First attempts are
+  dispatched in waves of whole cells (dispatch: waves, first_wave), and each
+  hand-in branch is deleted as soon as its copy is verified. The Project store
+  is mounted on builders' machines, and in the pilot
+  one grok-4.7 build's whole-disk lookup for Chrome showed it a store path,
+  which excluded it. So every arm's prompt says where Chrome and Godot are on
+  PATH, and the batch dispatches only when no path in the stores mounted on
+  the builders' machines (/cursor/stores) has a name such a lookup would
+  match: one for Chrome, Chromium, Playwright, Puppeteer or Godot, or for a
+  skill the batch delivers (playtest, pause-when-away and the placebos'
+  general-practice), which only the arms that carry its files would search
+  for. The dispatch step runs sealed.store_lookup_matches over them and
+  refuses on any match, so matching folders are packed into archives under
+  neutral names first. Prompts, this file, the skills' text, the checks and
+  labels stay on the orchestrator's machine until every build and verdict is
+  in; before that only the registry record's id, time, bundle hash and code
+  hash are published.

@@ -119,3 +119,25 @@ def resolve(path, base=None) -> Path:
     if p.is_absolute():
         return p
     return (Path(base) if base else EVALS_ROOT) / p
+
+
+def run_group(cmd, timeout):
+    """subprocess.run in a process group of its own, killed whole on timeout:
+    a timeout otherwise kills only the direct child (xvfb-run's shell) and
+    leaves the game and its display running for good. Returns (stdout,
+    stderr, returncode), with "timeout" as the code when it ran out."""
+    import os
+    import signal
+    import subprocess
+
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True) as p:
+        try:
+            out, err = p.communicate(timeout=timeout)
+            return out, err, p.returncode
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            out, err = p.communicate()
+            return out or "", err or "", "timeout"

@@ -158,15 +158,21 @@ def compare(exp, comp, rows, judgments, human_by_instance=None, conf=0.90):
 
 
 def _probe_results(metrics, check):
-    return [failed(metrics, {**p, "missing_counts_as_failure": False}) for p in check["probes"].values()]
+    """The probes that apply to this build: those whose metric its brief declares."""
+    return [failed(metrics, {**p, "missing_counts_as_failure": False}) for p in check["probes"].values() if p["metric"] in metrics]
+
+
+def probe_applies(metrics, probe):
+    return probe["metric"] in metrics
 
 
 def unmeasured(metrics, check):
     """True if the check can't be measured on this build. A check made of
-    probes can be measured once any probe fails, or once every probe can."""
+    probes can be measured once any probe fails, or once every probe that
+    applies can; with no probe that applies, it can't."""
     if check.get("probes"):
         res = _probe_results(metrics, check)
-        return 1.0 not in res and None in res
+        return 1.0 not in res and (None in res or not res)
     return metrics.get(check["metric"]) is None
 
 
@@ -177,13 +183,14 @@ def failed(metrics, check):
     missing_counts_as_failure: false gives None.
 
     A check may be made of probes, {name: {metric, fails_when}}: the build
-    fails it if it fails any probe, and each probe's rate is also reported on
-    its own."""
+    fails it if it fails any probe that applies to it (its brief declares the
+    probe's metric), and each probe's rate is also reported on its own, over
+    the builds it applies to."""
     if check.get("probes"):
         res = _probe_results(metrics, check)
         if 1.0 in res:
             return 1.0
-        if None in res:
+        if None in res or not res:
             return 1.0 if check.get("missing_counts_as_failure", True) else None
         return 0.0
     v = metrics.get(check["metric"])
@@ -197,8 +204,9 @@ def failed(metrics, check):
 
 def failure_effect(exp, comp, rows, check, conf=0.90):
     """Failure rate of the first arm minus the second, paired on the same brief,
-    engine and seed, with a bootstrap interval and an exact McNemar test."""
-    inst = instances_for(exp, comp)
+    engine and seed, with a bootstrap interval and an exact McNemar test.
+    comp["instances"], when given, limits it to those pairs."""
+    inst = comp["instances"] if comp.get("instances") is not None else instances_for(exp, comp)
     xs = [failed(rows[i["x"]]["metrics"], check) for i in inst]
     ys = [failed(rows[i["y"]]["metrics"], check) for i in inst]
     pairs = [(a, b) for a, b in zip(xs, ys) if a is not None and b is not None]
@@ -218,7 +226,10 @@ def failure_effect(exp, comp, rows, check, conf=0.90):
     eff["missing_x"] = sum(1 for i in inst if unmeasured(rows[i["x"]]["metrics"], check))
     eff["missing_y"] = sum(1 for i in inst if unmeasured(rows[i["y"]]["metrics"], check))
     if check.get("probes"):
-        eff["probes"] = {name: failure_effect(exp, comp, rows, p, conf) for name, p in check["probes"].items()}
+        eff["probes"] = {}
+        for name, p in check["probes"].items():
+            only = [i for i in inst if probe_applies(rows[i["x"]]["metrics"], p) or probe_applies(rows[i["y"]]["metrics"], p)]
+            eff["probes"][name] = failure_effect(exp, {**comp, "instances": only}, rows, p, conf) if only else None
     if dropped:
         print(f"WARNING: {comp.get('id', comp)}: {len(dropped)} of {len(inst)} pairs left out of the {check['metric']} check "
               f"because it could not be computed for {', '.join(j for d in dropped for j in d['unobserved_in'])}",

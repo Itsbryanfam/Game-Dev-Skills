@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..util import append_jsonl, write_json
+from ..util import append_jsonl, run_group, write_json
 from .base import Adapter, events_text, state_text
 
 PROBE_DIR = Path(__file__).parent / "godot_probe"
@@ -66,7 +66,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
             n += 1
         if brief.buttons:
             text += f"""
-{n}. {brief.buttons} Make buttons from Godot's Button nodes where you can; for any button you draw yourself, give the `game_state` node a method `get_buttons()` returning an Array of Dictionaries `{{"label", "x", "y", "w", "h"}}`, one per button on screen, with its rectangle in viewport pixels."""
+{n}. {brief.buttons} If you draw any button yourself rather than with Godot's Button nodes, give the `game_state` node a method `get_buttons()` returning an Array of Dictionaries `{{"label", "x", "y", "w", "h"}}`, one per drawn button on screen, with its rectangle in viewport pixels."""
         return text
 
     def validate_build(self, build_dir: Path):
@@ -145,13 +145,7 @@ Our replay and analytics tools read these hooks. Players never see them, and the
         timeout = 120 + compiled_plan["duration_ms"] / 1000 * 4
         retries = 0
         while True:
-            try:
-                run = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-                stdout, stderr, code = run.stdout, run.stderr, run.returncode
-            except subprocess.TimeoutExpired as e:
-                stdout = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-                stderr = (e.stderr or b"").decode() if isinstance(e.stderr, bytes) else (e.stderr or "")
-                code = "timeout"
+            stdout, stderr, code = run_group(cmd, timeout)
             # Godot occasionally segfaults under Xvfb before the first frame even
             # for builds that run cleanly on retry; that is the harness's fault,
             # not the game's, so it is retried and counted.

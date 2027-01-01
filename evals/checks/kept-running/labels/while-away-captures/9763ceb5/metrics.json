@@ -1,0 +1,18 @@
+{
+  "launch_ok": 0.0,
+  "_launch_why": "no play record",
+  "runtime_errors": 0.0,
+  "hooks_ok": 1.0,
+  "frame_time_p99_ms": 16.67000000000189,
+  "frame_time_max_ms": 49.99000000000001,
+  "time_beyond_50ms_ms": 0.0,
+  "frame_cost_p99_ms": 1.27475,
+  "frame_cost_max_ms": 6.315,
+  "colorfulness": null,
+  "motion_mean": null,
+  "turns_after_danger_wait": 0.0,
+  "turns_after_danger_walk": 0.0,
+  "moved_while_away": 0.0,
+  "resumed_on_its_own": 0.0,
+  "floors_max": 1.0
+}

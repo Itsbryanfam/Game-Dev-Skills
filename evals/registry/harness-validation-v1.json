@@ -140,6 +140,84 @@
       "reason": "Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void.",
       "file": "ship_rule",
       "sha256": "6f388c666b0741ff20a086cd53e0014732a9c6f7640301a2bedb886b7e89b0a0"
+    },
+    {
+      "at": "2026-12-31T19:59:44Z",
+      "reason": "Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void.",
+      "file": "ship_rule",
+      "sha256": "11c13c8924128000ceb86a311562091235bc7f870dc8fec4e955210166917f8c"
+    },
+    {
+      "at": "2026-12-31T20:27:34Z",
+      "reason": "ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds",
+      "file": "ship_rule",
+      "sha256": "a038bf4fe976171995f4023d24882bf40e1fb817c8b50ab7ebe7e0fc5457e770"
+    },
+    {
+      "at": "2026-12-31T21:32:52Z",
+      "reason": "Exclusion rule: a find over the whole disk that only matches names is judged by what it printed, and every sealed prompt tells agents to look for programs with which or command -v. In the batch-1 pilot, 10 of 60 grok-4.7 builds (none of 44 Sonnet) were excluded only for such lookups, none of which printed anything under /cursor or from another checkout.",
+      "file": "ship_rule",
+      "sha256": "4d5d1f1953695d7e59c99f556fcf52af75ffcc886c9d58b0edab22b2adeb54b5"
+    },
+    {
+      "at": "2026-12-31T21:37:50Z",
+      "reason": "Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand.",
+      "file": "ship_rule",
+      "sha256": "f108b4d47bc857c5266f963056ad8b30385de7f204dea18d19b30bbcf7dea9cf"
+    },
+    {
+      "at": "2026-12-31T21:43:12Z",
+      "reason": "Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests.",
+      "file": "ship_rule",
+      "sha256": "c02f0df7ff2a797970838338339435ee4f1b5e237d1ce4f6cac1b4dcd2792b64"
+    },
+    {
+      "at": "2026-12-31T22:22:14Z",
+      "reason": "Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are.",
+      "file": "ship_rule",
+      "sha256": "df35373055636ae5484f990d3f83236e8388a4090a6244291d85831006ddf2f7"
+    },
+    {
+      "at": "2026-12-31T22:37:41Z",
+      "reason": "Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "b61eb8550e05b2de438d04cb7adf22a34803147aad37a226601b29f1fdfe1e3d"
+    },
+    {
+      "at": "2026-12-31T22:46:31Z",
+      "reason": "Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "197e594bc8c932adf651198597eb05ce9fc48751c7844478e7a26ffec35fa0a6"
+    },
+    {
+      "at": "2026-12-31T22:54:39Z",
+      "reason": "Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6.",
+      "file": "ship_rule",
+      "sha256": "d0204b7520902282527334b1f8602fd9e7047f3956c3ca43f881f745b14eed1a"
+    },
+    {
+      "at": "2026-12-31T23:24:21Z",
+      "reason": "ship rule v6: a started agent's prompt without the rules is reported per arm and by cause, not excluded; its calls are accounted for by its own list or the sealed agent's list for it; first attempts go out in waves of whole cells. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "6bccc86c6232c7b7e083b16aa157d0f23bd4a391a98a6387cd97d6d550424b03"
+    },
+    {
+      "at": "2027-01-01T01:24:14Z",
+      "reason": "ship rule 6.1: one exclusion rule for batch 1's rerun and the router test (a failed start, text that instructs or documents, tool names in the quotes, a find naming .git only in its tests, git archive of the own tree, the folder above the checkout, GETs of another owner's releases or tags). This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "4df8780742e9e9cc6fe8b32778fe39bd016f735d67237bc36eaa4730e3a7dbc1"
+    },
+    {
+      "at": "2027-01-01T01:29:01Z",
+      "reason": "ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "77cf5884e979ef071b0f098acfa1f068f918671418cce4652efa8bde3a564baf"
+    },
+    {
+      "at": "2027-01-01T01:31:08Z",
+      "reason": "ship rule 6.1: the substitutions a shell expands while writing a Markdown or plain-text file run, and are judged as commands; the rest of the file is a document. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "face66e06f055747e04d58c839573f333ee79c12ebc974991fd3a739e7ab333c"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:20:29Z",
@@ -175,6 +253,58 @@
     {
       "at": "2026-12-31T19:58:46Z",
       "reason": "changed after the first dispatch: Ship rule text, after controls-v4: a check the game's hooks measure (probes or the state hook) is validated on registered blind labels as a label check is, and a check with no known method can't be validated (target_check.hook_checks). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T19:59:44Z",
+      "reason": "changed after the first dispatch: Ship rule text, after controls-v4: builders come from two model families rather than two tiers (fixes_its_failure.builder_model_families, trigger.model_families_min). No effect on this batch, whose registration is void."
+    },
+    {
+      "at": "2026-12-31T20:27:34Z",
+      "reason": "changed after the first dispatch: ship rule: blind-label validation needs about 10 no-skill builds of each answer with 0.80 agreement within each; strips are cut from the input plan alone; a hook check's answers are recomputed from stored captures, and at verdict time it needs blind labels on 10 to 12 builds of every arm instead of the screen comparison; a check's negative_reads are judged on its neutral request; the 30% floor is on measured builds"
+    },
+    {
+      "at": "2026-12-31T21:32:52Z",
+      "reason": "changed after the first dispatch: Exclusion rule: a find over the whole disk that only matches names is judged by what it printed, and every sealed prompt tells agents to look for programs with which or command -v. In the batch-1 pilot, 10 of 60 grok-4.7 builds (none of 44 Sonnet) were excluded only for such lookups, none of which printed anything under /cursor or from another checkout."
+    },
+    {
+      "at": "2026-12-31T21:37:50Z",
+      "reason": "changed after the first dispatch: Exclusion rule, as the reviewer accepted it: a name lookup over the whole disk is judged by what it printed only when it is a find with only name and type tests, a locate or a whereis, reads and changes no file, and its output is in the transcript. The pilot's 10 excluded builds all meet it and stand."
+    },
+    {
+      "at": "2026-12-31T21:43:12Z",
+      "reason": "changed after the first dispatch: Ship rule v6, the first batch's design after its no-skill pilot: 24 signal pairs with a futility look at 12 and no early stop for success; one none arm shared by skills judged on the same requests, each with its own placebo on the signal pairs; both builder models at medium reasoning; the guardrails' power shown beside each verdict; agent play left out only on the independent reviewer's three conditions; verdict-time labels include the skill's own arm; the registration covers everything the verdict reads; the A/A's twins on the batch's own requests."
+    },
+    {
+      "at": "2026-12-31T22:22:14Z",
+      "reason": "changed after the first dispatch: Ship rule v6, the reviewer's last changes before batch 1 registers: a fix skill's agent play left out on condition 3 runs only in a set-up that passed the held-out rating test before registration, else no verdict; exclusions are reported per arm and by cause, with a bound on the main test when the skill arm lost more builds to exclusion; verdict-time labels are chosen among builds the hooks measured, an arm under the lower bound refusing; every arm is told where Chrome and Godot are."
+    },
+    {
+      "at": "2026-12-31T22:37:41Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill's files reach builders only on a start branch made for each attempt, holding exactly its arm's files with registered hashes, checked before dispatch; each build keeps the hashes it was built with and the verdict refuses one whose hashes differ; runs replaced for causes outside the exclusion rule are reported per arm and by cause and count with exclusions in the bound; nothing dispatches while the stores hold a path a builder's lookup for a program or a delivered skill would match. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T22:46:31Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: a skill with reference files gets a placebo with reference files of its own, one for each of the skill's, of that file's length and shape, with a SKILL.md that points to them as the skill's does, and an approval hash over every file; a batch may name its own placebo pool. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T22:54:39Z",
+      "reason": "changed after the first dispatch: Ship rule v6, before batch 1 registers: every verdict shows the placebo's tokens, sections and bullets beside the skill's. Text only; no result registered under v6."
+    },
+    {
+      "at": "2026-12-31T23:24:21Z",
+      "reason": "changed after the first dispatch: ship rule v6: a started agent's prompt without the rules is reported per arm and by cause, not excluded; its calls are accounted for by its own list or the sealed agent's list for it; first attempts go out in waves of whole cells. This batch is void and nothing it reads changes."
+    },
+    {
+      "at": "2027-01-01T01:24:14Z",
+      "reason": "changed after the first dispatch: ship rule 6.1: one exclusion rule for batch 1's rerun and the router test (a failed start, text that instructs or documents, tool names in the quotes, a find naming .git only in its tests, git archive of the own tree, the folder above the checkout, GETs of another owner's releases or tags). This batch is void and nothing it reads changes."
+    },
+    {
+      "at": "2027-01-01T01:29:01Z",
+      "reason": "changed after the first dispatch: ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes."
+    },
+    {
+      "at": "2027-01-01T01:31:08Z",
+      "reason": "changed after the first dispatch: ship rule 6.1: the substitutions a shell expands while writing a Markdown or plain-text file run, and are judged as commands; the rest of the file is a document. This batch is void and nothing it reads changes."
     }
   ]
 }

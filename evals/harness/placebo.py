@@ -34,6 +34,9 @@ def _eligible(pool, exclude_tags, failure_text=None, exclude_items=()):
     exclude = set(exclude_tags or [])
     words = failure_words(failure_text) if failure_text else set()
     dropped = set(exclude_items or ())
+    unknown = dropped - {it["text"] for it in pool["items"]}
+    if unknown:
+        raise ValueError(f"a review excludes items this pool doesn't have, such as {sorted(unknown)[0]!r}")
     return [it["text"] for it in pool["items"]
             if not exclude.intersection(it.get("tags", [])) and not (words & _stems(it["text"])) and it["text"] not in dropped]
 
@@ -44,7 +47,9 @@ def reviews():
 
 
 def text_sha256(placebo: Skill) -> str:
-    return hashlib.sha256(placebo.render().encode()).hexdigest()
+    """The hash a review approves: the rendered SKILL.md, or everything
+    delivered with it when the placebo has reference files of its own."""
+    return hashlib.sha256((placebo.delivered() if placebo.files else placebo.render()).encode()).hexdigest()
 
 
 # Words too common in English or in game advice to say anything about a
@@ -82,37 +87,19 @@ def failure_words(failure_text):
 OPENING = "Apply all of the following."
 
 
-def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="placebo", pool=None, failure_text=None,
-                 opening="Keep these points in mind while you work.", exclude_items=()) -> tuple[Skill, dict]:
-    pool = pool or read_yaml(POOL_PATH)
-    rng = seeded_rng(seed, skill.name)
-    if frontmatter == "same":
-        name, desc = skill.name, skill.description
-    else:
-        name = "general-practice"
-        desc = rng.choice(GENERIC_DESCRIPTIONS)
-    # Match what enters the context: the whole rendered skill, frontmatter included.
-    head = count_tokens(Skill(name=name, description=desc, body="").render())
-    target = count_tokens(skill.render()) - head
-    n_sections, n_bullets = _shape(skill.body)
-    items = _eligible(pool, exclude_tags, failure_text, exclude_items)
-    if not items:
-        raise ValueError("placebo pool is empty after exclusions")
-    rng.shuffle(items)
-    title = "# General practice"
-    headings = [h for h in pool["headings"] if h.lower() != title[2:].lower()]
-    rng.shuffle(headings)
+def _pack(unused, target, shape, title, opening, headings, tail=""):
+    """Whole bullets taken from the front of `unused` (and removed from it),
+    under `title` and in the skill's `shape` (sections, bullets), up to
+    `target` tokens with `tail` after them. A sentence cut mid-way reads as
+    junk and would make the placebo a worse control than generic advice."""
+    n_sections, n_bullets = shape
     headed = n_sections > 0
     per_section = max(1, round(n_bullets / n_sections)) if headed else 10**6
-
-    # Whole bullets only: a sentence cut mid-way reads as junk and would make
-    # the placebo a worse control than generic advice.
-    sections = []
-    unused = list(items)
+    lead = [title, ""] + ([opening, ""] if opening else [])
     text = lambda secs: "\n".join(
-        [title, "", opening, ""]
-        + [line for h, bs in secs for line in (([f"## {h}", ""] if headed else []) + [f"- {b}" for b in bs] + [""])]
-    ).strip()
+        lead + [line for h, bs in secs for line in (([f"## {h}", ""] if headed else []) + [f"- {b}" for b in bs] + [""])]
+    ).strip() + tail
+    sections = []
     while unused:
         if not sections or len(sections[-1][1]) >= per_section:
             sections.append((headings[len(sections) % len(headings)], []))
@@ -127,14 +114,61 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
     best = min(unused, key=lambda b: abs(count_tokens(f"\n- {b}") - gap), default=None)
     if best is not None and abs(count_tokens(f"\n- {best}") - gap) < gap:
         sections[-1] = (sections[-1][0], sections[-1][1] + [best])
+        unused.remove(best)
     sections = [(h, bs) for h, bs in sections if bs]
-    body = text(sections)
-    placebo = Skill(name=name, description=desc, body=body)
+    return text(sections), sections, headed
+
+
+def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="placebo", pool=None, failure_text=None,
+                 opening="Keep these points in mind while you work.", exclude_items=(), references=None) -> tuple[Skill, dict]:
+    """A placebo of the skill's length and shape. A skill with reference files
+    gets a placebo with reference files too: one for each of the skill's, of
+    that file's length and shape, named and titled as `references` says
+    ({"files": {skill's path: {"path", "title"}}, "pointer": the section its
+    SKILL.md ends with, which points to them as the skill's SKILL.md does})."""
+    pool = pool or read_yaml(POOL_PATH)
+    rng = seeded_rng(seed, skill.name)
+    if frontmatter == "same":
+        name, desc = skill.name, skill.description
+    else:
+        name = "general-practice"
+        desc = rng.choice(GENERIC_DESCRIPTIONS)
+    head = count_tokens(Skill(name=name, description=desc, body="").render())
+    items = _eligible(pool, exclude_tags, failure_text, exclude_items)
+    if not items:
+        raise ValueError("placebo pool is empty after exclusions")
+    if skill.files and not references:
+        raise ValueError(f"{skill.name} has reference files, so its placebo needs its own named (placebo_references)")
+    rng.shuffle(items)
+    title = "# General practice"
+    headings = [h for h in pool["headings"] if h.lower() != title[2:].lower()]
+    rng.shuffle(headings)
+    unused = list(items)
+    files, per_file = {}, {}
+    if skill.files:
+        # SKILL.md matches the skill's SKILL.md, and each reference file the skill's file it stands for.
+        tail = "\n\n" + references["pointer"].strip()
+        body, sections, headed = _pack(unused, count_tokens(skill.render()) - head, _shape(skill.body), title, opening,
+                                       headings, tail)
+        for rel in sorted(skill.files):
+            ref = references["files"][rel]
+            target = count_tokens(skill.files[rel])
+            text, _, _ = _pack(unused, target, _shape(skill.files[rel]), ref["title"], None, headings)
+            files[ref["path"]] = text + "\n"
+            per_file[ref["path"]] = {"of": rel, "tokens": [target, count_tokens(text)]}
+        if len(unused) == 0 and any(t[1] < 0.97 * t[0] for t in (v["tokens"] for v in per_file.values())):
+            raise ValueError(f"the pool runs out before {skill.name}'s placebo reaches its length")
+    else:
+        # Match what enters the context: the whole rendered skill, frontmatter and reference files included.
+        body, sections, headed = _pack(unused, count_tokens(skill.delivered()) - head, _shape(skill.body), title, opening,
+                                       headings)
+    placebo = Skill(name=name, description=desc, body=body, files=files)
+    n_sections, n_bullets = _shape(skill.body)
     info = {
         "skill_tokens": count_tokens(skill.body),
         "placebo_tokens": count_tokens(body),
-        "skill_render_tokens": count_tokens(skill.render()),
-        "placebo_render_tokens": count_tokens(placebo.render()),
+        "skill_render_tokens": count_tokens(skill.delivered()),
+        "placebo_render_tokens": count_tokens(placebo.delivered() if files else placebo.render()),
         "frontmatter": frontmatter,
         "exclude_tags": list(exclude_tags or []),
         "excluded_failure_words": sorted(failure_words(failure_text)) if failure_text else [],
@@ -143,6 +177,8 @@ def make_placebo(skill: Skill, exclude_tags=None, frontmatter="generic", seed="p
         "sections": [n_sections, len(sections) if headed else 0],
         "bullets": [n_bullets, sum(len(bs) for _, bs in sections)],
     }
+    if files:
+        info["files"] = per_file
     info["ratio"] = round(info["placebo_render_tokens"] / max(1, info["skill_render_tokens"]), 3)
     info["text_sha256"] = text_sha256(placebo)
     return placebo, info

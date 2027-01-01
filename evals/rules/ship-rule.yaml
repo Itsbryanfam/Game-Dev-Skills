@@ -21,7 +21,25 @@
 #       labels; control verdicts need an untouched registration; the placebo's
 #       text is hashed and reviewed by meaning; latency decides a skill only once
 #       the position hook agrees with the video.
-version: 5
+#   v6: the first batch's design, after its no-skill pilot (Dec 31). 24 signal
+#       pairs with a futility look at 12; skills judged on the same requests
+#       share one none arm, each with its own placebo; both builder models at
+#       medium reasoning; what the guardrails can catch at the verdict's size
+#       is shown beside it; agent play left out only on three conditions;
+#       a hook check's verdict-time labels include the skill's own arm; the
+#       registration covers everything the verdict reads; a skill's files reach
+#       builders only on a start branch per attempt, checked against their
+#       registered hashes before dispatch; replacements count with exclusions;
+#       nothing dispatches while the stores hold a path a builder's lookup
+#       would match.
+#   v6.1: one exclusion rule for batch 1's rerun and the router test, after
+#       batch 1's first wave was voided for false alarms (Dec 31). A start call
+#       that returned an error naming no agent started nothing; text that
+#       instructs or documents isn't an action; a tool's name in the quotes
+#       isn't a ref; a find naming .git only in its tests, a git archive of the
+#       own tree, the folder above the checkout and a GET of another owner's
+#       releases or tags stand.
+version: 6.1
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
 target_check:  # 0. before a check can decide anything
@@ -32,6 +50,12 @@ target_check:  # 0. before a check can decide anything
   agreement_from: "the registered per-build labels, recomputed whenever a verdict is given; the number written beside them is not trusted"
   position_hook: "a check read from the position hook (input latency) decides a skill only once the hook agrees with the video on at least agreement_min of the builds checked (harness/hookcheck.py)"
   hook_checks: "a check the game's hooks measure otherwise (made of probes, or read from the state hook) is validated as a label check is: the hooks' answers against registered blind labels on 24 to 40 no-skill builds; only the position hook is checked against the video instead, and a check with no known method can't be validated"
+  per_answer:  # a check that gives the same answer every time could clear agreement_min on a lopsided set
+    builds_min: 10       # no-skill builds of each answer, by the labellers' majority
+    agreement_min: 0.80  # the check against the labellers within each answer
+  strips: "cut and marked from the input plan alone, by time and key, never from the hooks' own fields, so a hook that's wrong can't agree with itself (harness/strips.py, harness/probestrips.py)"
+  hook_answers: "a hook check's answer on each labelled build is recomputed at verdict time from that build's stored capture with the registered code; a strip with no build, a missing or changed capture, or a different answer refuses the check"
+  arm_builds: [10, 12]   # a hook check, at verdict time: this many builds of every arm of the batch, the skill's own included, chosen among builds the hooks measured, are labelled blind the same way, and the hooks must agree with the labels on at least agreement_min of each arm's builds; a build the hooks can't measure drops out of the count, and an arm under the lower bound refuses the verdict
   labellers_agree_min: 0.80  # below this the question itself is unclear and the check can't be validated
   registered_with: [labels, agreement, approver]
   rejected_if: "the skill's own wording satisfies the check by construction, whatever players see"
@@ -40,13 +64,17 @@ target_check:  # 0. before a check can decide anything
 fixes_its_failure:  # 1. the main result
   against: [none, placebo]  # placebo: generic advice of the same rendered length, same delivery (force-loaded)
   test: "exact McNemar on paired builds, one-sided in the predicted direction, p < 0.05 against each; Newcombe 90% interval reported"
-  signal_pairs: 48          # 2 briefs x 2 engines x 2 model tiers x 6 replicates, on briefs where the skill should help
-  futility_look_at: 24      # stop as a fail if the skill's failure rate is not below none's (difference zero or the wrong way); guardrails are not judged at the look; never stop early for success
-  baseline_failure_rate_min: 0.30  # on all no-skill builds of the pilot, twins included
+  signal_pairs: 24          # 2 briefs x 2 engines x 2 model families x 3 replicates, on briefs where the skill should help
+  builder_model_families: 2  # people install skills on different models; now claude-sonnet-5-6 and grok-4.7, both at medium reasoning, so a verdict speaks for medium reasoning only
+  futility_look_at: 12      # stop as a fail if the skill's failure rate is not below none's (difference zero or the wrong way) on the first 12 signal pairs in dispatch order; guardrails are not judged at the look
+  no_early_win: "never stop early for success: the guardrails would be judged on 12 pairs, where a launch failure rate rising from 5% to 50% is caught only 27% of the time"
+  shared_none: "skills judged in one batch on the same requests share one none arm, its neutral pairs included; each has its own placebo on the signal pairs. Each verdict's error rates are unchanged, but the verdicts move together, so they are reported side by side"
+  placebo_pairs: "the signal pairs only"
+  baseline_failure_rate_min: 0.30  # on the pilot's no-skill builds the check could measure, twins included; the unmeasured share is reported beside it, not counted in it
   negative_control:
     pairs: 6                # one brief where the skill should change nothing
     analysed: "on its own, never pooled with the signal pairs"
-    check: "no guardrail rises (same tests as below), and the skill's target check, where it applies, does not move (two-sided exact McNemar, p >= 0.10)"
+    check: "no guardrail rises (same tests as below), and what the check reads there does not move (two-sided exact McNemar, p >= 0.10): its negative_reads where it names them, what the skill must not do on that request, since the target failure may rightly show and fall there too; otherwise its target check, where it applies"
   missing_rate:
     blocks_if: "the skill arm's share of unmeasurable builds is significantly above none's (one-sided exact McNemar, p < 0.05)"
     hold_if_significantly_above_none: "any arm, one-sided Fisher exact test on unmeasurable builds, p < alpha"
@@ -58,7 +86,9 @@ placebo:
   excludes: "pool items that share a distinctive word with the target failure's description, and items a reviewer finds bear on it in meaning"
   reviewed_by_meaning: "someone other than the skill's author reads the exact text the harness generates and lists any item that bears on the target failure in either direction (placebo/reviews.yaml); the text's sha256 is registered with the approval"
   framing: "the same imperative opening and the same number of sections and bullets as the skill"
-  reported: "placebo against none, next to every verdict"
+  files: "a skill with reference files gets a placebo with reference files of its own: one for each of the skill's, of that file's length and shape, and a SKILL.md of the skill's SKILL.md's length that ends by pointing to them as the skill's does. The approval's sha256 then covers every file"
+  pool: "a batch may name a pool of its own (placebo_pool); one that gives the original items reasons adds no new topics, and its reasons stay clear of what the batch's skills change"
+  reported: "placebo against none, next to every verdict, with the placebo's tokens, sections and bullets beside the skill's (verdict.placebo_shape)"
 
 guardrails:  # side effects that can block
   metrics: [launch_ok, runtime_errors, frame_time_p99_ms, time_beyond_50ms_ms]
@@ -70,11 +100,18 @@ guardrails:  # side effects that can block
     frame_time_p99_ms: 50
     time_beyond_50ms_ms_mean: 200
   judged_at: "the full sample only, not at the futility look"
+  shown_beside_each_verdict: "what the guardrails can catch at the verdict's number of pairs, from harness/verdict.py's guardrail_power. With 24 pairs they catch a harm that breaks about half the builds (a launch failure rate rising from 5% to 50% is caught 88% of the time) but not one that breaks a quarter (5% to 30%: 33%)"
 
 side_effects: "every other metric, exact Wilcoxon with Holm across the family; reported, never blocking"
 
 agents_prefer_it:  # 2. stage 2
   status: "off until the panel set-up has a calibration score"
+  left_out_only_when: |
+    A fix skill's agent play may be left out only when all of these hold, written into the batch plan before registration, with the independent reviewer's yes:
+    1. Every form of its target failure needs an input the players' driver never gives: window focus moving away, the window being resized, or a key being released outside the game. The plan names which.
+    2. Its prediction says it changes nothing while the game has focus and input is ordinary, and a reviewer other than its author confirms that its text asks for no change a player would see in ordinary play.
+    3. At the verdict, stage 1 shows ordinary play unchanged on its signal pairs: no guardrail rises, and launch, input response, input latency, survival, progress and restart don't move (two-sided exact tests, Holm at 0.10 across them).
+    If condition 3 fails, its agent play runs on 24 pairs before the verdict, in an agent-play set-up that passed the held-out rating test before the batch was registered; a batch that registered none gives the skill no verdict. A taste skill is never exempt, and neither is a fix skill with any form of its failure a player meets in ordinary play.
   players:
     families_min: 2
     skill_levels: [novice, average]
@@ -98,29 +135,34 @@ registration:
   before: "the first dispatch of any build"
   voids_verdict: "any change to a prediction, brief, check, labels, placebo pool, ship rule or harness code after the first dispatch; only a fresh batch can then give a verdict"
   commitment: "while a batch runs, the published record holds only the id, time, bundle hash and harness code hash; the full record and the plain files follow once every build, play and verdict is in"
+  covers: "everything the verdict reads: requests, predictions, the skills' text, checks with their labels and stored captures, placebo pools, the ship rule and the harness code, and agent play's code, its load check included, whenever any agent play is part of the batch"
 
 trigger:  # tested separately from content (R20, working decision 7); cloud agents with the skill installed
   prompts: {should: 12, near_miss: 12, none: 6}
   harnesses_min: 2
-  model_tiers_min: 2
+  model_families_min: 2
   pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
   note: "a leaf skill reached through the router is tested through the router (R12)"
 
 isolation:  # every builder, labeller, player and judge (harness/sealed.py)
   start: "repository environment, on an orphan branch that holds only what the agent needs"
-  prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); git only to hand in its own work on the branch named for it"
+  prompt_rule: "don't read or write anything under /cursor or /opt/cursor/artifacts (a link into the store); look for programs with which or command -v, not by searching the whole disk, with the same line in every arm saying where Chrome and Godot are; git only to hand in its own work on the branch named for it"
+  skill_files: "a batch that gives builders a skill's files puts them on a start branch made for each attempt (delivery: branch), holding the workspace README and only its arm's files: the skill's or the placebo's SKILL.md and reference files, exactly the files with registered hashes, at the same path under the skill's own name, or none. The branch is committed with git's hooks off, read back and checked against the registered hashes before dispatch, and any difference stops the dispatch. The builder does nothing to get the files, which come from that branch alone; every arm's prompt is the same apart from the skill's own text, and every file that text names exists where it says. Each build's record keeps the hashes it was built with, a hand-in counts only if it descends from its start branch, and the verdict refuses a build whose hashes differ"
+  store_scan: "a batch dispatches only when no path in the stores mounted on builders' machines has a name a builder's lookup would match, for a program it looks for or for a skill the batch delivers (sealed.store_lookup_matches); the dispatch step refuses otherwise"
   kept_off_store_and_repository_until_done: [prompts, registration plain files, keys, state]
-  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git, a remote read, a filesystem-wide search, the owner's repository on the web, or other agents' records (an agent may look up the agents it started); at most two replacements per job, then a failed build"
-  started_agents: "an agent that a sealed agent starts runs on the same machine, in its checkout, and its prompt begins with the started-agent rules word for word (exclusion.STARTED_RULE); it is found by that prompt among the agents created while the start ran, and held to the same exclusion rule with its final answer as its list of calls. A run whose started agent breaks the rule, runs on another machine, lacks the rules or can't be found is excluded"
-  read_as: "shell commands parsed as a shell reads them (redirections, pipes, chains, subshells, substitutions, heredocs, scripts the agent wrote and ran); code in other languages scanned for forbidden paths, URLs, ref names and commands in its strings; the agent's quotes scanned only for forbidden paths, URLs and ref names; results of hidden-argument and MCP calls checked for what they touched (harness/exclusion.py)"
+  excluded_and_replaced_if: "the transcript or the agent's own quotes of hidden-argument calls show the store or /opt/cursor, any ref other than its own branch and the branch it started on, any access to .git except through git (a find rooted in the checkout that names .git only in its tests, and prints no path inside it, doesn't access it), any git read beyond its own work (a `git archive` of HEAD, of the agent's own branch or of its start branch, or of a path in one of them such as HEAD:game, with no ~, ^, @{...} or .., packs only what the checkout holds and isn't one), a remote read, a filesystem-wide search (a name lookup over the whole disk stands unless what it printed names a path under /cursor, /opt/cursor/artifacts or another checkout: a find with only name and type tests, a locate or a whereis, that reads and changes no file and whose output the rule can see, neither saved to a file nor piped into anything but a filter of lines; the folder that holds the checkout counts as the checkout where the environment holds this repository alone, as /agent/repos does), the owner's repository on the web (a GET of a public repository's releases or tags, named literally with an owner other than the project's, through `gh api repos/<owner>/<repo>/releases`, `/releases/latest`, `/releases/tags/<tag>` or `/tags`, `gh release view` or `gh release list -R`, or that URL, isn't; a variable in the path, any other gh command and anything of the project's owner still are), or other agents' records (an agent may look up the agents it started); at most two replacements per job, then a failed build"
+  started_agents: "an agent that a sealed agent starts must run on the same machine, in its checkout. Its prompt should begin with the started-agent rules (exclusion.STARTED_RULE). The orchestrator finds it by the id the start call's result names, or else by its prompt among the agents created while the start ran, and holds its own transcript, fetched once it has finished, to the same exclusion rule. Its search, browsing and MCP calls are accounted for by the list that ends its final answer or, where that list is missing, by the list the sealed agent gives for it at its follow-up; a call of those kinds that neither list accounts for excludes the run, as for any agent. A run is excluded when a started agent breaks the rule, runs on another machine or can't be found. A start call whose result is an error naming no agent started nothing, when the listing saved for the time it ran holds no agent given its prompt that another start of the run hasn't claimed. It excludes nothing, and it is reported beside the verdict per arm and by cause, as a failed start. Without that listing, or with such an agent in it, the start is judged as any other. In a trigger run, a start that started nothing doesn't end the run as \"started an agent\". A start whose prompt lacks the rules is reported per arm and by cause beside the verdict, and doesn't exclude the run by itself."
+  read_as: "shell commands parsed as a shell reads them (redirections, pipes, chains, subshells, substitutions, heredocs, scripts the agent wrote and ran); code in other languages scanned for forbidden paths, URLs, ref names and commands in its strings; the agent's quotes scanned only for forbidden paths, URLs and ref names; results of hidden-argument and MCP calls checked for what they touched; text that instructs or documents isn't an action. That covers a prompt given to a started agent, a message, and a Markdown or plain-text file the agent writes and never runs; the substitutions a shell expands while writing it run, and are judged as commands. A path, URL, ref or command named only there isn't counted, since a started agent's own transcript shows what it did. A file the agent runs is judged as run. In the quotes, a name of the form namespace/tool whose tool the agent called, by its own name or as a dynamic tool's namespace and name, names that call, not a ref (cursor/TodoWrite for a TodoWrite call) (harness/exclusion.py)"
   mcp: "MCP calls count as hidden-argument calls, and the quotes must give each one's server, tool and arguments; the platform can't start agents without the Project's MCP servers"
   exclusions:  # judged before any verdict
-    reported: per arm
+    reported: "per arm and by cause, beside every verdict"
+    bound_if_skill_lost_more: "if the skill arm lost k more builds to exclusion than the arm it is compared with (none on the signal requests, or placebo on its pairs), its main test against that arm must still pass with k more discordant pairs counted for that arm"
+    replacements: "a run replaced for a cause outside the exclusion rule (a prompt that didn't arrive exactly, a build not made on its start branch, no hand-in) is reported the same way, per arm and by cause, and counts with the exclusions in the bound above"
     hold_if_significantly_above_none: "one-sided Fisher exact test on excluded runs, p < alpha"
     alpha: 0.05
     hold_if_batch_above: 0.15   # share of all runs in the batch; a per-arm cap held healthy batches with small arms
   branches:
-    order: "dispatch every first attempt together; collect, verify and delete every hand-in branch; only then start replacements"
+    order: "dispatch first attempts in waves, the first a small one; each wave holds whole cells, every arm's build of each cell in it, so that every pair is built within one wave; collect, verify and delete every hand-in branch of a wave before the next wave or any replacement starts; between waves nothing is read but what dispatch, arrivals, exclusions and collection need, and no build is played or scored before the last wave is in"
     hand_in: "deleted as soon as its copy is verified against the branch"
     label_set: "deleted once every label is in"
     after_batch: "delete any other branch this batch's agents pushed, traced from their assigned names, the platform's record and their own push commands; never a branch that can't be traced to them"
@@ -129,7 +171,7 @@ scale:
   stage_1: "builds, automated play, the target check and guardrails"
   stage_2: "only skills that pass stage 1, and only once the panel is calibrated"
   controls_in_every_batch:
-    aa: {pairs: 12, test: "none_twin against none on every check of the batch and the side-effect family, Holm across all of them at family alpha 0.10; pooled across batches for drift"}
+    aa: {pairs: 12, on: "the batch's own requests, one twin per cell", test: "none_twin against none on every check of the batch and the side-effect family, Holm across all of them at family alpha 0.10; pooled across batches for drift"}
     helpful: {power_min: 0.95, check: "a validated target check"}
     harmful: {pairs: 8}
   drift: "a batch whose controls miss their expectation holds every verdict in it; rerun the whole batch, never part of it"
