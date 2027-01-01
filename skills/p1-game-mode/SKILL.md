@@ -1,6 +1,6 @@
 ---
 name: p1-game-mode
-description: Use when making or finishing a game, or changing how one plays or looks, in any engine or language. Picks the game skills that fit this game and runs their checks before hand-over.
+description: "Making or changing a game: use this first, when making or finishing a game or changing how one plays or looks, in any engine or language. Picks the game skills that fit this game and runs their checks before hand-over."
 ---
 
 # p1 game mode

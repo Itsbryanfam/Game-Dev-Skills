@@ -26,7 +26,7 @@ Each skill's folder holds:
 The skills name no engine, and they work with any agent that reads skill folders.
 
 1. Copy the folders in `skills/` into your game project's skills folder: `.cursor/skills/`, `.claude/skills/` or `.agents/skills/`, whichever your agent reads.
-2. Add the always-on line, so the agent reads the router first ([rules/always-on-line.md](rules/always-on-line.md)). For Cursor, copy `rules/p1stack.mdc` into `.cursor/rules/`. For Claude Code, or any agent that reads `AGENTS.md`, add the line to `CLAUDE.md` or `AGENTS.md`.
+2. Add the always-on line, so the agent reads the router first ([rules/always-on-line.md](rules/always-on-line.md)). For Cursor, copy `rules/p1stack.mdc` into `.cursor/rules/`. For Claude Code, or any agent that reads `AGENTS.md`, add the line to `CLAUDE.md` or `AGENTS.md`. With many skills installed, an agent may see only the start of each description, so install the always-on line too.
 3. Ask for game work as usual. You can also start the router by name: "use p1-game-mode".
 
 playtest carries notes for browser games, Godot 4, desktop windows and terminal games in `skills/playtest/references/`. It costs time: in trial builds, games took 1.6 to 9 times as long to build with it. After a small requested change to a game it has already checked, it runs only the checks the change could affect.
