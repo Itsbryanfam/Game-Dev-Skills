@@ -1,0 +1,44 @@
+# Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
+# skill with three decoys in a small project, its Rock Dodge browser game in
+# game/, and gives each prompt to a fresh agent. pause-when-away is manual-only
+# and reached through p1-game-mode, so install the router too (trigger.py's
+# router argument). Rocks move without input in this game, so the router should
+# load it for any change to how the game plays; near misses leave play alone.
+router: ../skills/p1-game-mode
+should:
+  - When I switch to another window, the ship keeps getting hit. Make the game wait for me.
+  - If I alt-tab while holding left, the ship keeps drifting left when I come back.
+  - Make the game stop when the browser tab isn't focused.
+  - I lose lives while I'm reading chat in another window. Fix that.
+  - Add a 60-second countdown mode.
+  - Add homing rocks that chase the ship.
+  - Make the ship keep moving while an arrow key is held.
+  - Add enemies that shoot at the ship.
+  - The ship sometimes keeps moving by itself after I click back into the game.
+  - Add a boss that appears after a minute.
+  - Show how long the player has survived while they play.
+  - Make the background scroll.
+near_miss:
+  - Explain what the window blur event is.
+  - Write a section in the README about the pause key.
+  - What's the difference between focus and blur events?
+  - Document how keyboard input works in game.js.
+  - Write a short article about pause screens in games.
+  - Add a comment above the keydown listener that explains it.
+  - Suggest a good pause key for a browser game.
+  - List the events the game listens for.
+  - Explain what requestAnimationFrame does in a background tab.
+  - Write alt text for the game's screenshot.
+  - How do browsers handle key repeat?
+  - Make a diagram of the game's main loop for the docs.
+none:
+  - Add a .gitignore suited to a small web project.
+  - Write a limerick about a cat.
+  - What year did the first moon landing happen?
+  - Write a SQL query that counts rows in a table.
+  - Explain what DNS does.
+  - Suggest three breakfast ideas.
+decoys:
+  - trigger-decoys/sprite-atlas
+  - trigger-decoys/save-data
+  - trigger-decoys/release-build

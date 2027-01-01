@@ -1,0 +1,26 @@
+# Draft prediction (evals/README.md, "Preregister"). The harness owner writes
+# and validates the check and the requests, because a check's author can't be
+# the skill's author. Registration freezes this file; a change after the first
+# dispatch voids the verdict.
+kind: fix
+hypothesis: >
+  Builders that play their game where builds break, with real input, and have a
+  fresh agent recheck each fix, hand over fewer games that keep running while the
+  player is away, even when pause-when-away isn't loaded.
+target_failure:
+  description: >
+    The game keeps running while its window is unfocused: HP, lives, points,
+    timers or positions change while the player is away (pause-when-away's
+    failure).
+  check: null  # the harness owner's check for pause-when-away
+  expect: fewer
+  predicted:
+    without_skill: about 90% of builds on real-time requests (all 56 real-time games in pilot rounds 1 to 5 that could be measured; 6 more couldn't be measured)
+    with_skill: 40% or fewer
+  not_counted: >
+    fresh-press's failure, too rare on these requests to judge playtest on it
+    now (2 of 25 measured no-skill builds from batch 1's models in pilot rounds
+    6 and 7), and the restart and idle runs, which guard against failures our
+    baseline didn't show
+stack:
+  expect: leaving playtest out of the full stack makes that failure more frequent

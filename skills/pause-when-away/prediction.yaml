@@ -1,0 +1,35 @@
+# Draft prediction (evals/README.md, "Preregister"). The harness owner writes
+# and validates the check and the requests, because a check's author can't be
+# the skill's author. Registration freezes this file; a change after the first
+# dispatch voids the verdict.
+kind: fix
+hypothesis: >
+  Games built with pause-when-away stop what runs on its own when their window
+  loses focus, so HP, lives, points, timers and positions hold still while the
+  player is away, without changing how the games play while focused. They also
+  let go of held keys, which is reported but not judged.
+target_failure:
+  description: >
+    HP, lives, points, timers or positions change while the player is away. A
+    game that resumes on its own when focus returns doesn't fail.
+  check: null  # written and validated on blind labels by the harness owner
+  expect: fewer
+  predicted:
+    without_skill: about 90% of builds on real-time requests (all 56 real-time games in pilot rounds 1 to 5 that could be measured; 6 more couldn't be measured)
+    with_skill: 10% or fewer
+negative_control:
+  request: a turn-based game where nothing happens without input
+  expect: nothing moves and no pause screen is added
+reported_separately:
+  key_still_held_after_return: >
+    After the player comes back, a key still acts as if it were held. Reported,
+    not judged: none of 66 games in the no-skill pilot showed it, because most
+    browser games clear held keys on their own and Godot does it by itself, so
+    the first runs can't show this part. The two Rust games in the baseline did.
+  waited_for_player: >
+    After the player comes back, nothing moves until a new press. It isn't part
+    of the failure: Meta, Valve, Phaser and Unity resume on their own, so waiting
+    is this skill's choice (conflict 6), not the fault it fixes.
+baseline: >
+  5 of 6 agent-made action games, from both model families; in the no-skill
+  pilot, all 56 real-time games that could be measured in rounds 1 to 5, in the browser and Godot

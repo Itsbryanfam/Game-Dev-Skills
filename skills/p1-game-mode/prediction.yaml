@@ -1,0 +1,15 @@
+# Draft prediction. The router targets no failure in a game, so it gets no
+# content verdict of its own: the harness gives verdicts only to kinds fix and
+# taste. The trigger test and the stack test decide it.
+kind: router
+trigger:
+  setups:
+    - description_only  # the skills alone, as the harness installs them
+  pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
+routing:
+  expect: >
+    It loads pause-when-away when anything runs without input or keys can be
+    held, in a new game as in an existing one; playtest before every hand-over;
+    and no rule skill when nothing fits.
+stack:
+  expect: the skills it loads still help with the whole stack installed, and none makes another's failure more frequent
