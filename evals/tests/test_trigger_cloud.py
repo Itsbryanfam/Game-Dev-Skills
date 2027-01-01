@@ -961,6 +961,26 @@ def test_a_registered_run_installs_the_pinned_stack_from_its_commit(tmp_path, st
     assert [x["fits"] for x in line["tasks"] if x["kind"] == "should"] == [{"required": ["leaf"]}] * 2
 
 
+def test_a_stack_commit_without_rules_still_builds_its_description_only_runs(tmp_path, stack, source):
+    spec = _registration(tmp_path, stack, source)
+    repo, _ = source
+    _git("rm", "-rq", "rules", cwd=repo)
+    _git("commit", "-q", "-m", "drop the rules", cwd=repo)
+    commit = _git("rev-parse", "HEAD", cwd=repo).strip()
+    root = tc.source_tree(commit, repo)
+    assert (root / "rules").is_dir() and not any((root / "rules").iterdir()) and (root / "skills" / "router").is_dir()
+    reg = yaml.safe_load(spec.read_text())
+    reg["stack"]["commit"] = commit
+    reg["stack"]["pins"] = {p: h for p, h in reg["stack"]["pins"].items() if not p.startswith(".cursor/rules/")}
+    spec.write_text(yaml.safe_dump(reg, sort_keys=False))
+    t = json.loads(tc.prepare_registered(spec, "router-description", tmp_path / "d", "t/game-{tree}", repo=repo,
+                                         push=False, changed_at=CHANGED_AT).read_text())
+    assert ".cursor/skills/leaf/SKILL.md" in t["installed"] and not any(p.startswith(".cursor/rules/") for p in t["installed"])
+    with pytest.raises(SystemExit, match="no .mdc rule"):
+        tc.prepare_registered(spec, "router-line", tmp_path / "l", "t/game-{tree}", repo=repo, push=False,
+                              changed_at=CHANGED_AT)
+
+
 def test_a_registered_run_refuses_a_stack_that_differs_from_its_pins(tmp_path, stack, source):
     spec = _registration(tmp_path, stack, source)
     reg = yaml.safe_load(spec.read_text())
@@ -1378,3 +1398,4 @@ def test_search_hits_that_open_nothing_are_reported_beside_the_verdict(tmp_path)
             "runs": [{"id": "router-description", "decides": True, "kinds": ["near_miss"]}]}
     row = tc.decide(spec, {"router-description": res})["verdicts"]["router-description"]["by_model"]["m"]
     assert row["search_hits"] == {"near_miss": 1} and row["another_skill_opened"] == {"near_miss": "0 of 2"}
+
