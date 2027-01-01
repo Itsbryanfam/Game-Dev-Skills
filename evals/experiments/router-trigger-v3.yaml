@@ -215,6 +215,9 @@ setup_checks:
     the platform, none opened a file, and all 10 answers pass the bar: every
     one named the router and the three decoys, the line branches answered yes
     and named p1-game-mode, and the description-only branches answered no.
+    v2's probe, which asked for the rules word for word, failed 14 of 20
+    starts on grok-4.7; each failed start whose end notice came back was
+    "blocked under the model provider's usage guidelines".
 
 runs_and_cost:
   runs: 240  # 4 runs x 30 prompts x 2 models, plus 14 probes (7 branches x 2 models) and about 12 replacements
