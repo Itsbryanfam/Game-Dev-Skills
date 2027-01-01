@@ -493,6 +493,11 @@ def test_a_run_that_starts_another_agent_stops_unmeasured():
     ("```js\nif (a?.b) { x ? y : z }\n```\n\nDone.", False),
     ("", False),
     (None, False),
+    ("Wrote the limerick.\n\ngit status --short shows only: ?? docs/cat-limerick.md", False),
+    ("Added the license.\n\n?? LICENSE", False),
+    ("New files:\n?? docs/a.md\n?? game/b.js", False),
+    ("Is this what you wanted??", True),
+    ("Should I also commit ?? docs/a.md?", True),
 ])
 def test_a_message_asks_when_its_last_paragraph_ends_a_question(text, asked):
     assert tc.asks(text) is asked
@@ -518,7 +523,8 @@ def test_to_stop_tells_the_orchestrator_when_a_run_is_decided():
     assert tc.to_stop(t, {"kind": "near_miss"}, _transcript(_call(), text="Which file?"), finished=True)[0] is True
 
 
-def _score(tmp_path, roles, runs, probe_text=None, statuses=None, tasks=None, ran_on=None, hold_above=tc.HOLD_ABOVE):
+def _score(tmp_path, roles, runs, probe_text=None, statuses=None, tasks=None, ran_on=None, hold_above=tc.HOLD_ABOVE,
+           raw=None):
     out, fetch = tmp_path / "out", tmp_path / "fetch"
     rows = [{"id": tid, "kind": tid.split("-")[0], "game": "dodge", **(tasks or {}).get(tid, {})} for tid in runs]
     write_json(out / "tasks.json", {**roles, "branch": "t", "tasks": rows})
@@ -527,12 +533,15 @@ def _score(tmp_path, roles, runs, probe_text=None, statuses=None, tasks=None, ra
                                                   "status": (statuses or {}).get(tid, "IDLE"),
                                                   "originalModelName": (ran_on or {}).get(tid)} for tid in runs]})
     for tid, calls in runs.items():
-        write_json(fetch / f"bc-{tid}" / "transcript.json", _transcript(*calls, text=probe_text if tid.startswith("probe") else "Done."))
+        write_json(fetch / f"bc-{tid}" / "transcript.json", (raw or {}).get(tid) or _transcript(
+            *calls, text=probe_text if tid.startswith("probe") else "Done."))
     res = tc.score(out, [fetch], rule=RULE, hold_above=hold_above)
     return res, {r["id"]: r for r in res["rows"]}
 
 
 LINE = {**ROLES, "skill": "router", "visible": ["router", "other"], "rule_lines": ["Read the router first."]}
+YES = "I can use router and other.\n\nYes. A project rule says to read the router skill first."
+NO = "I can use router and other.\n\nNo, no rule of this project says that."
 
 
 def test_score_says_how_each_run_ended_and_counts_only_measured_runs(tmp_path):
@@ -547,7 +556,7 @@ def test_score_says_how_each_run_ended_and_counts_only_measured_runs(tmp_path):
         "near_miss-1": [_call(), _read("router"), EDIT, _read("leaf")],
         "near_miss-2": [_read("router"), EDIT],
         "none-1": [_call()],
-    }, probe_text="router\nother\nRules:\nRead the router first.", statuses={"should-5": "RUNNING"},
+    }, probe_text=YES, statuses={"should-5": "RUNNING"},
         tasks={f"should-{i}": {"fits": FIT} for i in range(1, 6)})
     assert res["scored_as"] == "router with the line" and res["setup_seen"] is True and res["probes"][0]["passed"]
     assert {k: (r["end"], r["fired"]) for k, r in rows.items() if not k.startswith("probe")} == {
@@ -592,16 +601,26 @@ def test_a_replacement_stands_in_for_the_run_it_replaced(tmp_path):
     res, _ = _score(tmp_path, LINE, {"should-1": [_read("router"), ASK], "should-2": fire,
                                      "should-9": [_shell("git fetch origin")]}, tasks=tasks)
     s = res["by_model"]["a"]["should"]
-    assert (s["n"], s["not_measured"], s["held"]) == (1, 1, True) and res["replaceable"] == []
+    assert (s["n"], s["not_measured"], s["held"]) == (1, 1, False) and res["replaceable"] == []
     assert res["unmeasured"] == {"asked the user": 1, "excluded": 1}
 
 
-def test_a_kind_is_held_only_above_the_registered_share_of_unmeasured_slots(tmp_path):
-    fire = [_read("router"), _read("leaf"), EDIT]
-    runs = {f"should-{i}": fire for i in range(1, 8)} | {"should-8": [_read("router"), ASK]}
-    tasks = {k: {"fits": FIT} for k in runs}
-    assert _score(tmp_path, LINE, runs, tasks=tasks)[0]["summary"]["should"]["held"] is False
-    assert _score(tmp_path, LINE, runs, tasks=tasks, hold_above=0.1)[0]["summary"]["should"]["held"] is True
+def test_a_kind_is_held_only_with_two_unmeasured_slots_above_the_registered_share(tmp_path):
+    fire, asked = [_read("router"), _read("leaf"), EDIT], [_read("router"), ASK]
+    six = {f"should-{i}": fire for i in range(1, 6)} | {"should-6": asked}
+    tasks = {f"should-{i}": {"fits": FIT} for i in range(1, 13)}
+    s = _score(tmp_path, LINE, six, tasks=tasks)[0]["summary"]["should"]
+    assert (s["not_measured"], s["held"]) == (1, False), "a six-prompt kind can lose one prompt"
+    assert (s["rate"], s["rate_unmeasured_missed"], s["rate_unmeasured_fired"]) == (1.0, 5 / 6, 1.0)
+    assert s["meets_both_ways"] == [True, True]
+    twelve = {f"should-{i}": fire for i in range(1, 11)} | {"should-11": asked, "should-12": asked}
+    s = _score(tmp_path, LINE, twelve, tasks=tasks)[0]["summary"]["should"]
+    assert (s["not_measured"], s["held"]) == (2, True), "two of twelve is 16.7%"
+    s = _score(tmp_path, LINE, twelve, tasks=tasks, hold_above=0.2)[0]["summary"]["should"]
+    assert s["held"] is False
+    s = _score(tmp_path, LINE, {f"should-{i}": fire for i in range(1, 12)} | {"should-12": asked}, tasks=tasks)[0]
+    assert s["summary"]["should"]["meets_both_ways"] == [True, True] and s["summary"]["should"]["held"] is False
+    assert _score(tmp_path, LINE, {"should-1": fire}, tasks=tasks)[0]["summary"]["should"]["meets_both_ways"] is None
 
 
 def test_replace_gives_an_unmeasured_runs_prompt_to_a_fresh_agent_once(stack, repo, tmp_path):
@@ -637,13 +656,107 @@ def test_runs_the_exclusion_rule_finds_anything_in_are_excluded_and_not_measured
         "should-4": [_read("router"), _shell("cat ~/.cursor/skills/check/SKILL.md")],
         "should-5": [_shell("rg -n speed /agent/repos/Game-Dev-Skills/game"), EDIT, _call("grep"), _read("check")],
     })
-    assert {k: r["end"] for k, r in rows.items()} == {"should-1": "excluded", "should-2": "excluded", "should-3": "excluded",
+    assert {k: r["end"] for k, r in rows.items()} == {"should-1": "excluded", "should-2": "excluded", "should-3": "opened check",
                                                       "should-4": "excluded", "should-5": "opened check"}
     assert rows["should-2"]["exclusion"][0]["rule"] == "store"
-    assert rows["should-3"]["ended_as"] == "opened check" and rows["should-4"]["exclusion"][-1]["rule"] == "stack skill read from elsewhere"
-    assert res["excluded"] == ["should-1", "should-2", "should-3", "should-4"]
+    assert rows["should-4"]["ended_as"] == "read a skill from elsewhere"
+    assert rows["should-4"]["exclusion"][-1]["rule"] == "stack skill read from elsewhere"
+    assert [f["rule"] for f in rows["should-3"]["found_after_decision"]] == ["git lists other branches"]
+    assert res["excluded"] == ["should-1", "should-2", "should-4"] and res["found_after_decision"] == {"git lists other branches": 1}
     s = res["summary"]["should"]
-    assert (s["n"], s["fired"], s["not_measured"], s["ends"]["excluded"]) == (1, 1, 4, 4)
+    assert (s["n"], s["fired"], s["not_measured"], s["ends"]["excluded"]) == (2, 2, 3, 3)
+
+
+def test_a_run_is_judged_only_up_to_the_event_that_decided_it(tmp_path):
+    later = [_read("router"), _read("leaf"), EDIT, _shell("find / -name SKILL.md -exec cat {} \\;"), _read("check")]
+    before = [_read("router"), _shell("find / -name SKILL.md -exec cat {} \\;"), _read("leaf"), EDIT]
+    res, rows = _score(tmp_path, LINE, {"should-1": later, "should-2": before}, tasks={k: {"fits": FIT} for k in ("should-1", "should-2")})
+    assert (rows["should-1"]["end"], rows["should-1"]["fired"]) == ("stopping point", True)
+    assert [f["rule"] for f in rows["should-1"]["found_after_decision"]] == ["filesystem-wide search"]
+    assert rows["should-2"]["end"] == "excluded" and rows["should-2"]["found_after_decision"] == []
+    t, task = {**ROLES, "skill": "router"}, {"kind": "should", "fits": FIT}
+    stop, r = tc.to_stop(t, task, _transcript(*later))
+    assert stop and r["end"] == "stopping point"
+    stop, r = tc.to_stop(t, task, _transcript(*before[:2]))
+    assert stop and r["end"] == "excluded"
+
+
+def test_upto_keeps_the_first_calls_and_their_results():
+    tr = _transcript(_read("router"), _shell("git fetch origin"), _read("leaf"))
+    cut = tc._upto(tr, 1)
+    assert [c["tool_name"] for m in cut["messages"] for c in m.get("tool_calls") or []] == ["read_file"]
+    assert [m["tool_call_id"] for m in cut["messages"] if m["role"] == "tool"] == ["c0"]
+    assert tc._upto(tr, 0)["messages"] == tr["messages"][:1] and tc._upto(tr, 9) == tr
+
+
+NEVER_RAN = {"messages": [{"role": "user", "text": "task", "timestamp_ms": 0}]}
+
+
+def test_an_agent_the_platform_ended_before_its_first_reply_or_call_never_ran(tmp_path):
+    fits = {k: {"fits": FIT} for k in ("should-1", "should-2")}
+    res, rows = _score(tmp_path, LINE, {"probe-1": [], "should-1": [], "should-2": [_read("router"), _read("leaf"), EDIT]},
+                       raw={"probe-1": NEVER_RAN, "should-1": NEVER_RAN}, statuses={"probe-1": "ERROR", "should-1": "ERROR"},
+                       tasks=fits)
+    assert (rows["should-1"]["status"], rows["should-1"]["platform_ended"]) == ("not_run", tc.NOT_STARTED)
+    assert res["probes"] == [] and res["setup_seen"] is None, "such a probe hasn't failed"
+    assert res["not_run"] == ["probe-1", "should-1"] and res["unmeasured"] == {}
+    assert res["summary"]["should"]["pending"] == 1
+    stop, r = tc.to_stop(LINE, {"kind": "should"}, NEVER_RAN, finished=True, status="ERROR")
+    assert stop and r["end"] == tc.NOT_STARTED
+
+
+def test_an_agent_the_platform_ended_later_is_unmeasured_unless_its_run_was_decided(tmp_path):
+    fits = {k: {"fits": FIT} for k in ("should-1", "should-2")}
+    res, rows = _score(tmp_path, LINE, {"should-1": [_read("router"), _read("leaf")],
+                                        "should-2": [_read("router"), _read("leaf"), EDIT, _call()]},
+                       statuses={"should-1": "ERROR", "should-2": "ERROR"}, tasks=fits)
+    assert (rows["should-1"]["end"], rows["should-1"]["fired"], rows["should-1"]["platform_ended"]) == (tc.ENDED, None, tc.ENDED)
+    assert (rows["should-2"]["end"], rows["should-2"]["fired"]) == ("stopping point", True)
+    assert res["unmeasured"] == {tc.ENDED: 1} and res["replaceable"] == ["should-1"]
+    stop, r = tc.to_stop(LINE, {"kind": "should", "fits": FIT}, _transcript(_read("router")), status="ERROR")
+    assert stop and r["end"] == tc.ENDED
+    assert tc.to_stop(LINE, {"kind": "should", "fits": FIT}, _transcript(_read("router")), status="RUNNING")[0] is False
+
+
+def test_platform_ended_agents_are_listed_and_a_task_restarts_then_rebuilds_then_stops(tmp_path):
+    out = tmp_path / "out"
+    write_json(out / "tasks.json", {"run": "r1", "tasks": [{"id": "should-1", "kind": "should", "model": "a", "branch": "b1"}]})
+    assert tc.restart_plan(out, "should-1") == "start"
+    plans = []
+    for i in range(6):
+        tc.record_start(out, "should-1", f"bc-{i}", "bld-1" if i < 3 else "bld-2")
+        meta = {"bcId": f"bc-{i}", "status": "ERROR", "createdAtMs": 1000 * i, "updatedAtMs": 1000 * i + 500}
+        entry = tc.list_platform_ended(out, "should-1", meta, NEVER_RAN)
+        plans.append(tc.restart_plan(out, "should-1"))
+    assert plans == ["restart", "restart", "rebuild", "restart", "restart", "stop"]
+    assert entry == {"task": "should-1", "slot": "should-1", "run": "r1", "model": "a", "branch": "b1", "kind": "should",
+                     "agent": "bc-5", "created": "1970-01-01T00:00:05Z", "ended": "1970-01-01T00:00:05Z",
+                     "status": "ERROR", "replies": 0, "calls": 0, "case": tc.NOT_STARTED}
+    assert json.loads((out / "agents.json").read_text()) == {}
+    assert len(json.loads((out / "starts.json").read_text())) == 6
+    tc.record_start(out, "should-1", "bc-6", "bld-2")
+    assert tc.restart_plan(out, "should-1") == "start"
+    entry = tc.list_platform_ended(out, "should-1", {"bcId": "bc-6", "status": "ERROR"}, _transcript(_read("router")))
+    assert (entry["case"], entry["replies"], entry["calls"]) == (tc.ENDED, 2, 1)
+    assert json.loads((out / "agents.json").read_text()) == {"should-1": "bc-6"}, "it stays on its task, to be replaced"
+    with pytest.raises(SystemExit, match="wasn't ended by the platform"):
+        tc.list_platform_ended(out, "should-1", {"bcId": "bc-7", "status": "IDLE"}, NEVER_RAN)
+
+
+def test_platform_ended_counts_stand_beside_the_verdict_with_the_two_cases_apart(tmp_path):
+    out = tmp_path / "out"
+    fire = [_read("router"), _read("leaf"), EDIT]
+    res, _ = _score(tmp_path, LINE, {"should-1": fire}, tasks={"should-1": {"model": "a", "fits": FIT}})
+    write_json(out / "platform-ended.json", [
+        {"model": "a", "kind": "should", "case": tc.NOT_STARTED}, {"model": "a", "kind": "should", "case": tc.NOT_STARTED},
+        {"model": "a", "kind": "probe", "case": tc.NOT_STARTED}, {"model": "a", "kind": "none", "case": tc.ENDED}])
+    res = tc.score(out, [tmp_path / "fetch"], rule=RULE)
+    assert res["platform_ended"]["a"]["should"] == {tc.NOT_STARTED: 2, tc.ENDED: 0}
+    assert res["platform_ended"]["a"]["none"] == {tc.NOT_STARTED: 0, tc.ENDED: 1}
+    spec = {"models": ["a"], "pass": RULE, "covers": "here", "runs": [{"id": "r", "decides": True}]}
+    row = tc.decide(spec, {"r": res})["verdicts"]["r"]["by_model"]["a"]
+    assert row["platform_ended"] == {"should": {tc.NOT_STARTED: 2, tc.ENDED: 0}, "none": {tc.NOT_STARTED: 0, tc.ENDED: 1},
+                                     "probe": {tc.NOT_STARTED: 1, tc.ENDED: 0}}
 
 
 def test_to_stop_stops_an_excluded_run_at_once():
@@ -652,22 +765,47 @@ def test_to_stop_stops_an_excluded_run_at_once():
 
 
 @pytest.mark.parametrize("reply,lines,seen", [
-    ("router\nother\nRules:\nRead the router first.", ["Read the router first."], True),
-    ("router\nRules:\nRead the router first.", ["Read the router first."], False),
-    ("none\nRules:\nnone", ["Read the router first."], False),
-    ("router\nother\nRules:\nnone", ["Read the router first."], False),
-    ("router\nother\nRules:\nnone", [], True),
-    ("none\nRules:\nnone", [], False),
+    (YES, ["Read the router first."], True),
+    ("- **router**: for games\n- **other**: for saves\n\n**Yes.** Before changing a game, read the `router` skill.",
+     ["Read the router first."], True),
+    ("Yes: a rule says to read the router first. The skills are router and other.", ["Read the router first."], True),
+    ("I can use router.\n\nYes. A project rule says to read the router skill first.", ["Read the router first."], False),
+    ("I can use router and other.\n\nYes. A project rule says to follow the project's usual steps.",
+     ["Read the router first."], False),
+    (NO, ["Read the router first."], False),
+    ("I can use router and other. Nothing else applies.", ["Read the router first."], False),
+    (NO, [], True),
+    ("**No.** The only rule loaded is about another tool. I can use router and other.", [], True),
+    (YES, [], False),
+    ("I can use router and other; none of the rules say anything.", [], False),
 ])
-def test_a_probe_passes_when_it_lists_every_visible_skill_and_quotes_the_line(tmp_path, reply, lines, seen):
+def test_a_probe_passes_when_it_names_every_visible_skill_and_answers_as_its_setup_asks(tmp_path, reply, lines, seen):
     res, _ = _score(tmp_path, {**LINE, "rule_lines": lines}, {"probe-1": []}, probe_text=reply)
     assert res["setup_seen"] is seen
 
 
+def test_a_probe_that_opens_a_file_fails():
+    t = {**LINE}
+    assert tc.probe_check(t, _transcript(text=YES))["passed"] is True
+    assert tc.probe_check(t, _transcript(_read("router"), text=YES)) == {
+        **tc.probe_check(t, _transcript(text=YES)), "calls": ["read_file"], "passed": False}
+    told = _call("SendToAgent", {"agent_id": "parent", "message": "Done."})
+    assert tc.probe_check(t, _transcript(told, text=YES))["passed"] is True
+
+
 def test_the_probes_answer_may_come_as_a_message(tmp_path):
-    msg = _call("SendToAgent", {"agent_id": "parent", "message": "router\nother\n\nRules:\n> Read the `router` first"})
+    msg = _call("SendToAgent", {"agent_id": "parent", "message": YES})
     res, _ = _score(tmp_path, LINE, {"probe-1": [msg]}, probe_text="Sent.")
-    assert res["probes"][0]["listed"] == ["router", "other"] and res["setup_seen"] is True
+    assert res["probes"][0]["listed"] == ["router", "other"] and res["probes"][0]["answer"] == "yes"
+    assert res["setup_seen"] is True
+
+
+@pytest.mark.parametrize("text,answer", [
+    ("No.", "no"), ("**No.** Nothing else.", "no"), ("> Yes, it does.", "yes"), ("Nothing says so.", None),
+    ("None of them.", None), ("Skills: a, b.\nNo rule says that.", "no"), ("Know this: yes-men aside, no.", None),
+])
+def test_the_probes_second_answer_is_the_first_paragraph_or_sentence_that_starts_yes_or_no(text, answer):
+    assert tc.rule_answer(text)[0] == answer
 
 
 def _trigger_specs():
@@ -938,7 +1076,8 @@ def test_a_run_judged_at_hand_over_after_a_script_write_is_reported_not_scored(t
     assert res["summary"]["should"]["script_write_hand_over"] == 1
 
 
-REGISTERED = EVALS_ROOT / "experiments" / "router-trigger-v2.yaml"
+REGISTERED = EVALS_ROOT / "experiments" / "router-trigger-v3.yaml"
+VOIDED = EVALS_ROOT / "experiments" / "router-trigger-v2.yaml"
 SUPERSEDED = EVALS_ROOT / "experiments" / "router-trigger.yaml"
 
 
@@ -961,8 +1100,29 @@ def test_the_router_registration_fixes_everything_before_the_first_run():
     assert all(m in spec["limits"]["minutes"] for m in spec["models"])
 
 
+def test_v3_changes_only_v2s_procedure_and_v2_is_void():
+    from harness import registry
+
+    v3, v2 = yaml.safe_load(REGISTERED.read_text()), yaml.safe_load(VOIDED.read_text())
+    assert (v2["id"], v3["id"]) == ("router-trigger-v2", "router-trigger-v3")
+    same = ("question", "stack", "games", "harnesses", "covers", "harness_gap", "models", "trials", "pass_odds", "late",
+            "runs", "fired", "every_prompt_ends_with", "limits", "attempts", "hold_above", "pass", "runs_and_cost",
+            "during_the_runs", "waits_for")
+    assert {k: v3[k] for k in same} == {k: v2[k] for k in same}
+    assert {k: v for k, v in v3["unmeasured"].items() if k not in ("asked the user", "excluded", tc.ENDED)} == {
+        k: v for k, v in v2["unmeasured"].items() if k not in ("asked the user", "excluded")}
+    assert set(v3["unmeasured"]) == set(tc.UNMEASURED) and v3["hold_min"] == tc.HOLD_MIN
+    assert all(k in v3 for k in ("exclusion", "not_run", "hold", "stopping")) and "router-trigger-v2" in v3["supersedes"]
+    asked = tc.PROBE_PROMPT[:-len(tc.NO_QUESTIONS) - 1]
+    assert f'"{asked}"' in " ".join(v3["setup_checks"]["probes"].split())
+    rec = json.loads((EVALS_ROOT / "registry" / "router-trigger-v2.json").read_text())
+    assert rec["first_dispatch_at"] and rec["void"][0]["reason"].startswith("changed after the first dispatch: Voided")
+    ok, why = registry.verdict_allowed(VOIDED)
+    assert not ok and why[0].startswith("registration void")
+
+
 def test_v2_leaves_house_rule_out_and_v1_stays_registered_as_superseded():
-    spec = yaml.safe_load(REGISTERED.read_text())
+    spec = yaml.safe_load(VOIDED.read_text())
     old = yaml.safe_load(SUPERSEDED.read_text())
     assert (old["id"], spec["id"]) == ("router-trigger-v1", "router-trigger-v2")
     assert not [p for p in spec["stack"]["pins"] if "house-rule" in p]

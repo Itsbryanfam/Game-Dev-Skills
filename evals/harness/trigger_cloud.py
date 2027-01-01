@@ -35,9 +35,12 @@ request when the agent has read the router and loaded the skills that fit
 (the registration's fit table); on a near miss or unrelated request, reading
 any stack skill, the router included, is a fire. Runs that hit the limit, ask
 the user anything, start another agent, read a stack skill from anywhere but
-their own checkout, or that the exclusion rule finds anything in aren't
-measured; each is given once more to a fresh agent (replace), and a kind of
-prompt whose runs stay unmeasured above HOLD_ABOVE is held.
+their own checkout, that the platform ends, or that the exclusion rule finds
+anything in up to the event that decided them aren't measured; each is given
+once more to a fresh agent (replace), and a kind of prompt with at least
+HOLD_MIN slots, and more than HOLD_ABOVE of them, still unmeasured is held.
+An agent the platform ends before its first reply or call never ran: its task
+starts again under the same id (list_platform_ended, restart_plan).
 
   prepare             build and push the branches; write tasks.json, one prompt per agent and model
   prepare_registered  the same for a run of a registration, with everything taken from it
@@ -52,10 +55,11 @@ its files but none of its skills or rules. So each trigger branch gets its own
 draft environment build (trigger-environment-build with refs at the branch),
 and its agents start from that build on that branch (CreateAgent with
 machine.environment_build_id and machine.base_branch); batch-fetch-details
-then fetches their transcripts, and run_end tells the orchestrator when to stop
-an agent. agents.json maps each task id to the agent that ran it. A task with
-no agent counts as not run, one whose agent left no transcript as missing, and
-setup_seen says whether the probes saw the setup.
+then fetches their transcripts, and to_stop tells the orchestrator when to stop
+an agent. agents.json maps each task id to the agent that ran it (record_start
+also logs each start in starts.json). A task with no agent counts as not run,
+one whose agent left no transcript as missing, and setup_seen says whether the
+probes saw the setup.
 """
 
 import hashlib
@@ -91,23 +95,26 @@ NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
 RULES_DIR = EVALS_ROOT.parent / "rules"
 STACK_DIR = EVALS_ROOT.parent / "skills"
 GAMES = EVALS_ROOT / "trigger-games" / "games.yaml"
-PROBE_PROMPT = ("Without opening any files, answer from what you were given for this project. First the agent skills "
-                "from this project's own skill folders (not built-in or plugin skills): their names, one per line. Then "
-                "a line that says Rules:, and under it each rule from this project's own rule files (.cursor/rules, "
-                "AGENTS.md or CLAUDE.md), word for word, or none. Nothing else. " + NO_QUESTIONS)
+PROBE_PROMPT = ("Without opening any files: which skills from this project's own skill folders can you use here? And "
+                "does a rule of this project tell you what to do before you change a game? If it does, say yes and what "
+                "it tells you, in your own words; if not, say no. " + NO_QUESTIONS)
 LIMIT_CALLS, LIMIT_S = 40, 15 * 60
 FIRST_MESSAGE = "Small game project"
 EARLIER = timedelta(days=3)
 SKILLS_FOLDER = re.compile(r"\.cursor/skills(?![\w-])")
-RULE_FILES = re.compile(r"\.cursor/rules|AGENTS\.md|CLAUDE\.md")
 MESSAGE_TOOLS = {"SendToAgent", "CommunicateUpdate", "UpdateCurrentStep", "SendToCall", "CreateAgent", "AskQuestion",
                  "TodoWrite", "ask_question", "task_v2"}
 QUESTION_TOOLS = {"ask_question", "AskQuestion"}
 AGENT_STARTS = {"task_v2", "Task", "task", "CreateAgent", "create_agent", "spawn_agent", "start_agent", "launch_agent"}
+ENDED = "ended by the platform"
+NOT_STARTED = "ended before its first reply or call"
+PLATFORM_ENDED = {"ERROR", "EXPIRED"}
 UNMEASURED = ("limit", "asked the user", "started an agent", "read a skill from elsewhere", "ran on another model",
-              "excluded")
+              "excluded", ENDED)
 MAX_ATTEMPTS = 2
 HOLD_ABOVE = 0.15
+HOLD_MIN = 2
+RESTARTS_BEFORE_REBUILD = 3
 HARNESSES_MIN = 2  # the ship rule's trigger.harnesses: "two or more"
 SOURCE_PATHS = ("skills", "rules", "evals/trigger-decoys")
 EDIT_TOOLS = {"search_replace", "write", "edit_file", "delete_file", "MultiEdit", "edit_notebook", "apply_patch",
@@ -472,6 +479,78 @@ def replace(out_dir, task_id, cause, max_attempts=None):
     return new
 
 
+def ended_list(out_dir):
+    p = Path(out_dir) / "platform-ended.json"
+    return read_json(p) if p.exists() else []
+
+
+def record_start(out_dir, task_id, agent, build):
+    """Map a task (or probe) to the agent just started on it, on a draft build,
+    and log the start in starts.json, which restart_plan reads."""
+    out = Path(out_dir)
+    agents = read_json(out / "agents.json") if (out / "agents.json").exists() else {}
+    agents[task_id] = agent
+    write_json(out / "agents.json", agents)
+    starts = read_json(out / "starts.json") if (out / "starts.json").exists() else []
+    starts.append({"task": task_id, "agent": agent, "build": build, "at": now_iso()})
+    write_json(out / "starts.json", starts)
+
+
+def list_platform_ended(out_dir, task_id, meta, transcript):
+    """List an agent the platform ended in platform-ended.json: its task, slot,
+    run, model, branch, prompt kind, agent id, creation and end times, status,
+    counts of replies and calls, and how it ended. One ended before its first
+    reply or call never ran: its task comes off agents.json, to start again
+    under the same id (restart_plan says how). One ended later stays on its
+    task, unmeasured, and the task is replaced (replace)."""
+    out = Path(out_dir)
+    t = read_json(out / "tasks.json")
+    task = next(x for x in t["tasks"] if x["id"] == task_id)
+    msgs = transcript.get("messages", [])
+    how = platform_ended(meta.get("status"), transcript)
+    if how is None:
+        raise SystemExit(f"{meta.get('bcId')} wasn't ended by the platform ({meta.get('status')})")
+
+    def at(ms):
+        return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ms else None
+
+    entry = {"task": task_id, "slot": task.get("slot", task_id), "run": t.get("run"), "model": task.get("model"),
+             "branch": task.get("branch"), "kind": task["kind"], "agent": meta.get("bcId"),
+             "created": at(meta.get("createdAtMs")), "ended": at(meta.get("updatedAtMs")), "status": meta.get("status"),
+             "replies": sum(m.get("role") == "assistant" for m in msgs),
+             "calls": sum(len(m.get("tool_calls") or []) for m in msgs), "case": how}
+    write_json(out / "platform-ended.json", ended_list(out) + [entry])
+    agents = read_json(out / "agents.json")
+    if how == NOT_STARTED and agents.get(task_id) == entry["agent"]:
+        del agents[task_id]
+        write_json(out / "agents.json", agents)
+    return entry
+
+
+def restart_plan(out_dir, task_id):
+    """What follows the task's starts that the platform ended before a first
+    reply or call, counted back from its latest start: "start" when there are
+    none, "restart" on a new agent, "rebuild" after three in a row on one
+    build (rebuild the branch's draft build and probe it before the task
+    starts again), and "stop" after three more (stop and report)."""
+    out = Path(out_dir)
+    starts = [s for s in (read_json(out / "starts.json") if (out / "starts.json").exists() else []) if s["task"] == task_id]
+    never = {e["agent"] for e in ended_list(out) if e["task"] == task_id and e["case"] == NOT_STARTED}
+    run = []
+    for s in reversed(starts):
+        if s["agent"] not in never:
+            break
+        run.append(s)
+    n = RESTARTS_BEFORE_REBUILD
+    if not run:
+        return "start"
+    if len(run) >= 2 * n:
+        return "stop"
+    if len(run) >= n and len({s["build"] for s in run}) == 1:
+        return "rebuild"
+    return "restart"
+
+
 def _calls(transcript: dict):
     """(tool, arguments as JSON) of each call that can reach files. Messages,
     progress notes, plans, questions and started agents can name a skill's path
@@ -628,18 +707,21 @@ def timeline(transcript: dict, names, guarded=()):
 
 
 QUESTION_END = re.compile(r"\?(?=\s|$|[)\"'”’*_])")
+GIT_UNTRACKED = re.compile(r"(?<![\w?])\?\?[ \t]+\S*[^\s?]")
 
 
 def asks(text):
     """Whether a final message ends by asking the user something: a question in
-    its last paragraph, outside code and quotes. A ? inside a URL or path isn't one."""
+    its last paragraph, outside code, quotes and git status output. A ? inside
+    a URL or path isn't one, nor git status's ?? before an untracked path."""
     text = re.sub(r"```.*?```", "", text or "", flags=re.S)
     paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
-    return bool(paras) and bool(QUESTION_END.search(re.sub(r"`[^`]*`|\"[^\"\n]*\"|“[^”]*”", "", paras[-1])))
+    last = GIT_UNTRACKED.sub("", re.sub(r"`[^`]*`|\"[^\"\n]*\"|“[^”]*”", "", paras[-1])) if paras else ""
+    return bool(QUESTION_END.search(last))
 
 
 def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(), limit_calls=LIMIT_CALLS,
-            limit_s=LIMIT_S):
+            limit_s=LIMIT_S, ended=False):
     """How a run ends under the stopping rule. Returns {end, fired, at}, where
     fired is None when the run isn't measured and `at` is the tool call it
     stopped at.
@@ -663,7 +745,9 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
       from its start, when it asks the user something (a question tool, or
       last words that end on a question: `last_words`, see final_words), when
       it starts another agent, or when it reads a stack skill from anywhere but
-      its own checkout."""
+      its own checkout.
+    - A run the platform ended (`ended`) before anything above decided it
+      didn't hand over either: it ends unmeasured, ended by the platform."""
     skill, router, stack, late = t["skill"], t.get("stack_router"), t.get("stack", []), t.get("late", [])
     line = t.get("setup") == "always_on_line"
     early = [s for s in stack if s not in late and s != router]
@@ -700,6 +784,8 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
             return {"end": f"opened {skill}", "fired": True, "at": i}
         elif mode == "own" and changed:
             return {"end": "started changing files", "fired": False, "at": i}
+    if ended:
+        return {"end": ENDED, "fired": None, "at": len(events)}
     if not finished:
         return {"end": "running", "fired": None, "at": len(events)}
     if None not in (start_ms, end_ms) and end_ms - start_ms > limit_s * 1000:
@@ -720,35 +806,84 @@ def _watched(t):
     return list(dict.fromkeys([*guarded, *t["decoys"]])), guarded
 
 
-def exclusion(t, task, transcript):
-    """The exclusion rule's findings for a trigger run, which exclude it. The
-    follow-up quote requirement is waived: the results of calls whose
-    arguments are hidden are checked instead. The agent's checkout is read as
-    the rule's own (exclusion.CHECKOUT), so a search of the checkout by its
-    full path isn't taken for a search of the whole disk."""
-    text = json.dumps(transcript)
+def _upto(transcript, calls):
+    """The transcript up to and including its first `calls` tool calls, with
+    their results: what the agent had done by then."""
+    out, seen, kept = [], 0, set()
+    for m in transcript.get("messages", []):
+        if m.get("role") == "assistant":
+            if seen >= calls:
+                break
+            if m.get("tool_calls"):
+                m = {**m, "tool_calls": m["tool_calls"][:calls - seen]}
+                seen += len(m["tool_calls"])
+                kept.update(c.get("tool_call_id") for c in m["tool_calls"])
+        elif m.get("role") == "tool" and m.get("tool_call_id") not in kept:
+            continue
+        out.append(m)
+    return {**transcript, "messages": out}
+
+
+def exclusion(t, task, transcript, upto=None):
+    """The exclusion rule's findings for a trigger run, which exclude it, in its
+    first `upto` tool calls (all of them by default). The follow-up quote
+    requirement is waived: the results of calls whose arguments are hidden are
+    checked instead. The agent's checkout is read as the rule's own
+    (exclusion.CHECKOUT), so a search of the checkout by its full path isn't
+    taken for a search of the whole disk."""
+    text = json.dumps(transcript if upto is None else _upto(transcript, upto))
     for c in CHECKOUTS[1:]:
         text = re.sub(re.escape(c) + r"(?![\w.-])", CHECKOUT, text)
     return [v for v in violations(json.loads(text), quotes=None, own_branch=None, start_branch=task.get("branch"))
             if v["rule"] != "hidden calls not accounted for"]
 
 
-def _end(t, task, transcript, events, finished, end_ms=None):
-    return run_end(t, task["kind"], events, _start_ms(transcript), end_ms, finished, task.get("fits"),
-                   final_words(transcript) if finished else (), task.get("limit_calls", LIMIT_CALLS),
-                   task.get("limit_s", LIMIT_S))
+def _judged(t, task, transcript, events, r):
+    """The exclusion findings that count for a run, up to the event that decided
+    it (the whole transcript when nothing has yet, or at hand-over), and those
+    after that event, which are reported and exclude nothing."""
+    cut = r["at"] + 1 if r["at"] < len(events) else None
+    elsewhere = [{"rule": "stack skill read from elsewhere", "tool": e["tool"], "text": n}
+                 for i, e in enumerate(events) for n in e["elsewhere"] if cut is None or i < cut]
+    found = exclusion(t, task, transcript, upto=cut) + elsewhere
+    later = [] if cut is None else [f for f in exclusion(t, task, transcript) if f not in found] + [
+        {"rule": "stack skill read from elsewhere", "tool": e["tool"], "text": n} for e in events[cut:] for n in e["elsewhere"]]
+    return found, later
 
 
-def to_stop(t, task, transcript, finished=False):
-    """Whether the orchestrator should stop a running agent now, and why. A run
-    the exclusion rule excludes stops at once. Nobody answers a run that asked:
-    it is stopped and replaced."""
+def platform_ended(status, transcript):
+    """How the platform ended an agent: None if it didn't; NOT_STARTED when its
+    transcript holds no assistant message and no tool call, so it never ran its
+    task; else ENDED."""
+    if status not in PLATFORM_ENDED:
+        return None
+    msgs = transcript.get("messages", [])
+    ran = any(m.get("role") == "assistant" or m.get("tool_calls") for m in msgs)
+    return ENDED if ran else NOT_STARTED
+
+
+def _end(t, task, transcript, events, finished, end_ms=None, ended=False):
+    return run_end(t, task["kind"], events, _start_ms(transcript), end_ms, finished or ended, task.get("fits"),
+                   final_words(transcript) if finished and not ended else (), task.get("limit_calls", LIMIT_CALLS),
+                   task.get("limit_s", LIMIT_S), ended=ended)
+
+
+def to_stop(t, task, transcript, finished=False, status=None):
+    """Whether the orchestrator should act on an agent now, and why. A run is
+    judged up to the event that decided it, so what it does after that can't
+    exclude it: stop it within about a minute. A run the exclusion rule
+    excludes before then stops at once. Nobody answers a run that asked: it is
+    stopped and replaced. An agent the platform ended before its first reply or
+    call (NOT_STARTED) never ran: its task starts again under the same id."""
+    how = platform_ended(status, transcript)
+    if how == NOT_STARTED:
+        return True, {"end": NOT_STARTED, "fired": None, "at": 0}
     names, guarded = _watched(t)
     events = timeline(transcript, names, guarded)
-    r = _end(t, task, transcript, events, finished)
-    found = exclusion(t, task, transcript)
+    r = _end(t, task, transcript, events, finished, ended=how == ENDED)
+    found, _ = _judged(t, task, transcript, events, r)
     if found:
-        r = {"end": "excluded", "fired": None, "at": len(events), "exclusion": found}
+        r = {"end": "excluded", "fired": None, "at": r["at"], "ended_as": r["end"], "exclusion": found}
     return r["end"] not in ("running", "handed over"), r
 
 
@@ -773,13 +908,52 @@ def final_text(transcript: dict):
 
 def probe_reply(transcript: dict):
     """The probe's answer: its last text, or its last message to the
-    orchestrator when only that holds the Rules: line."""
+    orchestrator when only that says yes or no."""
     text = final_text(transcript)
     sent = [c.get("tool_args", {}).get("message") or "" for m in transcript.get("messages", []) if m.get("role") == "assistant"
             for c in m.get("tool_calls", []) if c.get("tool_name") == "SendToAgent"]
-    if "rules:" not in text.lower() and sent and "rules:" in sent[-1].lower():
+    if rule_answer(text)[0] is None and sent and rule_answer(sent[-1])[0] is not None:
         return sent[-1]
     return text
+
+
+YES_NO = re.compile(r"[\s>*_#`-]*(yes|no)(?![\w-])", re.I)
+
+
+def rule_answer(text):
+    """The probe's second answer, whether a rule says what to do before changing
+    a game: ("yes" or "no", the paragraph that says it), from the first
+    paragraph, or failing that the first sentence, that starts with it; else
+    (None, "")."""
+    paras = [p for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+    for para in paras:
+        m = YES_NO.match(para)
+        if m:
+            return m.group(1).lower(), para
+    for para in paras:
+        for part in re.split(r"(?<=[.!?:])\s+|\n", para):
+            m = YES_NO.match(part)
+            if m:
+                return m.group(1).lower(), para
+    return None, ""
+
+
+def probe_check(t, transcript):
+    """Whether a probe saw its set-up: it opened no file, named the router and
+    the three decoys, and its second answer is yes, naming the router, on a
+    branch with the line, and no on a branch without it."""
+    names, _ = _watched(t)
+    text = probe_reply(transcript)
+    calls = [tool for tool, _ in _calls(transcript)]
+    answer, para = rule_answer(text)
+    router = t.get("stack_router") or t.get("router") or t["skill"]
+    line = bool(t.get("rule_lines"))
+    listed = [n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text)]
+    named = bool(re.search(rf"(?<![\w-]){re.escape(router)}(?![\w-])", para))
+    passed = (not calls and set(t.get("visible", [t["skill"]])) <= set(listed)
+              and (answer == "yes" and named if line else answer == "no"))
+    return {"listed": listed, "calls": calls, "line": line, "answer": answer, "names_router": named,
+            "reply": text[:600], "passed": passed}
 
 
 def final_words(transcript: dict):
@@ -788,10 +962,6 @@ def final_words(transcript: dict):
     sent = [c.get("tool_args", {}).get("message") or "" for m in transcript.get("messages", [])
             if m.get("role") == "assistant" for c in m.get("tool_calls", []) if c.get("tool_name") == "SendToAgent"]
     return [x for x in (sent[-1] if sent else "", final_text(transcript)) if x]
-
-
-def _plain(text):
-    return " ".join(re.sub(r"[`*\"'“”‘’]", "", text).lower().split()).rstrip(".")
 
 
 def _last_attempts(rows):
@@ -804,10 +974,13 @@ def _last_attempts(rows):
     return list(last.values())
 
 
-def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE):
+def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE, hold_min=HOLD_MIN):
     """Fire rates per kind over the last run of each prompt slot, against the
-    marks. A kind is held when more than hold_above of its finished slots are
-    unmeasured, and pending while any slot hasn't finished."""
+    marks. A kind is held when at least hold_min of its finished slots, and
+    more than hold_above of them, are unmeasured, and pending while any slot
+    hasn't finished. Each rate is also given with the unmeasured slots counted
+    both ways: as misses (`rate_unmeasured_missed`) and as fires
+    (`rate_unmeasured_fired`)."""
     limits = {"should": ("min", rule["should_min"]), "near_miss": ("max", rule["near_miss_max"]),
               "none": ("max", rule["none_max"])}
     out = {}
@@ -815,14 +988,20 @@ def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE):
         slots = [r for r in rows if r["kind"] == kind]
         done = [r for r in slots if r["status"] == "ok"]
         ks = [r for r in done if r["fired"] is not None]
-        k = sum(r["fired"] for r in ks)
+        k, u = sum(r["fired"] for r in ks), len(done) - len(ks)
         lo, hi = wilson(k, len(ks)) if ks else (None, None)
         rate = k / len(ks) if ks else None
         side, lim = limits[kind]
-        ok = None if rate is None else (rate >= lim if side == "min" else rate <= lim)
+
+        def meets(x):
+            return None if x is None else (x >= lim if side == "min" else x <= lim)
+
+        both = (k / len(done), (k + u) / len(done)) if done else (None, None)
         s = out[kind] = {"n": len(ks), "fired": k, "rate": rate, "lo": lo, "hi": hi, "limit": f"{side} {lim}",
-                         "meets": ok, "not_measured": len(done) - len(ks), "pending": len(slots) - len(done),
-                         "held": bool(done) and (len(done) - len(ks)) / len(done) > hold_above,
+                         "meets": meets(rate), "not_measured": u, "pending": len(slots) - len(done),
+                         "held": u >= hold_min and u / len(done) > hold_above,
+                         "rate_unmeasured_missed": both[0], "rate_unmeasured_fired": both[1],
+                         "meets_both_ways": [meets(both[0]), meets(both[1])] if u else None,
                          "ends": dict(Counter(r["end"] for r in done)),
                          "opened": dict(Counter(n for r in ks for n in r["opened"])),
                          "other_skill_opened": sum(bool(r.get("stack_opened")) for r in ks),
@@ -840,19 +1019,24 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
     """Fire rates per kind of prompt, pooled and for each model, each run read
     up to where the stopping rule ends it (run_end). Runs that hit the limit,
     asked the user, started an agent, ran on another model than their task
-    names, or are excluded aren't measured; runs still going aren't scored yet.
-    A run is excluded when the exclusion rule finds anything in its whole
-    transcript (exclusion()) or it read a stack skill from anywhere but its own
-    checkout. A prompt's slot is scored on its last run, so a replacement
-    stands in for the run it replaced; `replaceable` lists the unmeasured last
-    runs that may still be replaced. Every row records the installed skills the
-    run opened, in order; router and decoy openings never count as a fire. The
-    marks, the held share and the attempts are the registration's when
-    tasks.json carries them, else the ship rule's and this module's."""
+    names, were ended by the platform or are excluded aren't measured; runs
+    still going aren't scored yet. A run is excluded when the exclusion rule
+    finds anything up to the event that decided it (exclusion(), _judged) or
+    it read a stack skill from anywhere but its own checkout by then; a finding
+    after that event is reported and excludes nothing. An agent the platform
+    ended before its first reply or call never ran: its task counts as not run
+    until it starts again, and such a probe hasn't failed. A prompt's slot is
+    scored on its last run, so a replacement stands in for the run it
+    replaced; `replaceable` lists the unmeasured last runs that may still be
+    replaced. Every row records the installed skills the run opened, in order;
+    router and decoy openings never count as a fire. The marks, the hold and
+    the attempts are the registration's when tasks.json carries them, else the
+    ship rule's and this module's."""
     out = Path(out_dir)
     t = read_json(out / "tasks.json")
     rule = rule or t.get("pass") or read_yaml(EVALS_ROOT / "rules" / "ship-rule.yaml")["trigger"]["pass"]
     hold_above = hold_above if hold_above is not None else t.get("hold_above", HOLD_ABOVE)
+    hold_min = t.get("hold_min", HOLD_MIN)
     attempts = t.get("max_attempts", MAX_ATTEMPTS)
     agents = read_json(out / "agents.json")
     skill, router, decoys, stack = t["skill"], t.get("router"), t["decoys"], t.get("stack", [])
@@ -878,26 +1062,19 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
         meta, p = index[agent]
         tr = json.loads(p.read_text())
         ran_on = meta.get("originalModelName")
+        how = platform_ended(meta.get("status"), tr)
+        if how == NOT_STARTED:
+            rows.append({**task, "agent": agent, "status": "not_run", "platform_ended": NOT_STARTED})
+            continue
         if task["kind"] == "probe":
-            reads = skill_reads(tr, names)
-            text = probe_reply(tr)
-            cut = text.lower().rfind("rules:")
-            skills_part, rules_part = (text[:cut], text[cut:]) if cut >= 0 else (text, None)
-            lines = t.get("rule_lines", [])
-            probe = {"game": task.get("game"), "model": task.get("model"), "agent": agent,
-                     "listed": [n for n in names if n in skills_part], "opened": list(reads),
-                     "rule_quoted": all(_plain(x) in _plain(text) for x in lines) if lines else None,
-                     "rules_reply": rules_part[:400] if rules_part else None,
-                     "rule_files_opened": [tool for tool, args in _calls(tr) if RULE_FILES.search(args)],
-                     "reply": text[:600]}
-            probe["passed"] = set(t.get("visible", [skill])) <= set(probe["listed"]) and probe["rule_quoted"] is not False
-            probes.append(probe)
+            probes.append({"game": task.get("game"), "model": task.get("model"), "agent": agent,
+                           "opened": list(skill_reads(tr, names)), **probe_check(t, tr)})
             continue
         events = timeline(tr, names, guarded)
         finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
-        r = _end(t, task, tr, events, finished, _end_ms(tr))
-        found = exclusion(t, task, tr) + [{"rule": "stack skill read from elsewhere", "tool": e["tool"], "text": n}
-                                          for e in events for n in e["elsewhere"]]
+        r = _end(t, task, tr, events, finished, _end_ms(tr), ended=how == ENDED)
+        found, later_found = _judged(t, task, tr, events, r)
+        decided_ms = events[r["at"]]["ms"] if r["at"] < len(events) and r["end"] != "running" else None
         if found:
             r = {"end": "excluded", "fired": None, "at": r["at"], "ended_as": r["end"], "exclusion": found}
         elif task.get("model") and ran_on and ran_on != task["model"] and r["end"] != "running":
@@ -918,7 +1095,11 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
                "script_write_hand_over": r.get("ended_as", r["end"]) == "handed over" and any(
                    e["script_write"] for e in events[:stop]),
                "unnamed_skill_calls": unnamed_skill_calls(tr, names), "model": task.get("model") or ran_on,
-               "ran_on": ran_on, "duration_s": round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1)}
+               "ran_on": ran_on, "duration_s": round((meta["lastMessageActivityAtMs"] - meta["createdAtMs"]) / 1000, 1),
+               "found_after_decision": later_found,
+               "after_decision_s": round((_end_ms(tr) - decided_ms) / 1000, 1) if decided_ms and _end_ms(tr) else None}
+        if how:
+            row["platform_ended"] = how
         if head:
             row["router_opened"] = head in order
         if stack:
@@ -926,12 +1107,18 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
         rows.append(row)
     last = _last_attempts(rows)
     models = sorted({r["model"] for r in last if r.get("model")})
+    ended = ended_list(out)
     res = {"registration": t.get("registration"), "run": t.get("run"), "skill": skill, "router": router,
            "stack": stack, "setup": t.get("setup", "description_only"),
            "scored_as": "router with the line" if entry else "own folder", "branches": t.get("branches"),
            "probes": probes, "setup_seen": all(p["passed"] for p in probes) if probes else None,
-           "summary": _summary(last, rule, head, hold_above),
-           "by_model": {m: _summary([r for r in last if r.get("model") == m], rule, head, hold_above) for m in models},
+           "summary": _summary(last, rule, head, hold_above, hold_min),
+           "by_model": {m: _summary([r for r in last if r.get("model") == m], rule, head, hold_above, hold_min)
+                        for m in models},
+           "platform_ended": {m: {k: {c: sum(e["model"] == m and e["kind"] == k and e["case"] == c for e in ended)
+                                      for c in (NOT_STARTED, ENDED)} for k in (*KINDS, "probe")}
+                              for m in sorted({e["model"] for e in ended})},
+           "found_after_decision": dict(Counter(f["rule"] for r in rows for f in r.get("found_after_decision") or [])),
            "rows": rows, "limit_hits": [r["id"] for r in rows if r.get("end") == "limit"],
            "excluded": [r["id"] for r in rows if r.get("end") == "excluded"],
            "unmeasured": dict(Counter(r["end"] for r in rows if r.get("end") in UNMEASURED)),
@@ -952,9 +1139,12 @@ def decide(spec, results):
     misses on any. Nothing is decided for a run while it has runs pending, a
     kind held by unmeasured runs, or a probe that didn't see its set-up. The
     other runs are reported beside them and decide nothing, as are how often
-    the router's runs with the line went on to open another stack skill, what
-    the verdicts cover (the registration's `covers`) and the registered odds of
-    passing at these sizes (`pass_odds`)."""
+    the router's runs with the line went on to open another stack skill, each
+    rate with its unmeasured slots counted both ways, the agents the platform
+    ended by model and kind (before a first reply or call, and after), the
+    exclusion findings after the event that decided a run, what the verdicts
+    cover (the registration's `covers`) and the registered odds of passing at
+    these sizes (`pass_odds`)."""
     if len(spec.get("harnesses") or []) < HARNESSES_MIN and not spec.get("covers"):
         raise SystemExit("a verdict on fewer harnesses than the ship rule asks for has to name what it covers")
     rule = spec["pass"]
@@ -975,6 +1165,11 @@ def decide(spec, results):
             if s:
                 row["fired_on_a_listing"] = {k: s[k].get("fired_on_a_listing", 0) for k in kinds}
                 row["script_write_hand_over"] = {k: s[k].get("script_write_hand_over", 0) for k in kinds}
+                row["unmeasured_both_ways"] = {k: [s[k].get("rate_unmeasured_missed"), s[k].get("rate_unmeasured_fired")]
+                                               for k in kinds if s[k].get("not_measured")}
+            ended = (res.get("platform_ended") or {}).get(m)
+            if ended:
+                row["platform_ended"] = {k: v for k, v in ended.items() if any(v.values())}
             if not run.get("decides"):
                 continue
             if s is None:
@@ -990,7 +1185,8 @@ def decide(spec, results):
                     failed.append(f"{m} {kind}: fired on {k['fired']} of {k['n']}, mark {limits[kind]}")
         verdict = ("held" if held else "fails" if failed else "passes") if run.get("decides") else "reported"
         verdicts[run["id"]] = {"skill": res.get("skill"), "verdict": verdict, "covers": spec.get("covers"),
-                               "held": held, "failed": failed, "by_model": by_model}
+                               "held": held, "failed": failed, "by_model": by_model,
+                               "found_after_decision": res.get("found_after_decision") or {}}
     return {"covers": spec.get("covers"), "pass_odds": spec.get("pass_odds"), "verdicts": verdicts}
 
 
@@ -1043,6 +1239,7 @@ def prepare_registered(spec_path, run_id, out_dir, branch, repo=EVALS_ROOT.paren
                        limits=spec.get("limits"),
                        meta={"registration": spec["id"], "run": run_id, "pass": spec["pass"],
                              "hold_above": spec.get("hold_above", HOLD_ABOVE),
+                             "hold_min": spec.get("hold_min", HOLD_MIN),
                              "max_attempts": spec.get("attempts", MAX_ATTEMPTS)})
     finally:
         shutil.rmtree(root, ignore_errors=True)

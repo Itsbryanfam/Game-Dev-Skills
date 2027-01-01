@@ -25,5 +25,18 @@
   },
   "bundle_sha256": "acc81bc73aa88f85df717cbc46fcdbe19751967ec806ba613811e6bd2ab222c6",
   "harness_code_sha256": "5a87d8f228cc47860298a3b1080b35b6e57c7e1b0dd469cc4b9a11d2cd64fb5d",
-  "ship_rule_version": 5.1
+  "ship_rule_version": 5.1,
+  "first_dispatch_at": "2027-01-01T00:05:21Z",
+  "amendments": [
+    {
+      "at": "2027-01-01T00:30:01Z",
+      "reason": "Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    }
+  ],
+  "void": [
+    {
+      "at": "2027-01-01T00:30:01Z",
+      "reason": "changed after the first dispatch: Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    }
+  ]
 }
