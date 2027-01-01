@@ -1,6 +1,6 @@
 ---
 name: p1-game-mode
-description: "Only for writing a game's code: making a game, changing how one plays or looks, or making sure one works before it goes out to someone, in any engine or language. Not for questions, writing about a game, or upkeep that leaves play as it is, such as packaging, build, release or launch scripts. Picks the game skills that fit and runs their checks before hand-over."
+description: "Only for writing a game's code: making a game, changing how one plays or looks, or making sure one works before it goes out. Not for questions, writing about a game, or upkeep such as packaging, build, release or launch scripts. Picks the game skills that fit and runs their checks."
 ---
 
 # p1 game mode
