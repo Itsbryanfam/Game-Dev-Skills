@@ -1,17 +1,17 @@
 ---
 name: p1-game-mode
-description: "Only for writing a game's code: making a game, changing how one plays or looks, or getting one ready to hand over, in any engine or language. Not for questions, writing about a game, or upkeep that leaves play as it is. Picks the game skills that fit and runs their checks before hand-over."
+description: "Only for writing a game's code: making a game, changing how one plays or looks, or making sure one works before it goes out to someone, in any engine or language. Not for questions, writing about a game, or upkeep that leaves play as it is, such as packaging, build, release or launch scripts. Picks the game skills that fit and runs their checks before hand-over."
 ---
 
 # p1 game mode
 
 ## First: is this work on the game itself?
 
-Go on only if the task makes a game, changes how one plays or looks, or gets one ready to hand over. If it doesn't, stop reading here, load no other skill, and just do the task. That covers:
+Go on only if the task makes a game, changes how one plays or looks, or makes sure one works before it goes out to someone. If it doesn't, stop reading here, load no other skill, and just do the task. That covers:
 
 - a question, or a request to explain something;
 - writing about a game rather than changing it;
-- upkeep of the project that leaves play as it is;
+- upkeep of the project that leaves play as it is, such as packaging, build, release or launch scripts;
 - anything that isn't about a game.
 
 ## What this skill does
