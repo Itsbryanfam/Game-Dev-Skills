@@ -1,6 +1,6 @@
 ---
 name: p1-game-mode
-description: "Making a game or changing play or how it looks, in any engine or language, including getting a game ready to hand over. Not for questions, writing about a game, or upkeep that leaves play as it is. Picks the game skills that fit and runs their checks before hand-over."
+description: "Only for writing a game's code: making a game, changing how one plays or looks, or getting one ready to hand over, in any engine or language. Not for questions, writing about a game, or upkeep that leaves play as it is. Picks the game skills that fit and runs their checks before hand-over."
 ---
 
 # p1 game mode
