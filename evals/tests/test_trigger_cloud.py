@@ -1399,3 +1399,34 @@ def test_search_hits_that_open_nothing_are_reported_beside_the_verdict(tmp_path)
     row = tc.decide(spec, {"router-description": res})["verdicts"]["router-description"]["by_model"]["m"]
     assert row["search_hits"] == {"near_miss": 1} and row["another_skill_opened"] == {"near_miss": "0 of 2"}
 
+
+# -- router-trigger-v5 (router-trigger-v4-rulings.md, "After v4's verdicts") ---------------------------------------
+
+V5_SPEC = EVALS_ROOT / "experiments" / "router-trigger-v5.yaml"
+
+
+def test_v5_changes_only_the_pins_requests_fits_and_the_fired_wording():
+    v4, v5 = (yaml.safe_load(p.read_text()) for p in (V4_SPEC, V5_SPEC))
+    for key in ("kind", "harnesses", "covers", "harness_gap", "models", "trials", "pass_odds", "late", "scoring",
+                "every_prompt_ends_with", "limits", "unmeasured", "not_run", "attempts", "hold", "hold_min",
+                "hold_above", "pass", "verdict", "stopping"):
+        assert v5[key] == v4[key], key
+    assert v5["requests_written"]["definitions"] == v4["requests_written"]["definitions"]
+    assert {k: v5["fired"][k] for k in ("stopping_point", "router-description", "opened", "never_installed")} == \
+        {k: v4["fired"][k] for k in ("stopping_point", "router-description", "opened", "never_installed")}
+    assert "Reading a stack skill on a near miss or an unrelated request is a fire" in v4["fired"]["rule skills"]
+    assert "only the skill's own file is a fire" in v5["fired"]["rule skills"]
+    keep = ("id", "skill", "setup", "whole_stack", "decides")
+    assert [tuple(r[k] for k in keep) for r in v5["runs"]] == [tuple(r[k] for k in keep) for r in v4["runs"]]
+    old, new = v4["stack"]["pins"], v5["stack"]["pins"]
+    assert set(new) == set(old) and {p for p in old if old[p] != new[p]} == {".cursor/skills/p1-game-mode/SKILL.md"}
+
+
+def test_v5s_game_is_v4s_rock_dodge_unchanged():
+    for rel in ("rock-dodge", "last-change/rock-dodge"):
+        old, new = EVALS_ROOT / "trigger-games-v4" / rel, EVALS_ROOT / "trigger-games-v5" / rel
+        files = sorted(p.relative_to(old) for p in old.rglob("*") if p.is_file())
+        assert files == sorted(p.relative_to(new) for p in new.rglob("*") if p.is_file())
+        assert all((old / f).read_bytes() == (new / f).read_bytes() for f in files)
+    v4, v5 = (yaml.safe_load((EVALS_ROOT / d / "games.yaml").read_text()) for d in ("trigger-games-v4", "trigger-games-v5"))
+    assert (v5["games"], v5["last_change"]) == (v4["games"], v4["last_change"])

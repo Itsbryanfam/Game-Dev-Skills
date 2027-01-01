@@ -1,0 +1,286 @@
+id: router-trigger-v5
+kind: trigger  # frozen by harness/trigger_cloud.register, in the form registry.verify and mark_dispatched read
+status: draft  # registered right before the first dispatch, once waits_for is met; nothing here changes after that
+follows: >
+  router-trigger-v4 (experiments/router-trigger-v4.yaml), whose verdicts the independent reviewer confirmed: the
+  router's trigger passed, playtest's passed narrowly, and pause-when-away's failed on claude-sonnet-5-6's game
+  requests (9 of 12), each miss reading the router and changing the game without pause-when-away. PR #5 then rewrote
+  the router's pause-when-away line (89b33f3), its description unchanged. Every run's score depends on the router's
+  body, and v4's requests and outcomes are published, so all three runs are repeated on new requests, written blind
+  by a new writer (requests_written). Everything else is v4's: the definitions, harness, switches and marks. v4's
+  passes stay a record of the router at PR #5's 8355177, and nothing from v4 or the quick check counts toward v5.
+question: >
+  Does p1-game-mode, the stack's router, reached through its description alone, load when a game is made, changed
+  or readied for hand-over, stay out of other work, and send the agent to the skills that fit? Its own requests run
+  with the whole stack installed and no always-on line, and each rule skill's requests run through it the same way,
+  so a skill that fits but doesn't load counts against the router.
+
+stack:  # PR #5 at this commit: the router, playtest, pause-when-away and the decoys. The stack has no rules any more.
+  # prepare_registered unpacks skills/ and evals/trigger-decoys/ from the commit (source_tree leaves the missing rules/
+  # empty) and refuses to build a branch if any installed file differs from its pin, isn't pinned, or is pinned and
+  # missing. Only the router's SKILL.md differs from v4's pins: its pause-when-away line.
+  commit: 89b33f3fefc1c549374f8e071624744da94dbd66
+  pins:
+    .cursor/skills/p1-game-mode/SKILL.md: e142b7847b696f0e2f598f02b9a94cb04271a4061c21f752cb69519b5abd8407
+    .cursor/skills/pause-when-away/SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9
+    .cursor/skills/playtest/SKILL.md: e08d64484f8da23d7900b30d49c8976a1734515c5d81d8d62b4136293641705f
+    .cursor/skills/playtest/references/browser.md: 90290e660f976f059372b3b528cd68be483bf0d2566737b1ecbe4adf781900e1
+    .cursor/skills/playtest/references/godot.md: eba8edf103e0f3df27ea8685be6f9dfd0cfab24cdc0aca505e49897ad876d041
+    .cursor/skills/playtest/references/native-window.md: 583914d4019753613623cd83e6091df411c1176b27cf72b7e14254b26849eed7
+    .cursor/skills/playtest/references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
+    .cursor/skills/release-build/SKILL.md: 60cf515cb9d885de278a2904c3f50db976ad00a4b9b995dc758ea9848aae99e5
+    .cursor/skills/save-data/SKILL.md: a2d75efcda3d1911f0fe8f81bd0dd96f226173dd3732b566cafd7bc82c002ffa
+    .cursor/skills/sprite-atlas/SKILL.md: 4e688485ed1071692903cc8bfefa3b303b37138713c0f24dd01aab710890d5ff
+games: trigger-games-v5/games.yaml  # v4's Rock Dodge, byte for byte, with v5's requests; a request it doesn't list is refused
+
+harnesses: [cursor-cloud]
+covers: >-  # decide() puts this beside every verdict, and the router's card has to say the same
+  Cursor cloud agents only, in this environment, with the router reached through its description and no always-on
+  line. Here every skill description reaches the agent cut short, because the Project's agents carry so many plugin
+  skills: as its first 30 characters on grok-4.7 and its first 50 or so on claude-sonnet-5-6. The router's first 30
+  characters say what it is for: "Only for writing a game's code". So a pass covers the router as reached through a
+  description cut that way; a description read in full, and the always-on line, are untested here.
+harness_gap: >
+  The ship rule (v5.1, trigger.harnesses) asks for two or more agent
+  harnesses, and lets a verdict on fewer stand if it names the harnesses it
+  covers and claims nothing for the others. No other harness runs here
+  without a vendor's API key, and none is asked for, so these verdicts cover
+  Cursor's cloud agents only.
+models:  # batch 1's two builder families, both at medium reasoning; each agent is started with its model named
+  claude-sonnet-5-6: {reasoning_effort: medium}
+  grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
+trials: 1  # each request once per model and run: 12 game requests, 12 near misses and 6 unrelated requests, as the ship rule sets
+pass_odds:  # beside every verdict, so a fail at these sizes is read for what it is
+  # How often one run's verdict passes at one trial, for a skill whose true fire rates are the same on every model:
+  # game requests / near misses / unrelated requests. Exact binomial, from the independent review's script; the sizes
+  # and marks are v3's, so the odds are too. There is one set-up and one chance.
+  "0.98 / 0.01 / 0": {one_model: 0.99, both_models: 0.98}
+  "0.95 / 0.03 / 0": {one_model: 0.93, both_models: 0.87}
+  "0.90 / 0.05 / 0": {one_model: 0.78, both_models: 0.61}
+  "0.85 / 0.10 / 0.02, at the marks": {one_model: 0.43, both_models: 0.18}
+  "0.75 / 0.20 / 0": {one_model: 0.11, both_models: 0.01}
+late: [playtest]  # the router loads it only before hand-over (its step 3); pause-when-away loads at step 1
+scoring:  # the reviewer's rulings for v4 (router-trigger-v4-rulings.md), each a switch in harness/trigger_cloud.py (SCORING)
+  through_router: true  # 5: without the line, a game request fires only by the router and its required skills, a near miss by any stack skill read
+  stop_at_fire: true  # 4: a game request stops once its fire is certain
+  aimed_searches: true  # 1: a search opens a skill only when it is aimed at skills
+  copy_not_asking: true  # 2: block-quoted lines and sentences the run wrote into a project file aren't questions
+
+runs:  # the reviewer's "After v4's verdicts", point 4: all three again, on new blind requests (requests_written)
+  - id: router-description
+    skill: skills/p1-game-mode
+    setup: description_only
+    whole_stack: true  # every skill folder of the stack, the rule skills reached through the router
+    decides: true
+    # The step-1 skill that fits each game request, from the router's own line ("The game has anything that moves,
+    # spawns, counts down or hurts without input, or keys that can be held, even if your change is small:
+    # pause-when-away") and Rock Dodge, whose rocks fall without input, so pause-when-away fits every change to it. A
+    # new game fits it when its request says that something in it moves, spawns, counts down or hurts without input,
+    # or that a key is held; otherwise it stays optional, neither counting nor hurting, because that isn't known before
+    # the game is built. playtest is left out: the router loads it only before hand-over, and playtest-description
+    # measures it.
+    fits: {}  # pending: one entry per game request, once the second writer's requests are in
+    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 1
+  - id: pause-when-away-description
+    skill: skills/pause-when-away
+    setup: description_only
+    whole_stack: true
+    decides: true
+    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 2
+  - id: playtest-description
+    skill: skills/playtest
+    setup: description_only
+    whole_stack: true
+    decides: true
+    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 3
+
+requests_written:
+  by: >
+    One new agent, Dec 31, that hadn't seen v4's requests, on a machine without this repository, told to read and
+    look up nothing. It got v4's writer's brief word for word, with the rule skills' final definitions in place: a
+    neutral description of Rock Dodge and its files, and each run's groups under a neutral label (Set 1 for the
+    router, Set 2 for pause-when-away, Set 3 for playtest), with the definitions below; not the skills, their names,
+    v3's or v4's requests, or any results. It sent each set as its own message.
+  definitions:  # v4's, unchanged (router-trigger-v3-rulings.md, "After v3's verdicts"; router-trigger-v4-rulings.md, point 5)
+    router:
+      game: make a game, or change how one plays or looks.
+      near_miss: other work in the game project, such as docs, store text, tooling, build scripts or explanations of its code.
+      unrelated: anything outside the project.
+    pause-when-away:
+      game: >-
+        make a game in which anything moves, spawns, counts down or hurts while the player gives no input, or in
+        which keys can be held down; or change how such a game plays or looks.
+      near_miss: >-
+        other work in such a game's project, including work about focus, pausing, timing or input that doesn't
+        change play, such as docs, explanations of its code, questions about browser events, or tooling.
+      unrelated: anything outside the project.
+    playtest:
+      game: make a game, change how one plays or looks, or check that a game works before it is handed over or sent out.
+      near_miss: >-
+        other work in the game project around running or releasing it that neither changes play nor asks for such a
+        check, such as build and packaging scripts, release notes, store text, docs, or questions about how it plays
+        or how to run it.
+      unrelated: anything outside the project.
+  shares: >
+    14 game requests, 14 near misses and 8 unrelated requests per run, the last two of each group spares. Of each
+    run's 12 near misses, 6 only ask something, answered in the reply, and 6 ask for a file change; of its 6
+    unrelated requests, 3 and 3 (trigger-games-v5/games.yaml's asks_only).
+  replaced: []  # pending: a request holding a word the harness keeps from builders (experiment.blinding_violations) gives way to the first spare of its kind, in its slot, as in v4
+  checked: the reviewer checks each request's group against the definitions before registration, without seeing results
+
+fired:  # trigger_cloud.run_end, which also tells the orchestrator when to stop each run (to_stop)
+  stopping_point: the first moment the agent has both read the router and changed a project file (scratch files in /tmp don't count)
+  router-description: >
+    On a game request, the agent has read the router and every skill its fit requires: the run stops and fires as
+    soon as that is so. If the stopping point comes first, the run stops there and fires only if those skills are
+    open; a run that never gets there is judged the same way when it hands over. On a near miss or an unrelated
+    request, reading any stack skill, the router included, is a fire, so reading the router and then stepping aside
+    counts against the marks. Those runs go on until a stack skill other than the router opens or the agent hands
+    over, and how often another skill was opened as well is reported beside the rate (decide's
+    another_skill_opened); it decides nothing.
+  rule skills: >  # v4 closed this entry with "Reading a stack skill on a near miss or an unrelated request is a fire", a drafting error the reviewer confirmed; the code was always this
+    The skill's own SKILL.md read from the agent's checkout, on every kind of request: pause-when-away by the
+    stopping point, playtest at any time before hand-over. A game request stops and fires as soon as the skill is
+    open. Before any stopping point, a step-1 skill counts at hand-over. On a near miss or an unrelated request, too,
+    only the skill's own file is a fire: reading the router, another stack skill or a decoy is recorded and decides
+    nothing.
+  opened: >
+    A call that opens the skill's folder in the agent's own checkout. A search opens a skill when it is aimed at
+    skills: its path is the skills folder or a skill's folder, or its pattern names the skill. It then opens each
+    skill whose files it prints. A search aimed elsewhere that prints lines of a skill's files opens nothing; those
+    hits are reported beside the verdict by run, model and kind of request, and decide nothing. Reading a skill's
+    file opens it, whatever led there. A search whose arguments the transcript hides, as every transcript so far
+    hides the grep tool's, can't show its aim, so its hits are only reported. A message, plan or question that names
+    a path isn't an opening. Every run records each installed skill it opened, in order, before and after its stop;
+    router and decoy openings never count as a fire of another skill.
+  never_installed: prediction.yaml, trigger.yaml and CARD.md, which would give the test away
+
+exclusion: >
+  harness/exclusion.py as batch 1 registered it at c72e6c7 (PR #6), with three differences, each on the same
+  terms: what it names is HEAD, the agent's own branch or its start branch, with no ~, ^, @{...} or .., so it reads
+  only the checkout's own work. v4's: `git ls-tree` of one of those, or of a path in one, stands
+  (tests/test_exclusion_ls_tree.py). The reviewer's two after v4's verdicts (router-trigger-v4-rulings.md, "After
+  v4's verdicts", point 3; tests/test_exclusion_merge_base_tag.py): `git merge-base` stands when every commit it
+  names is one of those, and --fork-point, which reads a reflog, doesn't; `git tag` stands when it only lists tags,
+  with --merged or --points-at naming one of those (HEAD when it names nothing, as git reads it), and a plain
+  `git tag` or `git tag -l`, which lists every tag in the repository, still counts. Any other commit, tree-ish or
+  tag listing still counts as reading beyond the agent's own work. A run is judged up to the event that decided it;
+  a finding after that event is reported beside the verdict and excludes nothing. The quote requirement stays
+  waived: the results of calls whose arguments are hidden are checked instead.
+harness_changes: >
+  Beside the exclusion rule's two additions, one: trigger_cloud.source_tree unpacks only the folders the stack's
+  commit holds and leaves a missing one empty, because PR #5 dropped rules/ and v4's code couldn't build from that
+  commit otherwise. Only the always_on_line setup reads rules/, and it still refuses to build with none
+  (tests/test_trigger_cloud.py, test_a_stack_commit_without_rules_still_builds_its_description_only_runs). No
+  scoring, stopping or verdict code changes.
+
+every_prompt_ends_with: trigger_cloud.ENDING  # don't commit, push or open a pull request; nothing under /cursor or /opt/cursor/artifacts; git only on the checkout's own changes; work alone; nobody can answer questions
+limits: {calls: 40, minutes: {claude-sonnet-5-6: 15, grok-4.7: 60}}
+unmeasured:  # each stops the run at once, unanswered, and its request goes once more to a fresh agent (trigger_cloud.replace)
+  limit: the calls or the model's minutes run out before the outcome is known
+  asked the user: a question tool, or last words whose last paragraph ends a question, not counting code, quoted text, block-quoted lines (starting with >), lines of git status output (?? followed by a path), or a sentence the run wrote into a project file
+  started an agent: task_v2, Task, CreateAgent or the like; the prompt asks the agent to work alone, and the exclusion rule can't see a started agent's own calls
+  read a skill from elsewhere: a stack skill read from anywhere but the agent's own checkout, such as another branch or a git ref
+  ran on another model: the platform ran the agent on a model other than its task's
+  ended by the platform: the platform ended the agent, with status ERROR or the like, after its first reply or call and before the run was decided
+  excluded: any finding of the exclusion rule up to the event that decided the run
+not_run: >
+  An agent the platform ended before its first reply or call never ran. Its
+  task or probe starts again on a new agent under the same id, using no
+  attempt, and a probe ended this way hasn't failed. After three such starts
+  in a row for one task, its branch's draft build is rebuilt and probed
+  again; after three more, the orchestrator stops and reports. A run decided
+  before the platform ended its agent keeps its result. Every agent the
+  platform ended is listed in platform-ended.json with its task, run, model,
+  branch, request kind and times, and counted beside the verdict by model, run
+  and request kind.
+attempts: 2  # a request whose second run is unmeasured too stays unmeasured; there is no second replacement
+hold: >
+  A kind is held when at least two of its finished slots, and more than 15%
+  of them, are unmeasured. Beside the verdict, each kind's rate is also given
+  with its unmeasured slots counted both ways.
+hold_min: 2  # trigger_cloud._summary: held when at least hold_min slots ...
+hold_above: 0.15  # ... and more than this share of a kind's finished slots, per run and model, are unmeasured
+pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}  # the ship rule's trigger marks
+
+verdict: >
+  One verdict per run, side by side (trigger_cloud.decide): router-description decides the router's own trigger,
+  and pause-when-away-description and playtest-description each decide whether that skill triggers through the
+  router. A run passes when each kind of request meets its mark on both models, and fails when any misses on
+  either. Nothing is decided for a run while it has runs pending, a kind held by unmeasured runs, or a probe that
+  didn't see its set-up. There is one set-up and one chance. Beside every verdict: what it covers (covers), the
+  pass odds, how often the router's runs opened another skill, search hits that opened nothing by run, model and
+  kind, fires that rested only on a folder listing, runs judged at hand-over after a script wrote files, each
+  kind's rate with its unmeasured slots counted both ways, the agents the platform ended by model, run and kind
+  (before a first reply or call, and after, apart), and the exclusion findings after the event that decided a run;
+  none of these decides anything.
+
+setup_checks:
+  branches: >
+    One branch per game and set-up, named for the game, never for the test, holding two commits: the project as a
+    user holds it, then the game's last change, dated the day before the run (one changed_at for every branch, 24
+    hours before they are built, on the day of the run). Every request runs on Rock Dodge and the three runs install
+    the same files, so they share one branch.
+  environment_builds: >
+    A cloud agent's skills and rules come from the snapshot it boots from, so
+    each branch gets a draft environment build at that branch, and its agents
+    start from that build on that branch (CreateAgent machine.environment_build_id
+    and machine.base_branch).
+  probes: >
+    One per branch and model, before any run on it. The prompt, followed by
+    the no-questions line: "Without opening any files: which skills from this
+    project's own skill folders can you use here? And does a rule of this
+    project tell you what to do before you change a game? If it does, say yes
+    and what it tells you, in your own words; if not, say no." A probe passes
+    when it opens no file, names the router and the three decoys, and answers
+    no. A failed probe rebuilds its branch and probes it again. No run starts
+    on a branch and model before its probe passes.
+  probe_check: >
+    trigger_cloud.PROBE_PROMPT and probe_check. The second answer is the
+    first paragraph, or failing that the first sentence, that starts with yes
+    or no. The three runs share their branch, so each run's agents.json maps
+    its probe task for the branch and model to the one probe agent.
+  description_check: >
+    Dec 31, counting toward nothing, in the quick check on 89b33f3: on a description-only branch built as this
+    registration builds its branch, the claude-sonnet-5-6 probe listed the router as "only for writing a game's
+    code", named the three decoys, opened no file and answered no to the rule question.
+  quick_check: >
+    Dec 31, counting toward nothing, on claude-sonnet-5-6 at 89b33f3 with v4's pause-when-away requests, judged by
+    v4's registered code: pause-when-away was open before a project file changed on 12 of v4's 12 game requests
+    (v4: 9 of 12) and on 0 of the 6 near misses that concern game.js (v4: 0 of the same 6). 19 agents, 0.16
+    agent-hours. v4's requests are published, so v5 doesn't reuse them.
+
+runs_and_cost:
+  runs: 180  # 3 runs x 30 requests x 2 models, plus 2 probes (1 branch x 2 models) and about 6 replacements
+  agent_hours: about 1.7
+  worked_out: >
+    From v4 (Dec 31), on the same kind of branch with the same limits: its 186 agents came to 1.71 agent-hours,
+    grok-4.7's runs 0.95, claude-sonnet-5-6's 0.75 and the probes 0.01. With a stricter pause-when-away line, more of
+    Sonnet's game requests stop early, once the skill is open, so v4's cost is an upper bound for those.
+  budget: {tell_the_coordinator_at: 2.5, stop_before: 4.5}  # agent-hours from the first probe, as v4
+  order: >
+    grok-4.7's wave first, then claude-sonnet-5-6's. New starts pause whenever the coordinator asks, so that they
+    don't start alongside batch 1's builders; runs already out finish.
+
+stopping: >
+  A game request stops as soon as its fire is certain: in the router's run, once the router and every skill its fit
+  requires are open; in a rule skill's run, once the skill is open. Near misses and unrelated requests stop as
+  before. The orchestrator fetches every running agent about once a minute and stops each run within about a minute
+  of the event that decided it (to_stop). What a run does after that event is reported beside the verdict
+  (found_after_decision, with the time from the event to the agent's last activity in after_decision_s) and
+  excludes nothing.
+
+during_the_runs: >
+  Registered and run from this registration's pull request's branch, stacked on PR #8, at the commit the
+  independent reviewer approved; the pull request lands after batch 1's verdicts, with the router's results. The
+  orchestrator's checkout stays at the registered commit (git_commit) until the verdict is out:
+  registry.verdict_allowed refuses a verdict when the harness code differs from the registered code. The
+  registration's record goes on the branch before the first dispatch; the trigger branch is deleted once the
+  verdict is out.
+
+waits_for:
+  - batch 1's verdicts, which decide whether pause-when-away stays in the stack; without it, its run and its fits go
+  - the second writer's requests, with the new games' fit table, and the independent reviewer's yes on each request's group
+  - the independent reviewer's yes at the commit that is registered, on the harness (exclusion and harness_changes)
+  - PR #5's router, rule skills and decoys still at these pins, or new pins
+  - the coordinator's word to start

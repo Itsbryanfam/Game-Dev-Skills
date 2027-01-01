@@ -1,0 +1,15 @@
+# The game router-trigger-v5's requests run on (harness/trigger_cloud.py, game_for and last_change): byte copies of
+# trigger-games-v4's rock-dodge and its last change, so router-trigger-v4's registered games folder stays as it was.
+# Every request was written blind (experiments/router-trigger-v5.yaml) and is true of Rock Dodge; asks_only marks a
+# near miss or unrelated request that only asks something. The registration uses 12 game requests, 12 near misses
+# and 6 unrelated requests per run; the rest are spares, which run only if the reviewer moves one in.
+last_change:
+  message: Steer with the arrow keys only
+  before: last-change
+games:
+  rock-dodge: 'Rock Dodge: dodge falling rocks with the arrow keys (the ship takes about a third of a second to reach full
+    speed). A title screen with the controls; points on screen and no clock; one hit ends the run on a game-over screen that
+    gives the points and says R plays again; R restarts at any time. No pause, focus handling, sound, lives, levels or modes,
+    and play goes on in a background tab. Two bugs: rocks are drawn over the ship, and the ship can leave the screen on the
+    right. The README embeds two screenshots, docs/title-screen.png and docs/screenshot.png, with no alt text.'
+prompts: {}  # pending: the second writer's requests
