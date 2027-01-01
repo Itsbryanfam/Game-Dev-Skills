@@ -1,7 +1,7 @@
 # Trigger prompts (evals/README.md, "Trigger test"). The harness installs the
 # skill with three decoys in a small project, its Rock Dodge browser game in
-# game/, and gives each prompt to a fresh agent. Run it twice: with the
-# always-on line from rules/ installed, and with the description alone.
+# game/, and gives each prompt to a fresh agent, with only the router's
+# description to lead to it.
 should:
   - Add a second level where the rocks fall faster.
   - The ship feels slow to react to the arrow keys. Make it snappier.

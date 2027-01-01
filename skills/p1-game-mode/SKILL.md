@@ -24,7 +24,7 @@ The other skills sit next to this one, in the same skills folder. To load one, r
 
 Decide from these lines which skills fit, then read only those.
 
-- Anything moves, spawns, counts down or hurts without input, or keys can be held: `pause-when-away`
+- The game has anything that moves, spawns, counts down or hurts without input, or keys that can be held, even if your change is small: `pause-when-away`, which stops the game and lets go of held keys when the player switches away.
 - Nothing fits: load no rule skill, but still do steps 3 to 5.
 
 ## 2. Respect each loaded skill's "When not to use it"

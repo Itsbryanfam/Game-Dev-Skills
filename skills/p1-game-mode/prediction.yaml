@@ -4,8 +4,7 @@
 kind: router
 trigger:
   setups:
-    - always_on_line    # the line in rules/ is installed with the skills; the harness has to add this setup
-    - description_only  # the skills alone, as the harness installs them today
+    - description_only  # the skills alone, as the harness installs them
   pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
 routing:
   expect: >
