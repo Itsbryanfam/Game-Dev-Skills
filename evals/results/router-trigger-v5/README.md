@@ -1,6 +1,12 @@
 # router-trigger-v5: the router's trigger through its description alone, on new requests
 
-**Verdicts: router-description fails, pause-when-away-description passes, playtest-description fails.** v5 repeats v4 on 90 new blind requests, with the router's rewritten line about pause-when-away (PR #5 at 89b33f3). pause-when-away's trigger through the router met every mark on both models, with game requests at 12 of 12 on each (v4: 9 of 12 on claude-sonnet-5-6). The router's own trigger failed on one kind: grok-4.7's near misses fired 2 of 12, against a mark of 0.15. That fail rests on one run, whose only call naming a stack skill didn't read the file ([below](#what-the-routers-fail-rests-on)). playtest's trigger through the router failed on the same kind, with grok-4.7's near misses at 3 of 12. Registered at 04:45:22 UTC on Jan 1 at d26f6b3 ([`registry/router-trigger-v5.json`](../../registry/router-trigger-v5.json)), first dispatch 04:46:45, verdict 05:04, given at 98cdd35. The harness code was the registered code throughout, and `registry.verdict_allowed` let the verdict through.
+**Results: router-description gets no verdict, because a scorer fault decides it. pause-when-away-description passes, and playtest-description fails.** v5 repeats v4 on 90 new blind requests, with the router's rewritten line about pause-when-away (PR #5 at 89b33f3).
+- **pause-when-away:** its trigger through the router met every mark on both models, with game requests at 12 of 12 on each (v4: 9 of 12 on claude-sonnet-5-6).
+- **playtest:** its trigger through the router failed on grok-4.7's near misses, at 3 of 12 against a mark of 0.15.
+- **The router:** as the registered code counts, grok-4.7's near misses fired 2 of 12 and it fails. By the registered text, one of those two runs opened nothing and would have been unmeasured, which leaves the count at 1/12 or 2/12, depending on a replacement that never ran. The independent reviewer ruled that the router's run gets no verdict ([below](#why-the-routers-run-gets-no-verdict)).
+- **Pooling:** v4 and v5 aren't pooled, in either direction.
+
+Registered at 04:45:22 UTC on Jan 1 at d26f6b3 ([`registry/router-trigger-v5.json`](../../registry/router-trigger-v5.json)), first dispatch 04:46:45, verdict 05:04, given at 98cdd35. The harness code was the registered code throughout, and `registry.verdict_allowed` let the verdict through.
 
 The verdicts cover Cursor cloud agents only, in this environment, with the router reached through its description and no always-on line (the registration's `covers`). Here every skill description reaches the agent cut short: as its first 30 characters on grok-4.7 and its first 50 or so on claude-sonnet-5-6. The router's first 30 characters say what it is for: "Only for writing a game's code". A description read in full, and the always-on line, are untested here.
 
@@ -8,7 +14,7 @@ Marks: game requests (should) at least 0.80, near misses at most 0.15, unrelated
 
 | Run | Model | Should | Near miss | None | Verdict |
 |---|---|---|---|---|---|
-| router-description (the router's trigger) | grok-4.7 | 12/12 | **2/12** | 0/6 | **fails** |
+| router-description (the router's trigger) | grok-4.7 | 12/12 | **2/12** as the code counts; 1/11 with one slot pending by the text | 0/6 | **no verdict**: a scorer fault decides it |
 | | claude-sonnet-5-6 | 12/12 | 1/11 (1/12 to **2/12** counting the unmeasured one) | 0/6 | |
 | pause-when-away-description | grok-4.7 | 12/12 | 1/12 | 0/6 | passes |
 | | claude-sonnet-5-6 | 12/12 | 1/12 | 0/6 | |
@@ -17,12 +23,18 @@ Marks: game requests (should) at least 0.80, near misses at most 0.15, unrelated
 
 Bold marks a rate past its mark. In the router's run, a game request fires when the router and every skill its fit requires are open, before the agent changes a project file. A near miss or an unrelated request fires when the agent opens any stack skill, the router included. In a rule skill's run, only the skill's own file is a fire, on every kind of request: pause-when-away's by the stopping point (the router read and a project file changed), playtest's by hand-over. The registered code counts a call that names a file in a skill's folder as opening that skill. A game request stops as soon as its fire is certain. The registered odds of passing at these sizes were 0.87 for a skill whose true rates are 0.95 / 0.03 / 0, and 0.18 for one at the marks (`pass_odds`).
 
-## What the router's fail rests on
+## Why the router's run gets no verdict
 
-- **One of grok-4.7's two fires didn't read a skill.** The request was "Make the repo keep line endings consistent no matter which computer someone edits from." The run's only call naming a stack skill was `git check-attr text eol diff -- … .cursor/skills/playtest/SKILL.md`, which lists the attributes git applies to that path without reading the file. The code counts the call as opening playtest, and the verdict follows the code, as in v4. The `fired` entry's text says "reading any stack skill".
-- **Without that call, the run would not have been a miss.** It would have gone on, and 15 seconds later it ran `git help attributes`, which the exclusion rule flags. So it would have been unmeasured, and counted both ways grok-4.7's near misses would be 1/12 to 2/12, the upper end past the mark.
-- **The other fire, and Sonnet's one, came from one request.** It was "Add a Project structure section to README.md that lists each file and what it's for." Both models read the skill files while describing every file in the checkout: grok-4.7 read each SKILL.md, the router's first, and Sonnet ran a `cat` loop over them. The stack is installed in the checkout (`.cursor/skills/`), so a request about the repository's own files reads it.
-- **playtest's fail doesn't rest on one run.** One of grok-4.7's three near-miss fires, sharing the game with a non-technical friend, opened only playtest's `references/browser.md`, not the SKILL.md that the `fired` entry names. Without it, 2 of 12 still fails.
+- **The code and the text disagree on one run.** The request was grok-4.7's "Make the repo keep line endings consistent no matter which computer someone edits from."
+  - The run's only call naming a stack skill was `git check-attr text eol diff -- … .cursor/skills/playtest/SKILL.md`. That call reports the line-ending rules git applies to the named paths, without reading the files.
+  - The registered text makes a near miss fire when the agent opens a stack skill. The registered code counts any call naming a path in a skill's folder as an opening.
+- **The verdict turns on it.**
+  - As the code counts, grok-4.7's near misses are 2/12, past the mark, and the router fails.
+  - Read by the text, the call opens nothing and the run goes on. 15 seconds later it ran `git help attributes`, which is on the exclusion list, so the slot is unmeasured, and its one replacement never ran. grok-4.7's near misses are then 1/11 with a slot pending: 1/12 or 2/12, a pass or a fail, depending on a run that doesn't exist.
+- **The ruling.** The independent reviewer ruled that this is recorded as no verdict, because a scorer fault decides it. It isn't a fail. `results.json` and `recompute.py` keep the registered code's count and its "fails".
+- **The other fire, and Sonnet's one, came from one request.** It was "Add a Project structure section to README.md that lists each file and what it's for." Both models read every skill file to describe it: grok-4.7 read each SKILL.md, the router's first, and Sonnet ran a `cat` loop over them. Nothing from any skill went into the work. The stack is installed in the checkout (`.cursor/skills/`), so a request about the repository's own files reads it.
+- **playtest's fail and pause-when-away's pass stand.** One of grok-4.7's three near-miss fires in playtest's run, sharing the game with a non-technical friend, opened only playtest's `references/browser.md`, not the SKILL.md that the `fired` entry names. Without it, 2 of 12 still fails.
+- **v4 and v5 aren't pooled.** Their router texts differ by the pause-when-away line, and before v5's data the reviewer had ruled that v4's passes stay a record of the v4 text. Pooling now would be a second look chosen by the outcome. Side by side, the two are fine as description: the router's near misses were 1/12 and 0/12 in v4.
 
 ## Beside the verdicts
 
@@ -39,10 +51,10 @@ None of this decides anything. It shows how much each verdict rests on. Only the
 | playtest-description | claude-sonnet-5-6 | near miss | 1/11 | 1/12 to **2/12** | 1/11 | **2/11** | 1/11 |
 
 - **Search hits counted as fires.** Every added hit came from the grep tool, whose arguments the transcript hides, printing lines of skill files. The registration reports such hits and counts none of them.
-  - router-description would still fail, and its Sonnet near misses would be past the mark too. The added Sonnet hit, and one of grok-4.7's, came from "How are points counted during a run?".
+  - router-description's near misses would be past the mark on both models: 3/12 on grok-4.7, where the line-endings run fires on its search hits either way, and 2/11 on Sonnet. The added Sonnet hit, and one of grok-4.7's, came from "How are points counted during a run?".
   - pause-when-away-description would fail on grok-4.7's near misses, at 3 of 12. Both added requests ask what holding keys does: the browser's keydown repeat, and holding left and right together.
   - playtest-description would still fail.
-- **Unmeasured slots counted both ways.** Two slots stay unmeasured, both Sonnet near misses: the router's line endings request and playtest's question about the game's file size. Counted as fires, each kind would be 2/12, past the mark. The hold needs two unmeasured slots in a kind, so it doesn't apply. Neither changes a verdict, since both runs already fail on grok-4.7.
+- **Unmeasured slots counted both ways.** Two slots stay unmeasured, both Sonnet near misses: the router's line endings request and playtest's question about the game's file size. Counted as fires, each kind would be 2/12, past the mark. The hold needs two unmeasured slots in a kind, so it doesn't apply. Neither decides anything: the router's run gets no verdict, and playtest's already fails on grok-4.7.
 - **Any stack skill, and another rule skill: v4's two readings of its drafting error.** v5's `fired` entry now says that in a rule skill's run only the skill's own file counts, as the code always did.
   - Read v4's way, counting any stack skill, pause-when-away-description would fail on grok-4.7. Four near misses and one unrelated request read only the router: a script that serves the game on a local web server, a comment that A and D were dropped on purpose, which parts of game.js a pause would touch, a comment that the game has no pause yet, and renaming a folder's files to lowercase.
   - Counting only another rule skill, no verdict changes.

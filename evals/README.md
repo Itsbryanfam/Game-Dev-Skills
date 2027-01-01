@@ -200,7 +200,7 @@ Every row records which installed skills the run opened, in order, before and af
 
 v4's verdicts are in [`results/router-trigger-v4/`](results/router-trigger-v4/README.md): the router's trigger passes, pause-when-away's fails on claude-sonnet-5-6's game requests, and playtest's passes.
 
-v5 (`experiments/router-trigger-v5.yaml`) repeats v4 on 90 new blind requests, with the router's rewritten line about pause-when-away. Its exclusion rule also lets `git merge-base` and `git tag` listings of the checkout's own commits through, on the terms `git ls-tree` got. Its verdicts are in [`results/router-trigger-v5/`](results/router-trigger-v5/README.md): the router's trigger fails on grok-4.7's near misses, resting on one run whose only call naming a skill didn't read it; pause-when-away's passes; and playtest's fails on grok-4.7's near misses.
+v5 (`experiments/router-trigger-v5.yaml`) repeats v4 on 90 new blind requests, with the router's rewritten line about pause-when-away. Its exclusion rule also lets `git merge-base` and `git tag` listings of the checkout's own commits through, on the terms `git ls-tree` got. Its results are in [`results/router-trigger-v5/`](results/router-trigger-v5/README.md). The router's trigger gets no verdict, because a scorer fault decides it: one run's only call naming a skill didn't read it. pause-when-away's trigger passes, and playtest's fails on grok-4.7's near misses. v4 and v5 aren't pooled.
 
 ```python
 from harness import trigger_cloud as tc   # from evals/
