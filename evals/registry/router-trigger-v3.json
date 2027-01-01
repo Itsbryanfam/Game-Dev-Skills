@@ -25,5 +25,6 @@
   },
   "bundle_sha256": "4c1e7d2800f441203a33d90fa5b70e9029260395b069c0a3f99b482e57bba8b0",
   "harness_code_sha256": "2b74d2264cbec9d95dfd4394049be6232de3c2fbaa01eb3ef8a835275ed5b3b6",
-  "ship_rule_version": 5.1
+  "ship_rule_version": 5.1,
+  "first_dispatch_at": "2027-01-01T00:41:40Z"
 }
