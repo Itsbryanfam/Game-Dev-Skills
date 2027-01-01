@@ -157,14 +157,16 @@ def unlisted(windows, fetch_dir, fetched):
     return [w for w in windows if not _settling(w, fetch_dir, fetched)]
 
 
-def started_nothing(start, fetch_dir, fetched):
+def started_nothing(start, fetch_dir, fetched, claimed=()):
     """A start call whose result is an error naming no agent started nothing
     when a listing saved for the time it ran, with every agent in it fetched,
-    holds no agent given its prompt (as match_children would find it)."""
+    holds no agent given its prompt (as match_children would find it) that
+    another start of the run hasn't claimed: `claimed`, the agents the run's
+    other starts name in their results or were matched to."""
     if start.get("agent_id") or not start.get("failed"):
         return False
     want = (start.get("prompt") or "").strip()
-    return any(not any(want and want in first_message(fetched[x]["transcript"]) for x in ids)
+    return any(not any(want and want in first_message(fetched[x]["transcript"]) for x in ids if x not in claimed)
                for ids in _settling(child_window([start]), fetch_dir, fetched))
 
 
@@ -194,10 +196,11 @@ def children_of(transcript, candidates, depth=3, fetch_dir=None, fetched=None):
     started nothing (started_nothing, given the fetch folder) is marked so."""
     starts = agent_starts(transcript)
     kids = match_children(starts, candidates) if starts else []
+    claimed = {s["agent_id"] for s in starts if s.get("agent_id")} | {k["id"] for k in kids if k and k.get("id")}
     for i, k in enumerate(kids):
         if k is not None:
             k["children"] = children_of(k["transcript"], candidates, depth - 1, fetch_dir, fetched) if depth else []
-        elif fetch_dir and started_nothing(starts[i], fetch_dir, fetched if fetched is not None else candidates):
+        elif fetch_dir and started_nothing(starts[i], fetch_dir, fetched if fetched is not None else candidates, claimed):
             kids[i] = {"id": None, "transcript": None, "started_nothing": True}
     return kids
 

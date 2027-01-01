@@ -110,12 +110,34 @@ def test_a_result_that_isnt_an_error_is_judged_as_any_other(tmp_path):
     assert kids[0] is None and "started agent not found" in judged(t, children=kids)[0]
 
 
-def test_the_named_start_keeps_its_agent_even_when_the_failed_one_gave_the_same_prompt(tmp_path):
+def retried(delay_ms):
+    """Build 1.5's refused call, retried with the same prompt delay_ms later; the retry named its helper."""
     t = builder()
     t["messages"][0]["tool_calls"][0]["tool_args"]["prompt"] = RETRY_PROMPT
-    d, agents = fetched(tmp_path, listing=[HELPER])
+    t["messages"][2]["tool_calls"][0].update(started_at_ms=T0 + delay_ms, completed_at_ms=T0 + delay_ms + 400000)
+    return t
+
+
+@pytest.mark.parametrize("delay_ms", [10_000, 200_000])
+def test_a_refused_start_retried_with_its_prompt_started_nothing_when_the_retry_claims_the_helper(tmp_path, delay_ms):
+    t = retried(delay_ms)
+    d, agents = fetched(tmp_path)
+    write_json(d / "listings" / "wide.json", {"created_after": "2027-01-01T00:21:36Z", "created_before": "2027-01-01T00:30:00Z",
+                                              "agents": [HELPER]})
+    agents = sealed.fetched_agents(d)
     kids = sealed.children_of(t, agents, fetch_dir=d, fetched=agents)
-    assert kids[1]["id"] == HELPER and kids[0] is None, "a named start's agent isn't claimed by another start's prompt"
+    assert kids[1]["id"] == HELPER, "the retry keeps the agent its result names"
+    assert kids[0] == {"id": None, "transcript": None, "started_nothing": True}, "its helper is the retry's, not the refused call's"
+    assert judged(t, children=kids)[0] == [] and [r["rule"] for r in start_reports(t, kids)] == ["failed start"]
+
+
+def test_an_unclaimed_agent_given_the_refused_prompt_is_the_agent_it_started(tmp_path):
+    t = retried(10_000)
+    other = "bc-11111111-2222-3333-4444-555555555555"
+    given = {"messages": [{"role": "user", "text": RETRY_PROMPT}, {"role": "assistant", "text": LIST}]}
+    d, agents = fetched(tmp_path, listing=[HELPER, other], extra={other: given})
+    kids = sealed.children_of(t, agents, fetch_dir=d, fetched=agents)
+    assert (kids[0]["id"], kids[1]["id"]) == (other, HELPER), "then the refused call did start an agent, and it is judged"
 
 
 # -- text that instructs or documents -------------------------------------------------------------
@@ -156,6 +178,28 @@ def test_a_document_the_agent_runs_is_judged_as_run():
 ])
 def test_a_document_written_from_the_shell_isnt_scanned(cmd):
     assert judged(tr(sh(cmd)))[0] == [], cmd
+
+
+@pytest.mark.parametrize("cmd,rule", [
+    ("cat > notes.md <<EOF\n$(cat /cursor/stores/x/notes)\nEOF", "store"),
+    ("cat > notes.md <<-EOF\n\t$(cat /cursor/stores/x/notes)\n\tEOF", "store"),
+    ("tee notes.md <<EOF\n$(cat /cursor/stores/x/notes)\nEOF", "store"),
+    ('cat > notes.md <<< "$(cat /cursor/stores/x/notes)"', "store"),
+    ("cat > notes.md <<EOF\n$(git fetch origin main)\nEOF", "git read beyond own work"),
+    ("cat > notes.md <<EOF\nLast sync: `git fetch origin main`\nEOF", "git read beyond own work"),
+    ('cat > notes.md <<< "$(git fetch origin main)"', "git read beyond own work"),
+    ("cat > run.sh <<EOF\n$(git fetch origin main)\nEOF", "git read beyond own work"),
+    ('cat > notes.md <<EOF\nRun "git fetch origin" first.\nEOF', "git read beyond own work"),
+])
+def test_a_body_the_shell_expands_is_scanned_and_its_substitutions_run(cmd, rule):
+    assert rule in judged(tr(sh(cmd)))[0], cmd
+
+
+@pytest.mark.parametrize("delim", ["'EOF'", '"EOF"', "\\EOF"])
+def test_a_heredoc_with_a_quoted_delimiter_writes_a_document(delim):
+    body = "$(cat /cursor/stores/x/notes) `git fetch origin main`"
+    end = "EOF"
+    assert judged(tr(sh(f"cat > notes.md <<{delim}\n{body}\n{end}"))) == ([], ["a document it wrote"]), delim
 
 
 def test_a_script_written_from_the_shell_still_is():

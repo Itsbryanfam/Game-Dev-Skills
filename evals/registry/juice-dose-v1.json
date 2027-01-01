@@ -161,6 +161,12 @@
       "reason": "ship rule 6.1: one exclusion rule for batch 1's rerun and the router test (a failed start, text that instructs or documents, tool names in the quotes, a find naming .git only in its tests, git archive of the own tree, the folder above the checkout, GETs of another owner's releases or tags). This batch is void and nothing it reads changes.",
       "file": "ship_rule",
       "sha256": "4df8780742e9e9cc6fe8b32778fe39bd016f735d67237bc36eaa4730e3a7dbc1"
+    },
+    {
+      "at": "2027-01-01T01:29:01Z",
+      "reason": "ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes.",
+      "file": "ship_rule",
+      "sha256": "77cf5884e979ef071b0f098acfa1f068f918671418cce4652efa8bde3a564baf"
     }
   ],
   "first_dispatch_at": "2026-12-31T11:22:00Z",
@@ -240,6 +246,10 @@
     {
       "at": "2027-01-01T01:24:14Z",
       "reason": "changed after the first dispatch: ship rule 6.1: one exclusion rule for batch 1's rerun and the router test (a failed start, text that instructs or documents, tool names in the quotes, a find naming .git only in its tests, git archive of the own tree, the folder above the checkout, GETs of another owner's releases or tags). This batch is void and nothing it reads changes."
+    },
+    {
+      "at": "2027-01-01T01:29:01Z",
+      "reason": "changed after the first dispatch: ship rule 6.1: a refused start's listing sets aside agents another start of the run claimed. This batch is void and nothing it reads changes."
     }
   ]
 }
