@@ -1,0 +1,41 @@
+{
+  "id": "router-trigger-v1",
+  "kind": "trigger",
+  "registered_at": "2026-12-31T23:26:20Z",
+  "git_commit": "a51792f9b5682463c4903368349d42d03bd5a290",
+  "stack_commit": "28973f24f7bf13ad017d05756a054e58a38ae7cb",
+  "models": [
+    "claude-sonnet-5-6",
+    "grok-4.7"
+  ],
+  "trials": 1,
+  "files": {
+    "spec": {
+      "path": "experiments/router-trigger.yaml",
+      "sha256": "50b7ddaa09e2aede637249386df8f5afe6318508e5852b4a1b6a60e289248a04"
+    },
+    "games": {
+      "path": "trigger-games",
+      "sha256": "3193beea8aa228e70539ccbf82b19af48303ed5fa5957501ef0b086bbae06303"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "afa21ca33585aed5811037e068be77c48e0c04ce2ad460e6fc4f518bb810b76a"
+    }
+  },
+  "bundle_sha256": "8d1972833144be8a2b9520d52b856b8f1eeac84752616d619937f419a8490b64",
+  "harness_code_sha256": "5a87d8f228cc47860298a3b1080b35b6e57c7e1b0dd469cc4b9a11d2cd64fb5d",
+  "ship_rule_version": 5.1,
+  "amendments": [
+    {
+      "at": "2026-12-31T23:57:16Z",
+      "reason": "Superseded before its first dispatch by router-trigger-v2 (experiments/router-trigger-v2.yaml): house-rule left the first batch, so the router this registration pins won't ship. Never dispatched; gives no verdict."
+    }
+  ],
+  "void": [
+    {
+      "at": "2027-01-01T00:03:40Z",
+      "reason": "Superseded before its first dispatch by router-trigger-v2 (experiments/router-trigger-v2.yaml): house-rule left the first batch, so the router this registration pins won't ship. Never dispatched; gives no verdict."
+    }
+  ]
+}

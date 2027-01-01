@@ -1,0 +1,50 @@
+{
+  "id": "router-trigger-v2",
+  "kind": "trigger",
+  "registered_at": "2027-01-01T00:03:40Z",
+  "git_commit": "1c48b7869414d4dc63e41ab7899888fde1e6e7bd",
+  "stack_commit": "75f0468a2fc422eeb2a42f3299152929786b744f",
+  "models": [
+    "claude-sonnet-5-6",
+    "grok-4.7"
+  ],
+  "trials": 1,
+  "files": {
+    "spec": {
+      "path": "experiments/router-trigger-v2.yaml",
+      "sha256": "ba869c148b7030e9b5cfe330fc1f443c4bd70bd586f8d1bd9196f1aa31ba09a7"
+    },
+    "games": {
+      "path": "trigger-games",
+      "sha256": "3193beea8aa228e70539ccbf82b19af48303ed5fa5957501ef0b086bbae06303"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "afa21ca33585aed5811037e068be77c48e0c04ce2ad460e6fc4f518bb810b76a"
+    }
+  },
+  "bundle_sha256": "acc81bc73aa88f85df717cbc46fcdbe19751967ec806ba613811e6bd2ab222c6",
+  "harness_code_sha256": "5a87d8f228cc47860298a3b1080b35b6e57c7e1b0dd469cc4b9a11d2cd64fb5d",
+  "ship_rule_version": 5.1,
+  "first_dispatch_at": "2027-01-01T00:05:21Z",
+  "amendments": [
+    {
+      "at": "2027-01-01T00:30:01Z",
+      "reason": "Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    },
+    {
+      "at": "2027-01-01T00:36:30Z",
+      "reason": "Correction to the void entry above, whose counts were taken before v2's last runs ended: on the final transcripts, v2's exclusion rule finds something in 18 of the 58 runs, not 11, and v2 used 1.6 agent-hours in all, not about 1. All 14 of its failed probe starts on grok-4.7 were blocked under the model provider's usage guidelines."
+    }
+  ],
+  "void": [
+    {
+      "at": "2027-01-01T00:30:01Z",
+      "reason": "changed after the first dispatch: Voided after its first dispatch, with grok-4.7's first 58 runs and 20 probes in (about 1 agent-hour) and no pass rate looked at, because its procedure can't reach a verdict on grok-4.7. The platform wouldn't start its probe there (14 of 20 starts, one probe 7 times in a row), and no run counts on a branch and model whose probe hasn't passed. Its exclusion rule, older than batch 1's, excluded 11 of the 58 runs, most for reads that touch nothing outside the checkout. One unmeasured prompt held a six-prompt kind. And git's ?? marker in a last message counted as a question to the user. Superseded by router-trigger-v3 (experiments/router-trigger-v3.yaml); nothing from v2 counts toward it."
+    },
+    {
+      "at": "2027-01-01T00:36:30Z",
+      "reason": "changed after the first dispatch: Correction to the void entry above, whose counts were taken before v2's last runs ended: on the final transcripts, v2's exclusion rule finds something in 18 of the 58 runs, not 11, and v2 used 1.6 agent-hours in all, not about 1. All 14 of its failed probe starts on grok-4.7 were blocked under the model provider's usage guidelines."
+    }
+  ]
+}

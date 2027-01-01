@@ -1,11 +1,13 @@
-"""Agents a sealed builder starts: they run on its machine, carry the rules
-word for word, are found by the prompt they were given, and are held to the
-same exclusion rule as the builder."""
+"""Agents a sealed builder starts: they run on its machine, are found by the
+id the start call's result names or by the prompt they were given, and are
+held to the same exclusion rule as the builder, with their own list of calls
+and the builder's list for them. A start without the rules is reported, and
+doesn't exclude the run by itself."""
 
 import pytest
 
 from harness import sealed
-from harness.exclusion import RULE, STARTED_RULE, agent_starts, final_answer, violations
+from harness.exclusion import RULE, STARTED_RULE, agent_starts, final_answer, start_reports, violations
 from harness.experiment import Experiment, blinding_violations
 
 OWN = "cursor/w-1a2b3c4d-6faa"
@@ -53,10 +55,44 @@ def test_the_rules_passed_on_are_not_read_as_paths():
     assert rules(tr(start(task=RULE + " Rerun the checks.")), [CHECKER]) == []
 
 
-def test_the_rules_must_be_passed_on_word_for_word():
-    assert rules(tr(start(rules=False)), [CHECKER]) == ["started an agent without the rules"]
+def test_a_start_without_the_rules_word_for_word_is_reported_and_excludes_nothing_by_itself():
     paraphrase = start(task="Stay out of /tmp/cursor-cache. Rerun the checks.", rules=False)
-    assert rules(tr(paraphrase), [CHECKER]) == ["started an agent without the rules"]
+    for builder in (tr(start(rules=False)), tr(paraphrase)):
+        assert rules(builder, [CHECKER]) == []
+        assert [r["rule"] for r in start_reports(builder, [CHECKER])] == ["started an agent without the rules"]
+    assert start_reports(tr(start()), [CHECKER]) == []
+
+
+def test_a_start_without_the_rules_is_reported_from_a_started_agent_too():
+    nested = dict(CHECKER, transcript=tr(start(rules=False), first=STARTED_RULE + "\n\nRerun the game's checks."),
+                  children=[CHECKER])
+    reported = start_reports(tr(start()), [nested])
+    assert [(r["rule"], r["tool"]) for r in reported] == [("started an agent without the rules", f"agent {KID}: CreateAgent")]
+
+
+def unlisted(id_, *calls):
+    """A started agent whose final answer has no list of its calls."""
+    return {"id": id_, "transcript": tr(*calls, answer="Done: the checks pass.",
+                                        first=STARTED_RULE + "\n\nRerun the game's checks.")}
+
+
+def test_a_started_agents_calls_are_accounted_for_by_the_builders_list_for_it():
+    builder = tr(start(name="Check runner"))
+    child = unlisted(KID, call("Grep", None))
+    assert rules(builder, [child], quotes=LIST) == ["hidden calls not accounted for"]
+    listed = LIST + "\n\nCheck runner:\n- Grep: `score` in /workspace/game\n- Files: none"
+    assert rules(builder, [child], quotes=listed) == []
+    assert rules(builder, [dict(child, transcript=tr(call("Grep", None), answer=LIST.replace(
+        "- Grep: none", "- Grep: `score` in /workspace/game")))], quotes=LIST) == []
+
+
+def test_each_started_agent_is_held_to_its_own_section_of_the_builders_list():
+    builder = tr(start(name="Check runner"), start(name="Level reader"))
+    quotes = (LIST + "\n\nCheck runner:\n- Grep: none\n- Files: none"
+              "\n\nLevel reader:\n- Grep: `level` in /workspace/game\n- Files: none")
+    first, second = unlisted(KID, call("Grep", None)), unlisted(OTHER, call("Grep", None))
+    found = violations(builder, quotes=quotes, own_branch=OWN, children=[first, second])
+    assert [(v["rule"], v["tool"]) for v in found] == [("hidden calls not accounted for", f"agent {KID}: 1 grep call(s)")]
 
 
 @pytest.mark.parametrize("placement,allowed", [

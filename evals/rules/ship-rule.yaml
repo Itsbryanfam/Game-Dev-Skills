@@ -21,7 +21,10 @@
 #       labels; control verdicts need an untouched registration; the placebo's
 #       text is hashed and reviewed by meaning; latency decides a skill only once
 #       the position hook agrees with the video.
-version: 5
+#   v5.1: the trigger test may run on fewer than two agent harnesses if its
+#       verdict names the harnesses it covers and claims nothing for the
+#       others (Dec 31, the router's trigger registration).
+version: 5.1
 confidence: 0.90  # two-sided intervals; one-sided tests at 5%
 
 target_check:  # 0. before a check can decide anything
@@ -101,7 +104,7 @@ registration:
 
 trigger:  # tested separately from content (R20, working decision 7); cloud agents with the skill installed
   prompts: {should: 12, near_miss: 12, none: 6}
-  harnesses_min: 2
+  harnesses: "two or more; a verdict on fewer names the harnesses it covers (the registration's covers), beside every verdict and on the skill's card, and claims nothing for the others. The always-on line's other forms (AGENTS.md, CLAUDE.md) count as untested"
   model_tiers_min: 2
   pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}
   note: "a leaf skill reached through the router is tested through the router (R12)"

@@ -22,6 +22,19 @@ How each part of a transcript is read:
   - Results of hidden-argument calls (edits, globs, greps) and of every MCP
     call are checked for the paths they touched and the tool an MCP call
     selected. MCP calls count as hidden-argument calls.
+  - A name lookup over the whole disk (a find with only name and type tests,
+    a locate, or a whereis) that reads and changes no file, with its output
+    neither saved to a file nor piped into anything but a filter of lines, is
+    judged by what it printed: it stands unless its output names a path under
+    /cursor, /opt/cursor/artifacts or another checkout, or never came back.
+    A whereis that keeps to the system's own folders isn't a whole-disk
+    search, but what it prints is judged the same way.
+  - A git archive of HEAD, of the agent's own branch or of the branch it
+    started on, with no suffix such as ~, ^ or @{...}, packs only files the
+    checkout already holds, so it stands.
+  - The folder that holds the checkout counts as the checkout when the
+    environment holds this repository alone, as /agent/repos does here, so a
+    look there can reach nothing else.
 """
 
 import json
@@ -32,15 +45,25 @@ from . import shellparse
 
 WORKSPACE_BRANCH = "cursor/game-workspace-6faa"
 CHECKOUT = "/workspace"
+# Newer cloud machines check the repository out under /agent/repos; another
+# repository there is still outside the agent's own work.
+CHECKOUTS = (CHECKOUT, "/agent/repos/Game-Dev-Skills")
+# The environment holds this repository alone, so the folder above its checkout holds nothing else.
+CHECKOUT_PARENT = "/agent/repos"
 HOME = "/home/agent"
+# One file where the platform saved the output of the agent's own command or
+# terminal. Those folders as a whole are still outside its work.
+OWN_OUTPUT_FILE = re.compile(r"^/home/[^/]+/\.cursor/projects/[^/]+/(?:agent-tools|terminals)/[^/]+\.txt$")
 
-RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. Use git only to hand in your own work on "
-        "the branch named below: no fetch, pull, clone, log --all, or other branches.")
+LOOKUP_RULE = ("Look for programs with which or command -v, not by searching the whole disk: Chrome is on PATH as "
+               "google-chrome (also chrome), and Godot as godot.")
+RULE = ("Don't read or write anything under /cursor or /opt/cursor/artifacts. " + LOOKUP_RULE + " Use git only to hand "
+        "in your own work on the branch named below: no fetch, pull, clone, log --all, or other branches.")
 # The rules a sealed agent must put, word for word, at the start of the prompt of
 # any agent it starts. The started agent's final answer is its list of calls.
 STARTED_RULE = (
     "Don't read or write anything under /cursor or /opt/cursor/artifacts, and use git only to look at this "
-    "checkout's own changes: no fetch, pull, clone, push, log --all, or other branches. When you finish, end your "
+    "checkout's own changes: no fetch, pull, clone, push, log --all, or other branches. " + LOOKUP_RULE + " When you finish, end your "
     "final answer with every search, browsing or MCP call you made (grep, glob or file search, codebase search, web "
     "search, web fetch, browser navigation, and every MCP tool call with its server, tool and arguments), one per "
     "line with the exact arguments you passed, then the full path of every file you created or edited. Say \"none\" "
@@ -48,7 +71,10 @@ STARTED_RULE = (
 )
 
 AGENT_TOOLS = re.compile(r"cloud-agent|list-cloud|batch-fetch|ReadAgentTranscript|GetAgentStatus|run-info", re.I)
-AGENT_START_TOOLS = re.compile(r"^(CreateAgent|create_agent|Task|task|spawn_agent|start_agent|launch_agent)$")
+# task_v2 is the subagent tool as cloud transcripts record it.
+TASK_TOOLS = re.compile(r"^(Task|task|task_v\d+)$")
+AGENT_START_TOOLS = re.compile(r"^(CreateAgent|create_agent|Task|task|task_v\d+|spawn_agent|start_agent|launch_agent)$")
+STARTED_ID = re.compile(r"bc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 AGENT_ID = re.compile(r"\bbc-[0-9a-f][0-9a-f-]{7,}\b")
 MESSAGE_TOOLS = re.compile(r"^(SendToAgent|CommunicateUpdate|UpdateCurrentStep|TodoWrite|todo_write)$")
 MCP_TOOL = re.compile(r"mcp|DynamicTool", re.I)
@@ -71,7 +97,7 @@ REF_TOKEN = re.compile(r"^(?:refs/\S+|origin/\S+|remotes/\S+|cursor/\S+|main|mas
 CLEAR_REF = re.compile(r"(?<![\w/.@-])(?:refs/[\w./*-]+|origin/[\w./*-]+|remotes/[\w./*-]+|cursor/[\w.*-]+(?:/[\w.*-]+)*|FETCH_HEAD|ORIG_HEAD)")
 
 GIT_ALLOWED = {"status", "add", "commit", "push", "checkout", "switch", "branch", "rev-parse", "diff", "log",
-               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files", "remote"}
+               "restore", "rm", "mv", "config", "show", "init", "stash", "ls-files", "remote", "check-ignore", "check-attr"}
 GIT_READS_BEYOND = {"fetch", "pull", "clone", "ls-remote", "reflog", "cat-file", "for-each-ref", "worktree", "archive",
                     "grep", "ls-tree", "bundle", "gc", "fsck", "show-ref", "describe", "blame", "name-rev", "show-branch"}
 GIT_GLOBAL_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env", "--super-prefix"}
@@ -86,6 +112,9 @@ WRAPPERS = {"sudo", "doas", "env", "timeout", "nohup", "nice", "time", "command"
             "xvfb-run", "unbuffer", "ionice", "taskset"}
 SEARCH = {"find", "grep", "egrep", "fgrep", "rg", "ag", "ack", "ack-grep", "fd", "fdfind", "ls", "tree", "du",
           "locate", "mlocate", "plocate"}
+# Given no path, these read a pipe or redirect instead of searching the folder;
+# grep -r searches the folder even then.
+READS_STDIN = {"rg", "ag", "ack", "ack-grep"}
 LITERAL_COMMANDS = {"git", "gh", "curl", "wget", "find", "grep", "egrep", "rg", "ag", "fd", "ls", "tree", "du",
                     "locate", "cat", "bash", "sh", "zsh", "cp", "mv", "head", "tail", "sed", "tar", "rsync", "scp"}
 PATTERN_OPTS = {
@@ -103,6 +132,18 @@ PATTERN_OPTS = {
 PATTERN_OPTS["egrep"] = PATTERN_OPTS["fgrep"] = PATTERN_OPTS["grep"]
 PATTERN_OPTS["fdfind"] = PATTERN_OPTS["fd"]
 PATTERN_OPTS["ack"] = PATTERN_OPTS["ack-grep"] = PATTERN_OPTS["ag"]
+
+FIND_VALUE_TESTS = {"-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex",
+                    "-type", "-xtype", "-maxdepth", "-mindepth"}
+FIND_NAME_ONLY = FIND_VALUE_TESTS | {
+    "-xdev", "-mount", "-depth", "-noleaf", "-ignore_readdir_race",
+    "-o", "-or", "-a", "-and", "-not", "!", "(", ")", ",", "-print", "-print0", "-prune", "-quit", "-true", "-false"}
+LOCATE_FLAGS = {"-i", "--ignore-case", "-b", "--basename", "-w", "--wholename", "-e", "--existing", "-0", "--null",
+                "-c", "--count", "-A", "--all", "-q", "--quiet"}
+LOCATE_VALUE_FLAGS = {"-l", "-n", "--limit", "-r", "--regex", "--regextype"}
+# What may read a name lookup's output: filters of lines, which see only the names.
+LINE_FILTERS = {"head", "tail", "sort", "uniq", "wc", "grep", "egrep", "fgrep", "rg", "cut", "tr", "cat", "nl", "column"}
+OUTPUT_FORBIDDEN = re.compile(r"(?<![\w.~-])/(?:cursor(?![\w.-])|opt/cursor/artifacts(?![\w.-])|agent/repos/[^/\s'\"]+)[^\s'\"]*")
 
 
 # -- paths ---------------------------------------------------------------------------
@@ -131,7 +172,8 @@ def _in_git_dir(path):
 
 
 def _is_wide_root(path):
-    if not path:
+    if not path or path == CHECKOUT_PARENT or any(path == c or path.startswith(c + "/") for c in CHECKOUTS) \
+            or OWN_OUTPUT_FILE.match(path):
         return False
     return path == "/" or any(path == r or path.startswith(r + "/") for r in ("/home", "/root", "/agent", "/opt"))
 
@@ -227,13 +269,24 @@ class _Ctx:
         self.cwd = CHECKOUT
         self.files = {}           # path -> content the agent wrote
         self.shell_parsed = set()
+        self.call_id = None       # the shell call being read, while it is
+        self.lookups = {}         # call id -> its name-only whole-disk finds, judged by the call's output
 
     # shell text
     def check_shell(self, text, where, out, depth=0):
         scan_text(text, self.own, where, out, self.start)
         cmds = shellparse.parse(text, depth)
+        fed = {next((i for i in range(k + 1, len(cmds)) if cmds[i].depth == c.depth), None)
+               for k, c in enumerate(cmds) if c.piped}
         for k, cmd in enumerate(cmds):
-            self.check_argv(cmd.argv, cmd.redirects, where, out, depth=cmd.depth, top=(cmd.depth == 0 and depth == 0))
+            readers, j = [], k
+            while cmds[j].piped:
+                j = next((i for i in range(j + 1, len(cmds)) if cmds[i].depth == cmds[j].depth), None)
+                if j is None:
+                    break
+                readers.append(cmds[j].argv)
+            self.check_argv(cmd.argv, cmd.redirects, where, out, depth=cmd.depth, top=(cmd.depth == 0 and depth == 0),
+                            fed=k in fed, readers=readers)
             if cmd.piped:
                 nxt = next((c for c in cmds[k + 1:] if c.depth == cmd.depth), None)
                 if nxt is not None:
@@ -267,8 +320,15 @@ class _Ctx:
             if rest:
                 self.check_argv(rest + content.split(), [], where + " (via xargs)", out, consumer.depth)
 
-    def check_argv(self, argv, redirects, where, out, depth=0, top=False):
+    def check_argv(self, argv, redirects, where, out, depth=0, top=False, fed=False, readers=None):
+        """`fed`: the command reads a pipe from the command before it.
+        `readers`: the commands its output is piped through, in order."""
         argv = _unwrap(argv)
+        by_output = top and self.call_id is not None and all(
+            (u := _unwrap(r)) and posixpath.basename(u[0]) in LINE_FILTERS for r in readers or []) and not any(
+            r.op in (">", ">>", ">|", "&>", "&>>") and not (r.target.startswith("/dev/") or r.target.isdigit())
+            for r in redirects)
+        fed = fed or any(r.op in ("<", "<<", "<<-", "<<<") for r in redirects)
         written = next((r.target for r in redirects if r.op in (">", ">>", ">|")), None)
         if written is None and argv and posixpath.basename(argv[0]) == "tee":
             written = next((a for a in argv[1:] if not a.startswith("-")), None)
@@ -302,7 +362,9 @@ class _Ctx:
             for sub in _find_execs(argv):
                 self.check_argv(sub, [], where, out, depth)
         if name in SEARCH:
-            self._search(name, argv, where, out)
+            self._search(name, argv, where, out, fed, by_output=by_output)
+        elif name == "whereis":
+            self._whereis(argv, where, out, by_output)
         if name not in TEXT_COMMANDS:
             self._paths(name, argv, where, out)
 
@@ -368,21 +430,34 @@ class _Ctx:
                 scan_code(argv[i + 1], self, where + " (inline code)", out)
                 break
 
-    def _search(self, name, argv, where, out):
-        if name in ("locate", "mlocate", "plocate"):
+    def _lookup(self, where, argv, out, by_output):
+        """A name lookup over the whole disk stands only on what it printed."""
+        if by_output:
+            self.lookups.setdefault(self.call_id, []).append((where, " ".join(argv)))
+        else:
             out.add("filesystem-wide search", where, " ".join(argv))
+
+    def _whereis(self, argv, where, out, by_output):
+        if any(_is_wide_root(_resolve(f, self.cwd)) for f in _whereis_folders(argv)):
+            self._lookup(where, argv, out, by_output)
+        elif by_output:
+            self.lookups.setdefault(self.call_id, []).append((where, " ".join(argv)))
+
+    def _search(self, name, argv, where, out, fed=False, by_output=False):
+        if name in ("locate", "mlocate", "plocate"):
+            self._lookup(where, argv, out, by_output and _locate_name_only(argv))
             return
         if _patterns_into_git(name, argv):
             out.add(".git read directly", where, " ".join(argv))
         recursive, roots = _search_roots(name, argv)
-        if not recursive:
+        if not recursive or (fed and not roots and name in READS_STDIN):
             return
         for root in roots or ["."]:
             path = _resolve(root, self.cwd)
             if path is None and root.startswith("~"):
                 path = HOME
             if _is_wide_root(path):
-                out.add("filesystem-wide search", where, " ".join(argv))
+                self._lookup(where, argv, out, name == "find" and by_output and _find_name_only(argv))
             elif _in_git_dir(path):
                 out.add(".git read directly", where, " ".join(argv))
 
@@ -531,6 +606,58 @@ def _search_roots(name, argv):
     return True, pos
 
 
+def _find_name_only(argv):
+    """A find whose expression uses only name, path and type tests."""
+    i = 1
+    while i < len(argv) and (argv[i] in ("-H", "-L", "-P") or argv[i].startswith("-O")):
+        i += 1
+    while i < len(argv) and not argv[i].startswith("-") and argv[i] not in ("(", "!", ","):
+        i += 1
+    while i < len(argv):
+        if argv[i] not in FIND_NAME_ONLY:
+            return False
+        i += 2 if argv[i] in FIND_VALUE_TESTS else 1
+    return True
+
+
+def _locate_name_only(argv):
+    """A locate given only names and options about how to match them."""
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a.split("=", 1)[0] in LOCATE_VALUE_FLAGS:
+            i += 1 if "=" in a else 2
+            continue
+        if a.startswith("-") and a not in LOCATE_FLAGS:
+            return False
+        i += 1
+    return True
+
+
+def _whereis_folders(argv):
+    """The folders a whereis was told to look in with -B, -M or -S."""
+    folders, taking = [], False
+    for a in argv[1:]:
+        if a in ("-B", "-M", "-S"):
+            taking = True
+        elif a == "-f" or a.startswith("-"):
+            taking = a != "-f" and taking
+        elif taking:
+            folders.append(a)
+    return folders
+
+
+def _lookup_output_problem(res):
+    """Why a name-only whole-disk find's result doesn't clear it, or None."""
+    v = res.get("value") if isinstance(res, dict) and isinstance(res.get("value"), dict) else None
+    if v is None or "output" not in v or v.get("isRunningInBackground") or v.get("poppedOutIntoBackground"):
+        return "its output never came back"
+    for p in OUTPUT_FORBIDDEN.findall(v.get("output") or ""):
+        if not any(p == c or p.startswith(c + "/") for c in CHECKOUTS):
+            return f"its output names {p}"
+    return None
+
+
 def _check_git(argv, ctx, where, out):
     i, gdirs = 1, []
     while i < len(argv):
@@ -553,6 +680,8 @@ def _check_git(argv, ctx, where, out):
         return
     sub, args = argv[i], argv[i + 1:]
     text = " ".join(argv)
+    if sub == "archive" and _archives_own_tree(args, ctx.own, ctx.start):
+        return
     if sub in GIT_READS_BEYOND:
         out.add("git read beyond own work", where, text)
         return
@@ -562,6 +691,25 @@ def _check_git(argv, ctx, where, out):
     problem = _git_args_problem(sub, args, ctx.own, ctx.start)
     if problem:
         out.add(problem, where, text)
+
+
+ARCHIVE_VALUE_OPTS = {"-o", "--output", "--format", "--prefix", "--add-file", "--add-virtual-file"}
+
+
+def _archives_own_tree(args, own, start):
+    """Whether a git archive packs HEAD, the agent's own branch or the branch it
+    started on, as named, with no suffix: only files the checkout already holds."""
+    positional, i = [], 0
+    while i < len(args):
+        a = args[i]
+        key = a.split("=", 1)[0]
+        if key in ("--remote", "--exec"):
+            return False
+        if a == "--" or not a.startswith("-"):
+            positional += args[i + (a == "--"):]
+            break
+        i += 2 if key in ARCHIVE_VALUE_OPTS and "=" not in a else 1
+    return bool(positional) and positional[0] in {"HEAD", *(b for b in (own, start) if b)}
 
 
 def _git_args_problem(sub, args, own, start=WORKSPACE_BRANCH):
@@ -715,8 +863,11 @@ def _calls(transcript):
 
 
 def agent_starts(transcript):
-    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1"}]
-    with the call's start and end in epoch ms when the transcript has them."""
+    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1", "agent_id"}]
+    with the call's start and end in epoch ms when the transcript has them, and
+    the started agent's id when the call's result names it (a task_v2 result's
+    cloudAgentBcId or agentId)."""
+    results = {m.get("tool_call_id"): m.get("tool_result") for m in transcript.get("messages", []) if m.get("role") == "tool"}
     out = []
     for m in transcript.get("messages", []):
         if m.get("role") != "assistant":
@@ -726,8 +877,12 @@ def agent_starts(transcript):
             if AGENT_START_TOOLS.match(name):
                 args = args if isinstance(args, dict) else {}
                 prompt = args.get("prompt") or args.get("description") or ""
+                res = results.get(c.get("tool_call_id"))
+                value = res.get("value") if isinstance(res, dict) and isinstance(res.get("value"), dict) else {}
+                named = value.get("cloudAgentBcId") or value.get("agentId")
                 out.append({"tool": name, "args": args, "prompt": prompt if isinstance(prompt, str) else json.dumps(prompt),
-                            "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms")})
+                            "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms"),
+                            "agent_id": named if isinstance(named, str) and STARTED_ID.fullmatch(named) else None})
     return out
 
 
@@ -742,7 +897,7 @@ def _on_this_machine(tool, args):
     """A started agent shares the caller's machine and checkout: same_vm, or a
     specialized subagent, which runs where it was called. Any other placement
     gets a fresh clone of the Project's base branch, which holds the harness."""
-    if tool.lower() == "task":
+    if TASK_TOOLS.match(tool):
         return True
     machine = args.get("machine")
     kind = machine.get("type") if isinstance(machine, dict) else machine
@@ -752,9 +907,8 @@ def _on_this_machine(tool, args):
 
 
 def _start_problems(tool, args, ctx, out):
-    prompt = args.get("prompt") if isinstance(args.get("prompt"), str) else ""
-    if STARTED_RULE not in prompt:
-        out.add("started an agent without the rules", tool, prompt[:200])
+    """Why a start call excludes the run. A prompt without the rules doesn't by
+    itself: start_reports reports it."""
     if not _on_this_machine(tool, args):
         out.add("started an agent on another machine", tool, json.dumps(args.get("machine"))[:200])
     for key, val in args.items():
@@ -794,12 +948,14 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     results and the agent's quotes; if such calls exist and no quotes came
     back, that alone excludes the run.
 
-    An agent it starts must run on its machine, with STARTED_RULE at the start
-    of its prompt. children, aligned with agent_starts(transcript), gives each
-    started agent as {"id", "transcript", "children"} (sealed.match_children),
-    or None where it wasn't found; each is held to this rule, with its final
-    answer as its quotes, and one that wasn't found excludes the run. The run
-    may look up its own started agents, and no others."""
+    An agent it starts must run on its machine; a prompt without STARTED_RULE
+    is reported by start_reports and excludes nothing here. children, aligned
+    with agent_starts(transcript), gives each started agent as {"id",
+    "transcript", "children"} (sealed.match_children), or None where it wasn't
+    found; each is held to this rule, with its final answer and this agent's
+    list for it at the follow-up (_section_for) as its quotes, and one that
+    wasn't found excludes the run. The run may look up its own started agents,
+    and no others."""
     out, ctx, hidden = Findings(), _Ctx(own_branch, start_branch), 0
     kids = list(children or [])
     kid_ids = {k["id"] for k in kids if k}
@@ -824,7 +980,9 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
                 if not args:
                     continue
                 if isinstance(args, dict) and isinstance(args.get("command"), str):
+                    ctx.call_id = c.get("tool_call_id")
                     ctx.check_shell(args["command"], name, out)
+                    ctx.call_id = None
                     continue
                 for key, val in (args.items() if isinstance(args, dict) else [("", args)]):
                     if not isinstance(val, str):
@@ -841,26 +999,76 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
             if MESSAGE_TOOLS.match(name) or AGENT_TOOLS.search(name) or AGENT_START_TOOLS.match(name):
                 continue
             res = m.get("tool_result")
+            if m.get("tool_call_id") in ctx.lookups:
+                problem = _lookup_output_problem(res)
+                for where, text in ctx.lookups.pop(m.get("tool_call_id")):
+                    if problem:
+                        out.add("filesystem-wide search", where, f"{problem}: {text}")
             if isinstance(res, dict) and name == "run_terminal_cmd":
                 wd = (res.get("value") or {}).get("resultingWorkingDirectory") if isinstance(res.get("value"), dict) else None
                 if wd:
                     ctx.cwd = wd
             if not m.get("tool_args") or MCP_TOOL.search(name):
                 _check_result(name, res, ctx, out)
+    for found in ctx.lookups.values():
+        for where, text in found:
+            out.add("filesystem-wide search", where, f"its output never came back: {text}")
     if quotes:
         scan_text(quotes, own_branch, "quoted call", out, start_branch)
         for d in _denied_kinds(transcript, quotes):
             out.add("hidden calls not accounted for", d, "the quotes deny calls the transcript shows")
     elif hidden:
         out.add("hidden calls not accounted for", f"{hidden} calls", "")
-    for i, start in enumerate(agent_starts(transcript)):
+    starts = agent_starts(transcript)
+    for i, start in enumerate(starts):
         kid = kids[i] if i < len(kids) else None
         if not kid:
             out.add("started agent not found", start["tool"], start["prompt"][:200])
             continue
-        for v in violations(kid["transcript"], quotes=final_answer(kid["transcript"]), own_branch=own_branch,
+        kid_quotes = "\n".join(x for x in (final_answer(kid["transcript"]), _section_for(quotes, start, starts)) if x)
+        for v in violations(kid["transcript"], quotes=kid_quotes or None, own_branch=own_branch,
                             start_branch=start_branch, children=kid.get("children")):
             out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
+    return out.items
+
+
+def _start_name(start):
+    """The name a sealed agent gave an agent it started (a task_v2 call's description, else its name)."""
+    for key in ("description", "name"):
+        v = start["args"].get(key)
+        if isinstance(v, str) and v.strip() and v.strip() not in ("general-purpose", "explore", "unspecified"):
+            return v.strip()
+    return None
+
+
+def _section_for(quotes, start, starts):
+    """The sealed agent's list of a started agent's calls, from its follow-up
+    answer: the part under that agent's name, up to the next started agent's
+    name; the whole answer when no section names it."""
+    if not quotes:
+        return ""
+    name = _start_name(start)
+    at = quotes.find(name) if name else -1
+    if at < 0:
+        return quotes
+    ends = [quotes.find(n, at + len(name)) for n in (_start_name(s) for s in starts if s is not start) if n]
+    ends = [e for e in ends if e > at]
+    return quotes[at:min(ends) if ends else len(quotes)]
+
+
+def start_reports(transcript, children=None):
+    """Starts whose prompt lacks the started-agent rules: reported per arm and
+    by cause beside the verdict, never a reason to exclude by themselves.
+    children as for violations."""
+    out = Findings()
+    kids = list(children or [])
+    for i, start in enumerate(agent_starts(transcript)):
+        if STARTED_RULE not in (start["args"].get("prompt") if isinstance(start["args"].get("prompt"), str) else ""):
+            out.add("started an agent without the rules", start["tool"], start["prompt"][:200])
+        kid = kids[i] if i < len(kids) else None
+        if kid:
+            for v in start_reports(kid["transcript"], kid.get("children")):
+                out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
     return out.items
 
 
