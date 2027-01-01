@@ -202,6 +202,8 @@ v4's verdicts are in [`results/router-trigger-v4/`](results/router-trigger-v4/RE
 
 v5 (`experiments/router-trigger-v5.yaml`) repeats v4 on 90 new blind requests, with the router's rewritten line about pause-when-away. Its exclusion rule also lets `git merge-base` and `git tag` listings of the checkout's own commits through, on the terms `git ls-tree` got. Its results are in [`results/router-trigger-v5/`](results/router-trigger-v5/README.md). The router's trigger gets no verdict, because a scorer fault decides it: one run's only call naming a skill didn't read it. pause-when-away's trigger passes, and playtest's fails on grok-4.7's near misses. v4 and v5 aren't pooled.
 
+v6 (`experiments/router-trigger-v6.yaml`) is prepared but not registered. It repeats all three runs with the router at PR #5's 6e31bfb, under the reviewer's definitions after v5: a skill counts only when the router was opened before it, a call that only names a skill's path opens nothing, and reads outside the router are listed beside the verdicts. Each run and model gets 12 game requests, 24 near misses and 6 unrelated requests. The exclusion rule adds v5's five candidates, and decided runs are stopped within 60 seconds. It waits for batch 1's verdicts and the reviewer's check.
+
 ```python
 from harness import trigger_cloud as tc   # from evals/
 SPEC = "experiments/router-trigger-v3.yaml"

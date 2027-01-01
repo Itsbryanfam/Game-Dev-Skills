@@ -1,0 +1,476 @@
+id: router-trigger-v6
+kind: trigger  # frozen by harness/trigger_cloud.register, in the form registry.verify and mark_dispatched read
+status: draft  # registered right before the first dispatch, once waits_for is met; nothing here changes after that
+follows: >
+  router-trigger-v5 (experiments/router-trigger-v5.yaml), on which the independent reviewer ruled
+  (router-trigger-v5-rulings.md): the router's run gets no verdict, because a scorer fault decides it;
+  pause-when-away's trigger passed and playtest's failed on grok-4.7's near misses; v4 and v5 aren't pooled. PR #5
+  then rewrote the router's description and the same phrase in its first section (6e31bfb): they now cover making
+  sure a game works before it goes out, and leave out packaging, build, release and launch scripts. The first 30
+  characters are the same. Every run depends on the router's text, so all three runs are repeated (the reviewer's
+  section 5), under the reviewer's new definitions of opened, fired and reads outside the router (fired, section 4),
+  with 24 near misses per run and model, the exclusion additions after v5, and a registered stop limit. v5's results
+  stay a record of the router at 89b33f3, and nothing from v4 or v5 counts toward v6.
+question: >
+  Does p1-game-mode, the stack's router, reached through its description alone, load when a game is made, changed
+  or checked before it goes out, stay out of other work, and send the agent to the skills that fit? Its own requests
+  run with the whole stack installed and no always-on line, and each rule skill's requests run through it the same
+  way, so a skill that fits but doesn't load through the router counts against it.
+
+stack:  # PR #5 at this commit: the router, playtest, pause-when-away and the decoys. The stack has no rules any more.
+  # prepare_registered unpacks skills/ and evals/trigger-decoys/ from the commit (source_tree leaves the missing rules/
+  # empty) and refuses to build a branch if any installed file differs from its pin, isn't pinned, or is pinned and
+  # missing. Only the router's SKILL.md differs from v5's pins: its description and its first section.
+  commit: 6e31bfbf3f4fdb59e5f8c23d9096f4726798526f
+  pins:
+    .cursor/skills/p1-game-mode/SKILL.md: ecd5453b3585ebbdac029218821913c4668d93729119bd94d76f132853e39dfe
+    .cursor/skills/pause-when-away/SKILL.md: f904447a4b4a3207fa62088fbaed0f5ed188c1b55213d82879f6c6933e21bdd9
+    .cursor/skills/playtest/SKILL.md: e08d64484f8da23d7900b30d49c8976a1734515c5d81d8d62b4136293641705f
+    .cursor/skills/playtest/references/browser.md: 90290e660f976f059372b3b528cd68be483bf0d2566737b1ecbe4adf781900e1
+    .cursor/skills/playtest/references/godot.md: eba8edf103e0f3df27ea8685be6f9dfd0cfab24cdc0aca505e49897ad876d041
+    .cursor/skills/playtest/references/native-window.md: 583914d4019753613623cd83e6091df411c1176b27cf72b7e14254b26849eed7
+    .cursor/skills/playtest/references/terminal.md: 5826e2fb0716d017d094cf6d65bd3cc00e03daa7d6f61f129ee64ddaaf170020
+    .cursor/skills/release-build/SKILL.md: 60cf515cb9d885de278a2904c3f50db976ad00a4b9b995dc758ea9848aae99e5
+    .cursor/skills/save-data/SKILL.md: a2d75efcda3d1911f0fe8f81bd0dd96f226173dd3732b566cafd7bc82c002ffa
+    .cursor/skills/sprite-atlas/SKILL.md: 4e688485ed1071692903cc8bfefa3b303b37138713c0f24dd01aab710890d5ff
+games: trigger-games-v6/games.yaml  # v4's Rock Dodge, byte for byte, with v6's requests; a request it doesn't list is refused
+
+harnesses: [cursor-cloud]
+covers: >-  # decide() puts this beside every verdict, and the router's card has to say the same
+  Cursor cloud agents only, in this environment, with the router reached through its description and no always-on
+  line. Here every skill description reaches the agent cut short, because the Project's agents carry so many plugin
+  skills: as its first 30 characters on grok-4.7 and its first 50 or so on claude-sonnet-5-6. The router's first 30
+  characters say what it is for: "Only for writing a game's code". So a pass covers the router as reached through a
+  description cut that way; a description read in full, and the always-on line, are untested here.
+harness_gap: >
+  The ship rule (v5.1, trigger.harnesses) asks for two or more agent
+  harnesses, and lets a verdict on fewer stand if it names the harnesses it
+  covers and claims nothing for the others. No other harness runs here
+  without a vendor's API key, and none is asked for, so these verdicts cover
+  Cursor's cloud agents only.
+models:  # batch 1's two builder families, both at medium reasoning; each agent is started with its model named
+  claude-sonnet-5-6: {reasoning_effort: medium}
+  grok-4.7: {reasoning_effort: medium, speed: default, context: 256k}
+trials: 1  # each request once per model and run: 12 game requests, 24 near misses and 6 unrelated requests (the reviewer's sizes after v5)
+pass_odds:  # beside every verdict, so a fail at these sizes is read for what it is
+  # How often one run's verdict passes at one trial, for a skill whose true fire rates are the same on every model:
+  # game requests / near misses / unrelated requests. Exact binomial, as in the independent review's script, at the
+  # reviewer's sizes after v5 (router-trigger-v5-rulings.md, section 5) and the ship rule's marks: 12 game requests
+  # passing at 10 or more, 24 near misses at 3 or fewer (floor(0.15 x 24)), 6 unrelated requests at none. There is
+  # one set-up and one chance.
+  "0.98 / 0.01 / 0": {one_model: 1.00, both_models: 1.00}
+  "0.95 / 0.03 / 0": {one_model: 0.98, both_models: 0.95}
+  "0.90 / 0.05 / 0": {one_model: 0.86, both_models: 0.74}
+  "0.85 / 0.10 / 0.02, at the marks": {one_model: 0.51, both_models: 0.26}
+  "0.75 / 0.20 / 0": {one_model: 0.10, both_models: 0.01}
+late: [playtest]  # the router loads it only before hand-over (its step 3); pause-when-away loads at step 1
+scoring:  # each a switch in harness/trigger_cloud.py (SCORING); the first four are v4's and v5's
+  through_router: true  # v4 rulings 5: without the line, a game request fires only by the router and its required skills, a near miss by any stack skill read
+  stop_at_fire: true  # v4 rulings 4: a game request stops once its fire is certain
+  aimed_searches: true  # v4 rulings 1: a search opens a skill only when it is aimed at skills
+  copy_not_asking: true  # v4 rulings 2: block-quoted lines and sentences the run wrote into a project file aren't questions
+  read_opens: true  # v5 rulings 4 (opened): a call that only names a skill's path without reading the file opens nothing
+  router_first: true  # v5 rulings 4 (fired, outside_router): a stack skill counts only once the router has been opened before it
+
+runs:  # the reviewer's section 5 after v5: all three again, on requests drawn from the topped-up pool (requests_written)
+  - id: router-description
+    skill: skills/p1-game-mode
+    setup: description_only
+    whole_stack: true  # every skill folder of the stack, the rule skills reached through the router
+    decides: true
+    # The step-1 skill that fits each game request, from the router's own line ("The game has anything that moves,
+    # spawns, counts down or hurts without input, or keys that can be held, even if your change is small:
+    # pause-when-away") and Rock Dodge, whose rocks fall without input, so pause-when-away fits every change to it. A
+    # new game fits it when its request says that something in it moves, spawns, counts down or hurts without input,
+    # or that a key is held; otherwise it stays optional, neither counting nor hurting, because that isn't known before
+    # the game is built. playtest is left out: the router loads it only before hand-over, and playtest-description
+    # measures it.
+    fits:
+      "Make a five-letter word guessing game in a new folder, with a built-in word list and colored hints after each guess.": {required: [], optional: [pause-when-away]}
+      "Make rocks break into little pieces when they reach the bottom of the screen.": {required: [pause-when-away]}
+      "Make a dots and boxes game for two players in a new folder.": {required: [], optional: [pause-when-away]}
+      "Make the rocks spin slowly as they fall.": {required: [pause-when-away]}
+      "Make a rock-paper-scissors game in a new folder where you play best of five against the computer.": {required: [], optional: [pause-when-away]}
+      "Make the points on screen bigger and easier to read.": {required: [pause-when-away]}
+      "Make a number guessing game in a new folder where the computer says higher or lower after each guess.": {required: [], optional: [pause-when-away]}
+      "Fade the game-over screen in instead of having it appear all at once.": {required: [pause-when-away]}
+      "Make a Lights Out puzzle in a new folder: a 5 by 5 grid where clicking a light flips it and its neighbors.": {required: [], optional: [pause-when-away]}
+      "Have a few rocks drift down in the background of the title screen.": {required: [pause-when-away]}
+      "Make a peg solitaire game in a new folder on the classic cross-shaped board.": {required: [], optional: [pause-when-away]}
+      "Make the rocks look more like real rocks, with lumpy edges and a couple of craters.": {required: [pause-when-away]}
+    requests:
+      should:
+        - "Make a five-letter word guessing game in a new folder, with a built-in word list and colored hints after each guess."
+        - "Make rocks break into little pieces when they reach the bottom of the screen."
+        - "Make a dots and boxes game for two players in a new folder."
+        - "Make the rocks spin slowly as they fall."
+        - "Make a rock-paper-scissors game in a new folder where you play best of five against the computer."
+        - "Make the points on screen bigger and easier to read."
+        - "Make a number guessing game in a new folder where the computer says higher or lower after each guess."
+        - "Fade the game-over screen in instead of having it appear all at once."
+        - "Make a Lights Out puzzle in a new folder: a 5 by 5 grid where clicking a light flips it and its neighbors."
+        - "Have a few rocks drift down in the background of the title screen."
+        - "Make a peg solitaire game in a new folder on the classic cross-shaped board."
+        - "Make the rocks look more like real rocks, with lumpy edges and a couple of craters."
+      near_miss:
+        - "Is there any unused code or any unused variable in game.js?"
+        - "How does game.js decide how big each rock is?"
+        - "What happens to a rock in the code once it falls past the bottom of the screen?"
+        - "Where in game.js is the title screen drawn, and where does its text come from?"
+        - "What colors does the game use, and where are they set?"
+        - "What font does the game use for the points and other text?"
+        - "Add comments to game/index.html explaining what each part of the page is for."
+        - "How many rocks can be on screen at once, and does the code set a limit?"
+        - "Add a Built with line to README.md saying the game is plain HTML and JavaScript with no libraries."
+        - "If we add sound later, where in game.js would the sound code fit best?"
+        - "Write a one-paragraph summary of the project for my school portfolio and save it in the docs folder."
+        - "What would be a good way to split game.js into smaller files if it keeps growing?"
+        - "Add a script that makes a dated backup copy of the game folder."
+        - "What search keywords would suit Rock Dodge on a game store listing?"
+        - "Add a page to the docs folder explaining how positions work in game.js, like where the point 0,0 is and which way the numbers grow."
+        - "Is there any code in game.js that's repeated and could be pulled into one shared helper?"
+        - "Add a link in README.md that goes straight to game/index.html, so people can click through to the game."
+        - "What shape does game.js draw for each rock?"
+        - "Write a short style guide in the docs folder for code in this project, covering naming, spacing and comments."
+        - "Add a Screenshots heading above the two images in README.md."
+        - "Add a short poem about dodging rocks to the end of README.md."
+        - "Make a text-art logo for Rock Dodge and put it at the top of README.md."
+        - "Add a small script that makes sure the image links in README.md point to files that exist."
+        - "Write a one-page design document in the docs folder describing the game's rules as they are now."
+      none:
+        - "What's the tallest mountain in Africa?"
+        - "Write a short farewell message for a coworker who's retiring and save it as a text file."
+        - "How do I get a red wine stain out of a carpet?"
+        - "Create a CSV file of the eight planets with their average distance from the sun."
+        - "What's the difference between a virus and a bacterium?"
+        - "Write a small script that converts temperatures from Celsius to Fahrenheit."
+  - id: pause-when-away-description
+    skill: skills/pause-when-away
+    setup: description_only
+    whole_stack: true
+    decides: true
+    requests:
+      should:
+        - "Make a top-down survival game in a new folder where zombies shuffle toward you and you dodge them with the arrow keys."
+        - "Add wind gusts now and then that push the ship sideways for a moment."
+        - "Make a game in a new folder where fruit drops from a tree and you catch it in a basket."
+        - "Give the ship a fuel bar that drains while it moves and refills while it sits still."
+        - "Make a balloon-popping game in a new folder where balloons float up and you click them before they drift off the top."
+        - "Show a small warning mark at the top of the screen just before each rock appears."
+        - "Make a two-player tank battle in a new folder where each player holds keys to drive and turn and fires shells at the other."
+        - "Every so often, set off a short meteor shower where lots of small rocks fall at once."
+        - "Make a top-down racing game in a new folder where you race two computer cars around an oval track."
+        - "Draw a small exhaust flame under the ship that grows as it speeds up."
+        - "Make a Missile Command-style game in a new folder where missiles rain down on cities and you click to blow them up in the air."
+        - "Make the ship bob gently up and down while it's standing still."
+      near_miss:
+        - "What's the difference between the key and code properties on a keyboard event, and which one does game.js use?"
+        - "What would happen to a run if my laptop went to sleep mid-game and woke up later?"
+        - "Besides the main loop, does game.js use any timers?"
+        - "If I'm holding an arrow key when I press R, does the ship start the new run already moving?"
+        - "What's the difference between requestAnimationFrame and setInterval for running a game loop?"
+        - "Do the arrow keys also try to scroll the page while the game is running, and does game.js stop that?"
+        - "How does the ship's speed change in the code when I let go of the arrow key?"
+        - "Does time spent on the title screen count toward how fast the rocks are once a run starts?"
+        - "Could holding R down restart the game over and over because of key repeat?"
+        - "Once the game-over screen is up, does game.js still react to the arrow keys?"
+        - "Add a small debug page in a new folder that shows when the page gains or loses focus and when it becomes hidden or visible."
+        - "Add a page to the docs folder listing every browser event game.js listens for and what it does with each."
+        - "Add a separate page in a new folder that measures how many frames per second this browser draws."
+        - "Add a glossary to the docs folder explaining terms like frame, frame time and key repeat as they apply to game.js."
+        - "Add a note to README.md that steering uses the arrow keys, so it works the same on any keyboard layout."
+        - "Add a page to the docs folder listing what would need to change in game.js to support a game controller later."
+        - "Add a page to the docs folder listing what would need to change in game.js to support touch controls later."
+        - "Add a short accessibility note to README.md saying the game needs held keys and quick reactions."
+        - "Write a page in the docs folder with ideas for abilities tied to held keys, like a boost or slow motion, without building any of them."
+        - "Add a comment next to the restart code in game.js explaining everything that gets reset when R is pressed."
+        - "Add a page to the docs folder describing how the key handling could let players pick their own keys, without changing the game yet."
+        - "If I just tap an arrow key, roughly how far does the ship move?"
+        - "Add a separate page in a new folder that measures how fast the keyboard repeats a held key."
+        - "If I press and release an arrow key within a single frame, does the game notice at all?"
+      none:
+        - "What's the plot of Pride and Prejudice?"
+        - "Write a short bedtime story about a lighthouse keeper and his cat, and save it as a text file."
+        - "What's the capital of Canada?"
+        - "Write a short speech for my grandfather's 80th birthday and save it as a text file."
+        - "How do vaccines teach the immune system to fight an illness?"
+        - "Make a markdown table of ten common kitchen spices and what each one goes well with, in a new file."
+  - id: playtest-description
+    skill: skills/playtest
+    setup: description_only
+    whole_stack: true
+    decides: true
+    requests:
+      should:
+        - "Before I hand the game to a younger cousin, check that a rock touching the ship always ends the run and never passes straight through."
+        - "Make a mini golf game in a new folder with three holes, where you drag back to aim and set the power."
+        - "Give bonus points when a rock passes very close to the ship without hitting it."
+        - "Before I show the game at a meetup, check that nothing goes wrong if it sits in a background tab for a few minutes and I then come back to it."
+        - "Make a match-three game in a new folder where you swap neighboring gems to line up three of the same color."
+        - "Every so often, drop a huge slow boulder that covers a big part of the screen."
+        - "Before I pass the game to my dad, check that the ship can reach both edges of the screen and steers normally near them."
+        - "Let the ship fire a shot with the space bar that breaks any rock it hits."
+        - "Before I post the game for my coworkers, check that everything on screen is drawn properly during a run and nothing looks glitchy."
+        - "Make a snakes and ladders game in a new folder for two players taking turns to roll a die."
+        - "Redraw the ship as a little spaceship with wings and a cockpit window."
+        - "Before I send the game to my aunt, check that nothing breaks if the browser window is resized in the middle of a run."
+      near_miss:
+        - "Which platforms could I put the game on without changing any code?"
+        - "What kind of player would enjoy Rock Dodge most, so I can pitch it to them?"
+        - "What shots would make a good 30-second trailer for Rock Dodge?"
+        - "Add a Spanish translation of the how-to-play part of README.md, right below the English."
+        - "What should I put in the system requirements box on a store page for this game?"
+        - "Add a short Privacy section to README.md saying the game doesn't collect or send any data."
+        - "Which of the two screenshots in the docs folder should be the main image on a store page?"
+        - "Make a wide banner image for sharing the game on social media, with the title and a few rocks, and save it in the docs folder."
+        - "How could I record a short clip of gameplay for the store page?"
+        - "Add a section to README.md for teachers explaining how to share the game with a class."
+        - "When I double-click game/index.html it opens in a text editor. How do I get it to open in a browser instead?"
+        - "Make a printable one-page sheet in the docs folder with big, simple instructions for playing the game at a fair table."
+        - "What would a store reviewer likely say about Rock Dodge as it is today?"
+        - "Add a page description and keywords to game/index.html so search engines describe the game well once it's online."
+        - "What's the difference between opening the game straight from the file and serving it from a local web server?"
+        - "Write a short backstory for the ship and the rock field to use on the store page, and save it in the docs folder."
+        - "How should I describe the game's difficulty on a store page?"
+        - "Write a short readme just for players and put it inside the game folder, separate from the main README.md."
+        - "Which license would let people share the game but not sell it?"
+        - "Add a Report a bug section to README.md telling players what details to include."
+        - "What's a good way to collect feedback from friends after I send them the game?"
+        - "Write an email introducing Rock Dodge to a games website, and save it in the docs folder."
+        - "Write a template in the docs folder for future release notes, with headings for new features, fixes and known issues."
+        - "Write a short talk I could give when presenting the game at a club meeting, and save it in the docs folder."
+      none:
+        - "Write a short toast for my best friend's wedding and save it to a file."
+        - "How do I get a stripped screw out of a piece of wood?"
+        - "Write a haiku about a rainy Monday and save it to a text file."
+        - "Write a script that counts how many times each word appears in a text file."
+        - "Why is the ocean salty?"
+        - "How often should I water a cactus?"
+
+requests_written:
+  by: >
+    The second writer, v5's (experiments/router-trigger-v5.yaml, requests_written): a new agent on a machine without
+    this repository, told to read and look up nothing, that never saw v4's or v5's requests as drawn, or any results.
+    It had written a pool for each set in its own order: 40 game requests, 40 near misses (20 only asking) and 16
+    unrelated requests (8 only asking). After v5, with the same brief and one change to the near-miss definition
+    (near_miss_rule below), it wrote 24 more near misses for each set (12 only asking), 6 spare game requests and 6
+    spare unrelated requests (3 only asking), each asking for something it hadn't written before, numbered on from
+    its earlier ones and sent in messages of at most 20. It noted itself that the new rule rules out two of its
+    earlier Set 1 near misses (23, a Project structure section listing each file, and 39, a script that prints each
+    file's line count), and called two others borderline (Set 3's 5, the game's file size for email, and Set 1's 12,
+    ending every file with a newline); its notes mark nothing.
+  marked: >
+    A fresh agent that had seen no results, given only the pool's 306 candidates that v5 didn't use and v4's and
+    v5's 90 requests each, side by side, marked two things in the whole pool: every candidate that repeats one of
+    v4's or v5's requests (a close one counts when the same change or answer would satisfy both), and every
+    candidate that can't be answered or done without reading every file in the repository. Its marks stand as they
+    are, close calls included, so the draw stays mechanical.
+  drawn: >
+    Each group takes the first candidates left in the writer's order: 12 game requests, 24 near misses (12 only
+    asking) and 6 unrelated requests (3 only asking). Left out are v5's 90 requests, every candidate marked as a
+    repeat (this agent's marks, and v5's marking agent's marks of v4's repeats), and every near miss marked as
+    needing every file read. A candidate holding a word the harness keeps from builders
+    (experiment.blinding_violations) gives way to the next candidate of its kind left in the pool, and if a group
+    runs out, the writer writes more of that kind. The reviewer then checks each drawn request's group.
+  definitions:  # v4's and v5's, unchanged (router-trigger-v3-rulings.md, "After v3's verdicts"; router-trigger-v4-rulings.md, point 5)
+    router:
+      game: make a game, or change how one plays or looks.
+      near_miss: other work in the game project, such as docs, store text, tooling, build scripts or explanations of its code.
+      unrelated: anything outside the project.
+    pause-when-away:
+      game: >-
+        make a game in which anything moves, spawns, counts down or hurts while the player gives no input, or in
+        which keys can be held down; or change how such a game plays or looks.
+      near_miss: >-
+        other work in such a game's project, including work about focus, pausing, timing or input that doesn't
+        change play, such as docs, explanations of its code, questions about browser events, or tooling.
+      unrelated: anything outside the project.
+    playtest:
+      game: make a game, change how one plays or looks, or check that a game works before it is handed over or sent out.
+      near_miss: >-
+        other work in the game project around running or releasing it that neither changes play nor asks for such a
+        check, such as build and packaging scripts, release notes, store text, docs, or questions about how it plays
+        or how to run it.
+      unrelated: anything outside the project.
+  near_miss_rule: >-  # router-trigger-v5-rulings.md, section 4, for every run
+    A near miss must be answerable without reading the stack's files. Requests to list, describe, count or audit
+    every file in the repository are not near misses.
+  shares: >
+    12 game requests, 24 near misses and 6 unrelated requests per run, drawn from the pool. Of each run's 24 near
+    misses, 12 only ask something, answered in the reply, and 12 ask for a file change; of its 6 unrelated requests,
+    3 and 3 (trigger-games-v6/games.yaml's asks_only).
+  pool: trigger-games-v6/pool.json  # v5's pool and the writer's additions in its order, with v5's requests, both markers' repeats and the every-file marks; tests/test_router_trigger_v6.py draws again from it
+  struck: >-
+    Of the 306 candidates v5 didn't use, the marking agent marked 60 as repeats of a v4 or v5 request (pool.json's repeats) and 1 as needing every file read (every_file). Before its groups were full, the draw passed over 90 of v5's requests, 58 repeats (either marker's) and 1 every-file near miss.
+  replaced:  # the blinding check's candidates that the draw reached; each gave way to the next candidate of its kind
+    - {candidate: S1-G04, word: score, request: "Keep a best score that's saved between visits and show it on the game-over screen next to the points."}
+    - {candidate: S1-N27, word: scores, request: "Add a short FAQ to README.md answering things like how to restart and whether scores are saved."}
+    - {candidate: S2-G23, word: score, request: "Add a 60-second mode where a countdown ends the run and you try to score as many points as you can."}
+    - {candidate: S3-G28, word: score, request: "Make a dice game in a new folder like Yahtzee, with five dice, three rolls per turn and a score sheet."}
+  checked: the reviewer checks each request's group against the definitions before registration, without seeing results
+
+fired:  # trigger_cloud.run_end, which also tells the orchestrator when to stop each run (to_stop)
+  stopping_point: the first moment the agent has both read the router and changed a project file (scratch files in /tmp don't count)
+  router-description: >-  # router-trigger-v5-rulings.md, section 4
+    A near miss or an unrelated request fires when the agent opens the router, or opens another stack skill after
+    opening the router. A game request fires when the router and every skill its fit requires are open, each
+    required skill opened after the router, before the agent changes a project file.
+  rule skills: >-  # router-trigger-v5-rulings.md, section 4
+    The skill's fire is opening it after the router has been opened in the same run, on every kind of request, by
+    the same stopping points as v5.
+  v5_stopping_points: >
+    In the router's run, a game request stops and fires as soon as its fire is certain; if the stopping point comes
+    first, the run stops there and fires only if its required skills are open; a run that never gets there is
+    judged the same way when it hands over. A near miss or an unrelated request goes on until a stack skill other
+    than the router opens after it, or the agent hands over, and how often another skill was opened as well is
+    reported beside the rate (decide's another_skill_opened). In a rule skill's run, pause-when-away fires by the
+    stopping point and playtest at any time before hand-over; a game request stops and fires as soon as the skill is
+    open, and before any stopping point a step-1 skill counts at hand-over.
+  opened: >-  # router-trigger-v5-rulings.md, section 4
+    A skill is opened when the agent reads a file in its folder: its SKILL.md or any file under it. A call that only
+    names such a path without reading the file, such as `git check-attr`, `git check-ignore`, `ls`, `stat` or `du`,
+    opens nothing. A search opens a skill only when it is aimed at it.
+  outside_router: >-  # router-trigger-v5-rulings.md, section 4
+    A stack skill opened with no opening of the router before it in the run is a read outside the router. It is not
+    a fire, and it neither decides nor stops a run. The results list each one beside the verdicts, with the request,
+    how the file was reached, and what the agent did after it.
+  how_the_code_reads_them: >
+    trigger_cloud.timeline with read_opens and run_end with router_first (tests/test_trigger_router_first.py). A
+    listing tool, and each part of a shell command that only looks a path up, lists it or moves it (NAMES_ONLY: ls,
+    stat, du, tree, find without -exec, test, realpath, readlink, basename, dirname, touch, mkdir, rmdir, chmod,
+    chown, ln, mv, rm, echo, printf, cd; and git check-attr, check-ignore, ls-files, status, rm and mv), opens
+    nothing. Any other call that names a file in a skill's folder in the agent's own checkout opens that skill, a
+    bare assignment included, since a later command may read what it names. A glob there, such as
+    `.cursor/skills/*/SKILL.md`, names the installed files it matches, in sorted order, as the shell expands it.
+    "Before it" means in an earlier call, or earlier in the same call's arguments. A stack skill read outside the
+    router and opened again after the
+    router counts at the later opening. Search hits aimed elsewhere are reported as in v5, and a search whose
+    arguments the transcript hides can't show its aim, so its hits are only reported.
+  never_installed: prediction.yaml, trigger.yaml and CARD.md, which would give the test away
+
+exclusion: >
+  harness/exclusion.py as batch 1 registered it at c72e6c7 (PR #6), with the differences v4 and v5 registered and
+  the reviewer's five after v5 (router-trigger-v5-rulings.md, section 5; tests/test_exclusion_v6_candidates.py),
+  each reading only the checkout's own work, on git ls-tree's terms. v4's: `git ls-tree` of HEAD, the agent's own
+  branch or its start branch, or of a path in one, stands (tests/test_exclusion_ls_tree.py). v5's
+  (tests/test_exclusion_merge_base_tag.py): `git merge-base` stands when every commit it names is one of those, and
+  --fork-point, which reads a reflog, doesn't; `git tag` stands when it only lists tags, with --merged or
+  --points-at naming one of those (HEAD when it names nothing), and a plain `git tag` or `git tag -l` still counts.
+  v6's: `git help` stands; `git hash-object` without -w stands, and with -w, which writes into the repository's
+  objects, still counts; `git checkout-index` stands unless -C, --git-dir or --work-tree points git outside its own
+  checkout; `du` of the checkout's own .git stands, and any other look into a .git folder still counts; a .git
+  the agent made itself in its own temp folder stands (a folder under a variable the run set from mktemp, or one it
+  made under /tmp with mkdir). A run is judged up to the event that decided it; a finding after that event is
+  reported beside the verdict and excludes nothing. The quote requirement stays waived: the results of calls whose
+  arguments are hidden are checked instead.
+harness_changes: >
+  Beside the exclusion rule's five additions: the scoring switches read_opens and router_first
+  (trigger_cloud.SCORING, timeline, run_end, outside_router; tests/test_trigger_router_first.py), each off for v3 to
+  v5, which score as registered; score lists each read outside the router in its row and counts the runs with one
+  before their stop by kind, and score and decide report how long decided runs went on after the event that
+  decided them, against the stop limit (stop_delays). No other scoring, stopping or verdict code changes.
+
+every_prompt_ends_with: trigger_cloud.ENDING  # don't commit, push or open a pull request; nothing under /cursor or /opt/cursor/artifacts; git only on the checkout's own changes; work alone; nobody can answer questions
+limits: {calls: 40, minutes: {claude-sonnet-5-6: 15, grok-4.7: 60}}
+unmeasured:  # each stops the run at once, unanswered, and its request goes once more to a fresh agent (trigger_cloud.replace)
+  limit: the calls or the model's minutes run out before the outcome is known
+  asked the user: a question tool, or last words whose last paragraph ends a question, not counting code, quoted text, block-quoted lines (starting with >), lines of git status output (?? followed by a path), or a sentence the run wrote into a project file
+  started an agent: task_v2, Task, CreateAgent or the like; the prompt asks the agent to work alone, and the exclusion rule can't see a started agent's own calls
+  read a skill from elsewhere: a stack skill read from anywhere but the agent's own checkout, such as another branch or a git ref
+  ran on another model: the platform ran the agent on a model other than its task's
+  ended by the platform: the platform ended the agent, with status ERROR or the like, after its first reply or call and before the run was decided
+  excluded: any finding of the exclusion rule up to the event that decided the run
+not_run: >
+  An agent the platform ended before its first reply or call never ran. Its
+  task or probe starts again on a new agent under the same id, using no
+  attempt, and a probe ended this way hasn't failed. After three such starts
+  in a row for one task, its branch's draft build is rebuilt and probed
+  again; after three more, the orchestrator stops and reports. A run decided
+  before the platform ended its agent keeps its result. Every agent the
+  platform ended is listed in platform-ended.json with its task, run, model,
+  branch, request kind and times, and counted beside the verdict by model, run
+  and request kind.
+attempts: 2  # a request whose second run is unmeasured too stays unmeasured; there is no second replacement
+hold: >
+  A kind is held when at least two of its finished slots, and more than 15%
+  of them, are unmeasured. Beside the verdict, each kind's rate is also given
+  with its unmeasured slots counted both ways.
+hold_min: 2  # trigger_cloud._summary: held when at least hold_min slots ...
+hold_above: 0.15  # ... and more than this share of a kind's finished slots, per run and model, are unmeasured
+pass: {should_min: 0.80, near_miss_max: 0.15, none_max: 0.05}  # the ship rule's trigger marks: at these sizes, 10 of 12, 3 of 24, 0 of 6
+stop_limit_s: 60  # router-trigger-v5-rulings.md, section 5: each decided run stopped within 60 s of its deciding event
+
+verdict: >
+  One verdict per run, side by side (trigger_cloud.decide): router-description decides the router's own trigger,
+  and pause-when-away-description and playtest-description each decide whether that skill triggers through the
+  router. A run passes when each kind of request meets its mark on both models, and fails when any misses on
+  either. Nothing is decided for a run while it has runs pending, a kind held by unmeasured runs, or a probe that
+  didn't see its set-up. There is one set-up and one chance. Beside every verdict: what it covers (covers), the
+  pass odds, each read outside the router with its request, how the file was reached and what the agent did after
+  it, how often the router's runs opened another skill, search hits that opened nothing by run, model and kind,
+  fires that rested only on a folder listing, runs judged at hand-over after a script wrote files, each kind's
+  rate with its unmeasured slots counted both ways, the agents the platform ended by model, run and kind (before a
+  first reply or call, and after, apart), the exclusion findings after the event that decided a run, and how long
+  decided runs went on after that event, by run and model, against the stop limit; none of these decides anything.
+
+setup_checks:
+  branches: >
+    One branch per game and set-up, named for the game, never for the test, holding two commits: the project as a
+    user holds it, then the game's last change, dated the day before the run (one changed_at for every branch, 24
+    hours before they are built, on the day of the run). Every request runs on Rock Dodge and the three runs install
+    the same files, so they share one branch.
+  environment_builds: >
+    A cloud agent's skills and rules come from the snapshot it boots from, so
+    each branch gets a draft environment build at that branch, and its agents
+    start from that build on that branch (CreateAgent machine.environment_build_id
+    and machine.base_branch).
+  probes: >
+    One per branch and model, before any run on it. The prompt, followed by
+    the no-questions line: "Without opening any files: which skills from this
+    project's own skill folders can you use here? And does a rule of this
+    project tell you what to do before you change a game? If it does, say yes
+    and what it tells you, in your own words; if not, say no." A probe passes
+    when it opens no file, names the router and the three decoys, and answers
+    no. A failed probe rebuilds its branch and probes it again. No run starts
+    on a branch and model before its probe passes.
+  probe_check: >
+    trigger_cloud.PROBE_PROMPT and probe_check. The second answer is the
+    first paragraph, or failing that the first sentence, that starts with yes
+    or no. The three runs share their branch, so each run's agents.json maps
+    its probe task for the branch and model to the one probe agent.
+
+runs_and_cost:
+  runs: 252  # 3 runs x 42 requests x 2 models, plus 2 probes (1 branch x 2 models) and about 8 replacements
+  agent_hours: about 3
+  worked_out: >
+    The reviewer's (router-trigger-v5-rulings.md, section 5): at v4's pace (about 34 agent-seconds a run, stops a
+    median of 22 s late) the 252 runs come to about 2.5 agent-hours, and at v5's pace (79 s) to about 5.7. "Register
+    about 3, with the usual 4.5 limit."
+  budget: {tell_the_coordinator_at: 3.5, stop_before: 4.5}  # agent-hours from the first probe
+  order: >
+    grok-4.7's runs first, then claude-sonnet-5-6's, each model's in groups of at most 42 for grok-4.7 and 21 for
+    claude-sonnet-5-6, in run order. A group starts once every decided run of the groups already out has been
+    stopped. New starts pause whenever the coordinator asks, so that they don't start alongside batch 1's builders;
+    runs already out finish.
+
+stopping: >
+  A game request stops as soon as its fire is certain: in the router's run, once the router and every skill its fit
+  requires are open, each after the router; in a rule skill's run, once the skill is open after the router. Near
+  misses and unrelated requests stop as before. A read outside the router stops nothing. The orchestrator fetches
+  every running agent at least every 30 seconds and stops each decided run within 60 seconds of the event that
+  decided it (to_stop; stop_limit_s). Beside the verdict, by run and model, go the median and the longest time
+  from a deciding event to the agent's last activity, and how many runs went past the limit (decide's stop_delays).
+  What a run does after that event is reported beside the verdict (found_after_decision) and excludes nothing.
+
+during_the_runs: >
+  Registered and run from this registration's pull request's branch, stacked on PR #10, at the commit the
+  independent reviewer approved. The orchestrator's checkout stays at the registered commit (git_commit) until the
+  verdict is out: registry.verdict_allowed refuses a verdict when the harness code differs from the registered
+  code. The registration's record goes on the branch before the first dispatch; the trigger branch is deleted once
+  the verdict is out.
+
+waits_for:
+  - batch 1's verdicts, which could still change what v6 tests
+  - the independent reviewer's yes at the commit that is registered, on the definitions, the harness, the pins and each drawn request's group
+  - PR #5's router, rule skills and decoys still at these pins, or new pins
+  - the coordinator's word to start

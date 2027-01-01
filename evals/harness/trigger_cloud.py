@@ -73,6 +73,7 @@ import tarfile
 import tempfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from fnmatch import fnmatchcase
 from pathlib import Path
 from statistics import median
 
@@ -750,18 +751,45 @@ def _names_only(part):
     return cmd in NAMES_ONLY
 
 
-def _scanned_args(tool, args, read_opens=False):
+SKILL_GLOB = re.compile(r"[^\s'\"`;|&()<>=]*\.cursor/skills/[^\s'\"`;|&()<>]*[*?\[][^\s'\"`;|&()<>]*")
+
+
+def _expand_skill_globs(cmd, installed):
+    """A shell command with each glob under the skills folder expanded, as the
+    shell would, against the installed files and their folders, in sorted
+    order: `cat .cursor/skills/*/SKILL.md` reads every installed SKILL.md, the
+    router's first. A glob that matches nothing stays as it is."""
+    paths = set()
+    for p in installed:
+        parts = p.split("/")
+        paths.update("/".join(parts[:k]) for k in range(3, len(parts) + 1))
+
+    def one(m):
+        pat = m.group(0)
+        at = pat.index(".cursor/skills/")
+        head, rel = pat[:at], pat[at:].rstrip("/")
+        segs = rel.split("/")
+        hits = sorted(p for p in paths if len(p.split("/")) == len(segs)
+                      and all(fnmatchcase(a, b) for a, b in zip(p.split("/"), segs)))
+        return " ".join(head + h for h in hits) if hits else pat
+    return SKILL_GLOB.sub(one, cmd)
+
+
+def _scanned_args(tool, args, read_opens=False, installed=()):
     """A call's arguments as they are searched for skill paths. A shell
     command's `git check-ignore` parts are left out: they ask git whether a
     path is ignored and read nothing from it. With scoring's read_opens, every
-    part that only names its paths is left out (_names_only), and a listing
-    tool's arguments open nothing."""
+    part that only names its paths is left out (_names_only), a listing
+    tool's arguments open nothing, and a glob under the skills folder stands
+    for the installed files it matches (_expand_skill_globs)."""
     if read_opens and tool in LISTING_TOOLS:
         return {}
     cmd = args.get("command") if isinstance(args, dict) else None
     if tool != "run_terminal_cmd" or not isinstance(cmd, str):
         return args
     kept = [p for p in SHELL_PARTS.split(cmd) if not CHECK_IGNORE.match(p) and not (read_opens and _names_only(p))]
+    if read_opens and installed:
+        kept = [_expand_skill_globs(p, installed) for p in kept]
     return {**args, "command": " ; ".join(kept)}
 
 
@@ -781,7 +809,7 @@ def script_writes(tool, args):
     return tool == "run_terminal_cmd" and isinstance(cmd, str) and bool(INLINE_CODE.search(cmd) and WRITE_CALL.search(cmd))
 
 
-def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False):
+def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False, installed=()):
     """Every tool call in order: when it started, the installed skills it opened
     first, the guarded skills it read from anywhere but the agent's own
     checkout, and whether it changed the project's files, asked the user or
@@ -790,7 +818,8 @@ def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False)
     aimed at skills does (_aimed), and the skills whose lines any other search
     printed are listed as `hits`, which open nothing. A `git check-ignore` that
     names a skill's path doesn't open it (_scanned_args), and with `read_opens`
-    (scoring's read_opens) no call that only names a path does. `opens` lists
+    (scoring's read_opens) no call that only names a path does, and a glob
+    under the skills folder stands for the `installed` files it matches. `opens` lists
     every skill the call opened, first or again, in the order the call names
     them (scoring's router_first). For the reports beside the rates, not the
     scoring, each call also says which skills it read rather than only named
@@ -806,7 +835,7 @@ def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False)
             res = results.get(c.get("tool_call_id"), {})
             opened, elsewhere, named, shown, hits, found = [], [], [], [], [], []
             if tool not in MESSAGE_TOOLS:
-                scanned = _scanned_args(tool, args, read_opens)
+                scanned = _scanned_args(tool, args, read_opens, installed)
                 shown, stray = list(_shown(tool, args, res.get("tool_result"))), []
                 if aimed and _is_search(tool, scanned):
                     scanned, shown, stray = _aimed(tool, scanned, shown, res.get("tool_result"), names)
@@ -825,7 +854,7 @@ def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False)
                                 if n not in seen and n not in opened:
                                     opened.append(n)
                 seen.update(opened)
-            cmd = _scanned_args(tool, args, read_opens).get("command") if isinstance(args, dict) else None
+            cmd = _scanned_args(tool, args, read_opens, installed).get("command") if isinstance(args, dict) else None
             reads = tool in READ_TOOLS or bool(shown) or (isinstance(cmd, str) and bool(READERS.search(cmd)))
             ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
                                    m.get("timestamp_ms")) if x is not None), None)
@@ -1131,7 +1160,8 @@ def to_stop(t, task, transcript, finished=False, status=None):
     if how == NOT_STARTED:
         return True, {"end": NOT_STARTED, "fired": None, "at": 0}
     names, guarded = _watched(t)
-    events = timeline(transcript, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"))
+    events = timeline(transcript, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"),
+                      installed=t.get("installed", ()))
     r = _end(t, task, transcript, events, finished, ended=how == ENDED)
     found, _ = _judged(t, task, transcript, events, r)
     if found:
@@ -1328,7 +1358,8 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
             probes.append({"game": task.get("game"), "model": task.get("model"), "agent": agent,
                            "opened": list(skill_reads(tr, names)), **probe_check(t, tr)})
             continue
-        events = timeline(tr, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"))
+        events = timeline(tr, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"),
+                          installed=t.get("installed", ()))
         finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
         r = _end(t, task, tr, events, finished, _end_ms(tr), ended=how == ENDED)
         found, later_found = _judged(t, task, tr, events, r)

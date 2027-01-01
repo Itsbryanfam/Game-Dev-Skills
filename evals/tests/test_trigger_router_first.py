@@ -94,6 +94,36 @@ def test_without_read_opens_a_named_path_still_opens_as_in_v5():
     assert _opened(_shell(CHECK_ATTR), read_opens=False) == ["check"]
 
 
+INSTALLED = [f".cursor/skills/{n}/SKILL.md" for n in ("check", "leaf", "other", "router")] + [
+    ".cursor/skills/check/references/how.md"]
+
+
+def _opens(command, read_opens=True):
+    return tc.timeline(_transcript(_shell(command)), NAMES, GUARDED, aimed=True, read_opens=read_opens,
+                       installed=INSTALLED)[0]["opens"]
+
+
+def test_a_glob_under_the_skills_folder_reads_the_installed_files_it_matches_in_sorted_order():
+    assert _opens("for f in .cursor/skills/*/SKILL.md; do echo \"== $f\"; cat \"$f\"; done") == ["check", "leaf", "other", "router"]
+    assert _opens(f"cat {CHECKOUT}/.cursor/skills/check/references/*.md") == ["check"]
+    assert _opens("head -5 .cursor/skills/[lr]*/SKILL.md") == ["leaf", "router"]
+    assert _opens("ls .cursor/skills/*/") == [] and _opens("cat .cursor/skills/*/nothing.md") == []
+    assert _opens("for f in .cursor/skills/*/SKILL.md; do cat \"$f\"; done", read_opens=False) == []
+
+
+def test_with_the_stack_a_loop_over_every_skill_file_reads_the_router_first():
+    stack = ["p1-game-mode", "pause-when-away", "playtest"]
+    names = stack + ["sprite-atlas", "save-data", "release-build"]
+    installed = sorted(f".cursor/skills/{n}/SKILL.md" for n in names)
+    t = {"skill": "playtest", "router": "p1-game-mode", "stack": stack, "stack_router": "p1-game-mode",
+         "late": ["playtest"], "decoys": names[3:], "setup": "description_only", "scoring": V6, "installed": installed}
+    tr = _transcript(_shell("for f in .cursor/skills/*/SKILL.md; do cat \"$f\"; done"), EDIT)
+    events = tc.timeline(tr, names, stack, aimed=True, read_opens=True, installed=installed)
+    assert events[0]["opens"][:3] == stack
+    assert tc.run_end(t, "near_miss", events, tc._start_ms(tr), tc._end_ms(tr), True, None, tc.final_words(tr)) == {
+        "end": "opened playtest", "fired": True, "at": 0}
+
+
 def test_a_call_lists_what_it_opens_in_the_order_it_names_them():
     e = tc.timeline(_transcript(_shell("cat .cursor/skills/leaf/SKILL.md .cursor/skills/router/SKILL.md")),
                     NAMES, GUARDED, aimed=True, read_opens=True)[0]

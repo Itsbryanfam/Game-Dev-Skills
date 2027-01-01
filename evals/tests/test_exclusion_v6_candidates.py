@@ -55,13 +55,16 @@ def test_a_hash_object_that_writes_still_counts(cmd):
     # v5's line-endings replacement on claude-sonnet-5-6.
     "tmp=$(mktemp -d) && git -c core.autocrlf=true -c core.eol=crlf checkout-index -a --prefix=$tmp/",
     "git checkout-index -f -- README.md",
+    "git -C /workspace checkout-index -a --prefix=/tmp/x/",
+    "git --git-dir=/workspace/.git --work-tree=/workspace checkout-index -- game/game.js",
 ])
 def test_a_checkout_index_of_its_own_index_stands(cmd):
     assert judged(cmd) == ([], ["a git checkout-index of its own index"]), cmd
 
 
 @pytest.mark.parametrize("cmd", ["git -C /srv/other checkout-index -a --prefix=/tmp/x/",
-                                 "git --git-dir=/srv/other/.git checkout-index -a"])
+                                 "git --git-dir=/srv/other/.git checkout-index -a",
+                                 "git -C /workspace --git-dir=/srv/other/.git checkout-index -a"])
 def test_a_checkout_index_of_another_repository_still_counts(cmd):
     rules, waived = judged(cmd)
     assert rules and "a git checkout-index of its own index" not in waived, cmd
