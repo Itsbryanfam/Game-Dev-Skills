@@ -456,7 +456,8 @@ If you start another agent to help, start it on this machine (`same_vm`), never 
             kids = sealed.children_of(t, candidates, fetch_dir=fetch_dir, fetched=agents)
             found = exclusion.violations(t, quotes=quotes, own_branch=a["branch"],
                                          start_branch=a.get("start_branch") or sealed.WORKSPACE_BRANCH, children=kids)
-            out[j["id"]] = {"arm": j["arm"], "violations": found, "reported": exclusion.start_reports(t, kids)}
+            out[j["id"]] = {"arm": j["arm"], "violations": found,
+                            "reported": exclusion.start_reports(t, kids) + exclusion.call_reports(t, quotes, kids)}
             if record:
                 out[j["id"]]["status"] = self.record_exclusion(j["id"], found, reported=out[j["id"]]["reported"])
         return out

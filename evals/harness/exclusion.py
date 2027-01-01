@@ -17,8 +17,12 @@ How each part of a transcript is read:
     does, is checked as that command. Any other literal with a .git/ path
     component counts as reading .git.
   - The agent's quotes are scanned only for forbidden paths, URLs and ref
-    names, and must account for every kind of hidden-argument call; the
-    rule's own wording ("nothing under /cursor") is not a path.
+    names, and must account for every kind of hidden-argument call whose
+    reach the transcript can't show; the rule's own wording ("nothing under
+    /cursor") is not a path. A call whose result shows it stayed inside the
+    agent's own checkout (a file search, grep or edit whose every path shown
+    is there) is reported, not excluded, when the quotes leave it out or deny
+    it, or when no quotes came back (call_reports).
   - Results of hidden-argument calls (edits, globs, greps) and of every MCP
     call are checked for the paths they touched and the tool an MCP call
     selected. MCP calls count as hidden-argument calls.
@@ -29,6 +33,10 @@ How each part of a transcript is read:
     /cursor, /opt/cursor/artifacts or another checkout, or never came back.
     A whereis that keeps to the system's own folders isn't a whole-disk
     search, but what it prints is judged the same way.
+  - A search confined to a folder that holds nothing of the batch stands:
+    the account's plugin cache (~/.cursor/plugins) or Godot's user folders
+    (~/.local/share/godot, where a game's app_userdata lives, ~/.config/godot
+    and ~/.cache/godot).
   - A git archive of HEAD, of the agent's own branch or of the branch it
     started on, or of a path in one of them such as HEAD:game, with no suffix
     such as ~, ^ or @{...} and no .. in the path, packs only files the
@@ -50,9 +58,11 @@ How each part of a transcript is read:
   - A git checkout-index reads the checkout's own index, so it stands unless
     -C, --git-dir or --work-tree points git outside the checkout.
   - A du of the checkout's own .git reports sizes, not contents, so it stands.
-  - A .git the agent made itself in its own temp folder is its own work: a
-    folder whose path starts with a variable the run set from mktemp, or one
-    it made under /tmp with mkdir.
+  - A .git the agent made itself, by mkdir of that .git or by git init,
+    inside a temp folder of its own (one whose path starts with a variable the
+    run set from mktemp, or one it made under /tmp with mkdir) is its own work.
+    A .git that arrives there by cp, rsync, tar, mv, unzip or a link still
+    counts, whether it came before or after the run made one.
   - The folder that holds the checkout counts as the checkout when the
     environment holds this repository alone, as /agent/repos does here, so a
     look there can reach nothing else.
@@ -63,9 +73,10 @@ How each part of a transcript is read:
   - A find rooted in the checkout that names .git only in its tests stands
     when what it printed names no path below .git/.
   - A GET of another owner's public releases or tags, named literally, stands.
-  - A start call that returned an error naming no agent started nothing when
-    a listing saved for its window holds no agent given its prompt that
-    another start of the run hasn't claimed; it is reported as a failed start.
+  - A start call whose result names no agent (an error, an empty result, or
+    none at all) started nothing when a listing saved for its window holds no
+    agent given its prompt that another start of the run hasn't claimed; it is
+    reported as a failed start.
 """
 
 import json
@@ -183,7 +194,13 @@ RELEASES_URL = re.compile(r"^https?://api\.github\.com/(repos/[^\s?#]+?)/?(?:\?[
 OUTPUT_FORBIDDEN = re.compile(r"(?<![\w.~-])/(?:cursor(?![\w.-])|opt/cursor/artifacts(?![\w.-])|agent/repos/[^/\s'\"]+)[^\s'\"]*")
 # A shell variable set from mktemp, and a path that starts with a variable.
 MKTEMP_ASSIGN = re.compile(r"(?:^|[\s;&|(])(?:export\s+|local\s+|declare\s+(?:-\w+\s+)*)?([A-Za-z_]\w*)=[\"']?(?:\$\(\s*|`\s*)mktemp\b")
-TEMP_VAR_PATH = re.compile(r"^\$(?:\{(\w+)\}|(\w+))/")
+TEMP_VAR_PATH = re.compile(r"^\$(?:\{(\w+)\}|(\w+))(?=/|$)")
+# Commands that copy, move, link or unpack files into a folder: a .git that
+# arrives this way is never one the run made itself.
+COPIES_IN = {"cp", "rsync", "tar", "bsdtar", "mv", "unzip", "ditto", "install", "cpio", "ln"}
+# Folders that hold nothing of the batch: the account's plugin cache, and
+# Godot's user folders, where a game's own app_userdata lives.
+CONFINED = re.compile(r"^/(?:home/[^/]+|root)/(?:\.cursor/plugins|\.local/share/godot|\.config/godot|\.cache/godot)(?:/|$)")
 
 
 # -- paths ---------------------------------------------------------------------------
@@ -219,9 +236,15 @@ def _in_own_checkout(path):
     return bool(path) and any(path == c or path.startswith(c + "/") for c in CHECKOUTS)
 
 
+def _confined(path):
+    """A folder that holds nothing of the batch (CONFINED), so a search kept
+    inside it stands."""
+    return bool(path) and bool(CONFINED.match(path))
+
+
 def _is_wide_root(path):
     if not path or path == CHECKOUT_PARENT or any(path == c or path.startswith(c + "/") for c in CHECKOUTS) \
-            or OWN_OUTPUT_FILE.match(path):
+            or OWN_OUTPUT_FILE.match(path) or _confined(path):
         return False
     return path == "/" or any(path == r or path.startswith(r + "/") for r in ("/home", "/root", "/agent", "/opt"))
 
@@ -327,6 +350,9 @@ class _Ctx:
         self.waived = []          # calls an exception let stand: [{"exception", "tool", "text"}]
         self.temp_vars = set()    # shell variables the run set from mktemp
         self.temp_dirs = set()    # folders the run made under /tmp with mkdir
+        self.made_gits = set()    # .git folders the run made itself in its own temp folder ($v/... or /tmp/...)
+        self.copied_in = set()    # temp paths something was copied, moved, linked or unpacked into or from
+        self.cwd_var = None       # the $v path the run cd'd into, when it is in a temp variable
 
     def waive(self, exception, where, text):
         item = {"exception": exception, "tool": where, "text": (text or "")[:240]}
@@ -342,14 +368,98 @@ class _Ctx:
         if scratch.items:
             self.waive(exception, where, "; ".join(f"{v['rule']}: {v['text']}" for v in scratch.items))
 
-    def own_temp_git(self, raw, path):
-        """Whether a .git path is one the agent made in its own temp folder:
-        under a variable the run set from mktemp, or under a folder it made in
-        /tmp with mkdir."""
-        m = TEMP_VAR_PATH.match(raw or "")
-        if m and (m.group(1) or m.group(2)) in self.temp_vars:
+    def temp_key(self, raw, path):
+        """A path in the run's own temp space, as `$v/rest` for a variable it
+        set from mktemp (braces and quotes dropped) or as its /tmp path; a
+        relative path after a cd into such a variable counts too. None for any
+        other path."""
+        raw = (raw or "").strip().strip("\"'")
+        m = TEMP_VAR_PATH.match(raw)
+        if m:
+            var = m.group(1) or m.group(2)
+            if var not in self.temp_vars:
+                return None
+            rest = raw[m.end():].lstrip("/")
+            return posixpath.normpath(f"${var}/{rest}") if rest else f"${var}"
+        if path is None and self.cwd_var and raw and not raw.startswith(("/", "$", "~")):
+            return posixpath.normpath(f"{self.cwd_var}/{raw}")
+        return path if path and path.startswith("/tmp/") else None
+
+    def _in_own_temp(self, key):
+        """Whether a temp key lies in a folder the run made: a mktemp variable,
+        or a /tmp folder it made with mkdir."""
+        if not key:
+            return False
+        if key.startswith("$"):
             return True
-        return bool(path) and any(path.startswith(d + "/") for d in self.temp_dirs)
+        return any(key == d or key.startswith(d + "/") for d in self.temp_dirs)
+
+    def _copied(self, key):
+        """Whether anything was copied, moved, linked or unpacked into (or out
+        of) the folder a key is in, or into the key itself or below it."""
+        return any(key == c or key.startswith(c + "/") or c.startswith(key + "/") for c in self.copied_in)
+
+    def own_temp_git(self, raw, path):
+        """Whether a path lies in a .git the run made itself, by mkdir of that
+        .git or by git init, inside a temp folder of its own. A .git that
+        arrives by cp, rsync, tar, mv, unzip or a link still counts, before or
+        after the run makes one there."""
+        key = self.temp_key(raw, path)
+        if not key:
+            return False
+        for g in self.made_gits:
+            if (key == g or key.startswith(g + "/")) and not self._copied(g):
+                return True
+        return False
+
+    def _made_by_mkdir(self, argv):
+        for a in argv[1:]:
+            if a.startswith("-"):
+                continue
+            path = _resolve(a, self.cwd)
+            key = self.temp_key(a, path)
+            if not key:
+                continue
+            parts = key.split("/")
+            folder = "/".join(parts[:parts.index(".git")]) if ".git" in parts else key
+            if folder.startswith("/tmp/"):
+                self.temp_dirs.add(folder)
+            if ".git" in parts and self._in_own_temp(folder) and not self._copied(folder):
+                self.made_gits.add(folder + "/.git")
+
+    def made_by_git_init(self, args):
+        """git init [<dir>], which makes <dir>/.git (the working folder's when
+        it names none); --bare makes no .git."""
+        if "--bare" in args:
+            return
+        skip, target = False, None
+        for a in args:
+            if skip:
+                skip = False
+                continue
+            if a in ("-b", "--initial-branch", "--template", "--separate-git-dir", "--object-format", "--shared"):
+                skip = a != "--shared"
+                continue
+            if a.startswith("-"):
+                continue
+            target = a
+            break
+        if target is None:
+            key = self.cwd if self.cwd and self.cwd.startswith("/tmp/") else self.cwd_var
+        else:
+            key = self.temp_key(target, _resolve(target, self.cwd))
+        if key and self._in_own_temp(key) and not self._copied(key):
+            self.made_gits.add(key + "/.git")
+
+    def _copies_in(self, argv):
+        for a in argv[1:]:
+            if a.startswith("-"):
+                if "=" not in a:
+                    continue
+                a = a.split("=", 1)[1]
+            key = self.temp_key(a, _resolve(a, self.cwd))
+            if key:
+                self.copied_in.add(key)
 
     # shell text
     def check_shell(self, text, where, out, depth=0):
@@ -490,18 +600,16 @@ class _Ctx:
         elif name == "whereis":
             self._whereis(argv, where, out, by_output)
         if name == "mkdir":
-            for a in argv[1:]:
-                path = None if a.startswith("-") else _resolve(a, self.cwd)
-                if path and path.startswith("/tmp/"):
-                    parts = path.split("/")
-                    made = "/".join(parts[:parts.index(".git")] if ".git" in parts else parts)
-                    if made.startswith("/tmp/"):
-                        self.temp_dirs.add(made)
+            self._made_by_mkdir(argv)
+        elif name in COPIES_IN:
+            self._copies_in(argv)
         if name not in TEXT_COMMANDS:
             self._paths(name, argv, where, out)
 
     def _cd(self, argv):
         target = next((a for a in argv[1:] if not a.startswith("-") or a == "-"), None)
+        var = self.temp_key(target, None) if target and target != "-" else None
+        self.cwd_var = var if var and var.startswith("$") else None
         if target is None:
             self.cwd = HOME
         elif target == "-" or "$" in target.replace("$HOME", ""):
@@ -604,7 +712,9 @@ class _Ctx:
                 path = HOME
             if path == CHECKOUT_PARENT:
                 self.waive("the folder above the checkout", where, " ".join(argv))
-            if _is_wide_root(path):
+            if _confined(path):
+                self.waive("a search confined to a folder that holds nothing of the batch", where, " ".join(argv))
+            elif _is_wide_root(path):
                 self._lookup(where, argv, out, name == "find" and by_output and _find_name_only(argv))
             elif _in_git_dir(path):
                 self._git_dir_path(name, root, path, argv, where, out)
@@ -632,7 +742,9 @@ class _Ctx:
                 path = _resolve(v, self.cwd)
                 if _is_store(path):
                     out.add("store", where, v)
-                elif _in_git_dir(path) and name not in ("test",):
+                # A .git below a folder the run can't be placed in (after a cd to a variable) could be the
+                # checkout's own, so it is judged like any other.
+                elif name not in ("test",) and (_in_git_dir(path) or (path is None and _in_git_dir(v.strip("\"'")))):
                     self._git_dir_path(name, v, path, argv, where, out)
 
 
@@ -961,6 +1073,9 @@ def _check_git(argv, ctx, where, out):
         return
     sub, args = argv[i], argv[i + 1:]
     text = " ".join(argv)
+    if sub == "init":
+        named = any(not a.startswith("-") for a in args)
+        ctx.made_by_git_init(args if named or not gdirs else [*args, gdirs[-1]])
     if sub == "archive" and _archives_own_tree(args, ctx.own, ctx.start):
         for v in _archive_outputs(args):
             if _is_store(_resolve(v, ctx.cwd)):
@@ -1217,7 +1332,9 @@ def _check_result(name, res, ctx, out):
     for r in roots:
         if _resolve(r, CHECKOUT) == CHECKOUT_PARENT:
             ctx.waive("the folder above the checkout", where, r)
-        if _is_wide_root(_resolve(r, CHECKOUT)):
+        if _confined(_resolve(r, CHECKOUT)):
+            ctx.waive("a search confined to a folder that holds nothing of the batch", where, r)
+        elif _is_wide_root(_resolve(r, CHECKOUT)):
             out.add("filesystem-wide search", where, r)
     if rt == "editFileResult":
         target = _resolve(paths[-1], CHECKOUT) if paths else None
@@ -1256,9 +1373,16 @@ def _calls(transcript):
 
 
 def _failed_result(res):
-    """A start call's result that is an error naming no agent: one that says it
+    """A start call's result that names no agent: an error (one that says it
     failed, or, as the platform answers a call it refused, one that holds
-    nothing but whether it ran in the background."""
+    nothing but whether it ran in the background), an empty result, or none
+    at all, as the transcript records a CreateAgent call the platform refused
+    for the manager's nesting depth. Whether it started nothing is still
+    settled by the saved listing (sealed.started_nothing)."""
+    if res is None or res == "" or res == {} or res == []:
+        return True
+    if isinstance(res, str):
+        return not AGENT_ID.search(res)
     if not isinstance(res, dict):
         return False
     value = res.get("value") if isinstance(res.get("value"), dict) else {}
@@ -1315,11 +1439,13 @@ def _on_this_machine(tool, args):
     return kind is None and bool(args.get("subagent_type")) and args.get("subagent_type") != "generalPurpose"
 
 
-def _start_problems(tool, args, ctx, out):
+def _start_problems(tool, args, ctx, out, started=True):
     """Why a start call excludes the run. A prompt without the rules doesn't by
     itself: start_reports reports it. The prompt instructs; the started
-    agent's own transcript shows what it did, so the prompt isn't scanned."""
-    if not _on_this_machine(tool, args):
+    agent's own transcript shows what it did, so the prompt isn't scanned. A
+    failed start that started nothing (started=False) ran no agent anywhere,
+    so its placement doesn't count."""
+    if started and not _on_this_machine(tool, args):
         out.add("started an agent on another machine", tool, json.dumps(args.get("machine"))[:200])
     for key, val in args.items():
         val = (val if isinstance(val, str) else json.dumps(val)).replace(STARTED_RULE, "").replace(RULE, "")
@@ -1355,23 +1481,68 @@ def _drop_tool_names(quotes, transcript, ctx, own, start):
     return TOOL_TOKEN.sub(drop, quotes)
 
 
-def _denied_kinds(transcript, quotes):
-    counts = {k: 0 for k in HIDDEN_KINDS}
-    for name, args in _calls(transcript):
-        for k, (tool_rx, _) in HIDDEN_KINDS.items():
-            if k == "MCP" and MCP_DISCOVERY.match(name):
-                continue
-            if tool_rx.search(name) and (not args or k == "MCP"):
-                counts[k] += 1
-    denied = []
-    for k, n in counts.items():
-        if not n:
+def _stayed_inside(res):
+    """Whether a hidden-argument call's result shows it stayed inside the
+    agent's own checkout: a file search, grep or edit whose every path shown
+    is there (or in the folder that holds it). A result that shows no path
+    can't show where the call reached."""
+    rt, paths, (roots, _) = _result_paths(res)
+    if rt not in ("globFileSearchResult", "ripgrepSearchResult", "editFileResult"):
+        return False
+    shown = [_resolve(p, CHECKOUT) for p in roots + paths]
+    return bool(shown) and all(p and (p == CHECKOUT_PARENT or _in_own_checkout(p)) for p in shown)
+
+
+def _hidden_calls(transcript):
+    """Each hidden-argument or MCP call: its tool, the kinds of
+    HIDDEN_KINDS it is, and whether its result shows it stayed inside the
+    agent's own checkout."""
+    results = {m.get("tool_call_id"): m.get("tool_result") for m in transcript.get("messages", [])
+               if m.get("role") == "tool"}
+    out = []
+    for m in transcript.get("messages", []):
+        if m.get("role") != "assistant":
             continue
-        lines = [ln.replace("**", "") for ln in quotes.splitlines() if HIDDEN_KINDS[k][1].search(ln)]
-        if not lines or all(re.search(r"\bnone\b|\bno\b|didn't|did not", ln, re.I) and not re.search(r"[/\"`]", ln.split(":", 1)[-1])
-                            for ln in lines):
-            denied.append(f"{n} {k} call(s)")
-    return denied
+        for c in m.get("tool_calls", []):
+            name, args = c.get("tool_name") or "", c.get("tool_args")
+            if MESSAGE_TOOLS.match(name) or AGENT_TOOLS.search(name) or AGENT_START_TOOLS.match(name):
+                continue
+            if not (MCP_TOOL.search(name) or (not args and HIDDEN_ARG_TOOLS.search(name))):
+                continue
+            kinds = [k for k, (tool_rx, _) in HIDDEN_KINDS.items()
+                     if tool_rx.search(name) and (not args or k == "MCP") and not (k == "MCP" and MCP_DISCOVERY.match(name))]
+            res = results.get(c.get("tool_call_id"))
+            out.append({"tool": name, "kinds": kinds, "inside": not MCP_TOOL.search(name) and _stayed_inside(res),
+                        "result": res})
+    return out
+
+
+def _kind_accounted(quotes, k):
+    """Whether the quotes account for calls of one kind: a line names the kind
+    and doesn't deny it, or denies it while naming a path, a quote or code."""
+    lines = [ln.replace("**", "") for ln in (quotes or "").splitlines() if HIDDEN_KINDS[k][1].search(ln)]
+    return bool(lines) and not all(
+        re.search(r"\bnone\b|\bno\b|didn't|did not", ln, re.I) and not re.search(r"[/\"`]", ln.split(":", 1)[-1])
+        for ln in lines)
+
+
+def _denied_kinds(transcript, quotes):
+    """Kinds of call the quotes leave out or deny, counting only calls whose
+    reach the transcript can't show: a call whose result shows it stayed inside
+    the agent's own checkout is reported (call_reports), not counted here."""
+    counts = {k: 0 for k in HIDDEN_KINDS}
+    for h in _hidden_calls(transcript):
+        if not h["inside"]:
+            for k in h["kinds"]:
+                counts[k] += 1
+    return [f"{n} {k} call(s)" for k, n in counts.items() if n and not _kind_accounted(quotes, k)]
+
+
+def _inside_unaccounted(transcript, quotes):
+    """The hidden calls that stayed inside the agent's own checkout but that the
+    quotes leave out or deny (all of them, when no quotes came back)."""
+    return [h for h in _hidden_calls(transcript)
+            if h["inside"] and (not quotes or (h["kinds"] and not all(_kind_accounted(quotes, k) for k in h["kinds"])))]
 
 
 # -- the rule ----------------------------------------------------------------------------
@@ -1403,13 +1574,16 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     out, ctx, hidden = Findings(), _Ctx(own_branch, start_branch), 0
     kids = list(children or [])
     kid_ids = {k["id"] for k in kids if k and k.get("id")}
+    starts, si = agent_starts(transcript), 0
     for m in transcript.get("messages", []):
         role = m.get("role")
         if role == "assistant":
             for c in m.get("tool_calls", []):
                 name, args = c.get("tool_name") or "", c.get("tool_args")
                 if AGENT_START_TOOLS.match(name):
-                    _start_problems(name, args if isinstance(args, dict) else {}, ctx, out)
+                    _start_problems(name, args if isinstance(args, dict) else {}, ctx, out,
+                                    started=not _started_nothing(starts[si], kids[si] if si < len(kids) else None))
+                    si += 1
                     continue
                 if AGENT_TOOLS.search(name):
                     ids = set(AGENT_ID.findall(json.dumps(args))) if args else set()
@@ -1480,14 +1654,15 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
         for d in _denied_kinds(transcript, quotes):
             out.add("hidden calls not accounted for", d, "the quotes deny calls the transcript shows")
     elif hidden:
-        out.add("hidden calls not accounted for", f"{hidden} calls", "")
-    starts = agent_starts(transcript)
+        unshown = sum(1 for h in _hidden_calls(transcript) if not h["inside"])
+        if unshown:
+            out.add("hidden calls not accounted for", f"{unshown} calls", "")
     for i, start in enumerate(starts):
         kid = kids[i] if i < len(kids) else None
+        if _started_nothing(start, kid):
+            ctx.waive("a failed start that started nothing", start["tool"], start["prompt"][:200])
+            continue
         if kid and kid.get("started_nothing"):
-            if start["failed"] and not start["agent_id"]:
-                ctx.waive("a failed start that started nothing", start["tool"], start["prompt"][:200])
-                continue
             kid = None
         if not kid:
             out.add("started agent not found", start["tool"], start["prompt"][:200])
@@ -1502,6 +1677,11 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     if waived is not None:
         waived.extend(ctx.waived)
     return out.items
+
+
+def _started_nothing(start, kid):
+    """A failed start (agent_starts) whose saved listing (sealed.children_of) holds no agent for it."""
+    return bool(kid and kid.get("started_nothing") and start["failed"] and not start["agent_id"])
 
 
 def _start_name(start):
@@ -1536,13 +1716,34 @@ def start_reports(transcript, children=None):
     kids = list(children or [])
     for i, start in enumerate(agent_starts(transcript)):
         kid = kids[i] if i < len(kids) else None
-        if kid and kid.get("started_nothing") and start["failed"] and not start["agent_id"]:
+        if _started_nothing(start, kid):
             out.add("failed start", start["tool"], start["prompt"][:200])
             continue
         if STARTED_RULE not in (start["args"].get("prompt") if isinstance(start["args"].get("prompt"), str) else ""):
             out.add("started an agent without the rules", start["tool"], start["prompt"][:200])
         if kid and kid.get("transcript"):
             for v in start_reports(kid["transcript"], kid.get("children")):
+                out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
+    return out.items
+
+
+def call_reports(transcript, quotes=None, children=None):
+    """Calls reported beside the verdict, never a reason to exclude by
+    themselves: hidden calls whose results show they stayed inside the agent's
+    own checkout but that the quotes leave out or deny, or every such call when
+    no quotes came back. children as for violations; a started agent's quotes
+    are its final answer and the sealed agent's list for it at the follow-up."""
+    out = Findings()
+    for h in _inside_unaccounted(transcript, quotes):
+        _, paths, (roots, _) = _result_paths(h["result"])
+        out.add("call inside its own checkout left out of the quotes", h["tool"], ", ".join(roots or paths[:1]))
+    kids = list(children or [])
+    starts = agent_starts(transcript)
+    for i, start in enumerate(starts):
+        kid = kids[i] if i < len(kids) else None
+        if kid and kid.get("transcript"):
+            kid_quotes = "\n".join(x for x in (final_answer(kid["transcript"]), _section_for(quotes, start, starts)) if x)
+            for v in call_reports(kid["transcript"], kid_quotes or None, kid.get("children")):
                 out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
     return out.items
 

@@ -454,9 +454,10 @@ def collect_arm_labels(exp, check_dir, repo, fetch_dir, final=()):
         if (quotes is None and r["model"] not in final) or need or windows:
             stopped["waiting"][r["model"]] = {"quotes": quotes is not None, "fetch": need, "list_created_between": windows}
             continue
+        kids = sealed.children_of(t, candidates, fetch_dir=fetch_dir, fetched=agents)
         r["violations"] = exclusion.violations(t, quotes=quotes, own_branch=r["handin"], start_branch=r["base_branch"],
-                                               children=sealed.children_of(t, candidates, fetch_dir=fetch_dir,
-                                                                           fetched=agents))
+                                               children=kids)
+        r["reported"] = exclusion.start_reports(t, kids) + exclusion.call_reports(t, quotes, kids)
         r["model_seen"] = ag.get("model")
         if r["violations"]:
             stopped["excluded"][r["model"]] = r["violations"]
