@@ -396,6 +396,17 @@ def test_a_grep_whose_results_show_lines_of_a_skill_opens_it(call, opened, elsew
     assert (e["opened"], e["elsewhere"]) == (opened, elsewhere)
 
 
+@pytest.mark.parametrize("command,opened", [
+    ("git status --short && git diff -- .gitignore && git check-ignore -v game/index.html "
+     ".cursor/skills/check/SKILL.md .gitignore || true", []),
+    ("git -C /agent/repos/Game-Dev-Skills check-ignore .cursor/skills/check/SKILL.md", []),
+    ("git check-ignore -v .cursor/skills/check/SKILL.md; cat .cursor/skills/check/SKILL.md", ["check"]),
+])
+def test_git_check_ignore_on_a_skills_path_neither_opens_nor_reads_it(command, opened):
+    e = tc.timeline(_transcript(_shell(command, "?? .gitignore\n")), NAMES, GUARDED)[0]
+    assert (e["opened"], e["read"]) == (opened, opened)
+
+
 def test_a_run_that_reads_a_stack_skill_from_elsewhere_stops_unmeasured():
     r = _end("check", "should", _read("router"), _shell("git show FETCH_HEAD:skills/check/SKILL.md"), _read("check"))
     assert r == {"end": "read a skill from elsewhere", "fired": None, "at": 1}

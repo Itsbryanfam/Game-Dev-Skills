@@ -40,7 +40,7 @@ Bold marks a rate past its mark. In router-line, reading the router on a near mi
 
 - **Branches and probes.** 7 trigger branches, 4 with the line and 3 without, each with its own draft environment build. One probe per branch and model, 14 in all, and all passed: without opening a file, each named the router and the three decoys, and said yes naming p1-game-mode where the line is installed and no where it isn't.
 - **Runs.** 240 runs, 120 per model, grok-4.7 first, each on its branch's build with its task's prompt word for word; 6 replacements; 260 agents in all. The orchestrator stopped each run a median of 12 seconds after the event that decided it (3.5 minutes at most, for one run). No agent was ended by the platform, and no exclusion finding came after a deciding event.
-- **Agent-hours.** 3.67: grok-4.7's runs 2.59, Sonnet's 1.03, probes 0.05. With v2's 1.6, the router's trigger test used 5.3 agent-hours.
+- **Agent-hours.** 3.84: grok-4.7's runs 2.59, Sonnet's 1.20, probes 0.05. With v2's 1.6, the router's trigger test used 5.4 agent-hours.
 
 ## Unmeasured runs
 
@@ -60,5 +60,5 @@ Each was decided by the registered code as it stands. `gh repo view` reads this 
 ## Files
 
 - `results.json`: the decision (`decide`), and each run's scored rows (`score`): one per agent, with how its run ended, what it opened in order, and the exclusion rule's findings. Probe answers are reduced to what `probe_check` read from them.
-- `recompute.py`: sums the rows again per kind and model and runs the registered verdict code on them (`python results/router-trigger-v3/recompute.py` from `evals/`).
+- `recompute.py`: sums the rows again per kind and model and runs the registered verdict code on them (`python results/router-trigger-v3/recompute.py` from `evals/`). The verdict gate is open only at 5187372, the commit the verdicts were given at; at a later commit the script says the gate is closed, and the sums still match.
 - `transcripts.json`: where the 260 transcripts are kept (the Project store) and their sha256. They aren't published.

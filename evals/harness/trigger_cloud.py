@@ -651,6 +651,20 @@ def _shown(tool, args, result):
                 yield m.group(1)
 
 
+SHELL_PARTS = re.compile(r"&&|\|\||[;|\n]")
+CHECK_IGNORE = re.compile(r"^\s*git\s+(?:-C\s+\S+\s+)?check-ignore\b")
+
+
+def _scanned_args(tool, args):
+    """A call's arguments as they are searched for skill paths. A shell
+    command's `git check-ignore` parts are left out: they ask git whether a
+    path is ignored and read nothing from it."""
+    cmd = args.get("command") if isinstance(args, dict) else None
+    if tool != "run_terminal_cmd" or not isinstance(cmd, str):
+        return args
+    return {**args, "command": " ; ".join(p for p in SHELL_PARTS.split(cmd) if not CHECK_IGNORE.match(p))}
+
+
 READ_TOOLS = {"read_file", "grep"}
 READERS = re.compile(r"(?:^|[\s|;&(])(?:cat|head|tail|sed|awk|less|more|grep|egrep|rg|python3?|node|xargs|bat|nl|"
                      r"strings|diff|wc)\b")
@@ -672,7 +686,8 @@ def timeline(transcript: dict, names, guarded=()):
     first, the guarded skills it read from anywhere but the agent's own
     checkout, and whether it changed the project's files, asked the user or
     started another agent. A grep whose results show lines of a skill's files
-    opens that skill. For the reports beside the rates, not the scoring, each
+    opens that skill; a `git check-ignore` that names its path doesn't
+    (_scanned_args). For the reports beside the rates, not the scoring, each
     call also says which skills it read rather than only named (`read`), and
     whether it wrote files from inline code (`script_write`)."""
     msgs = transcript.get("messages", [])
@@ -687,7 +702,7 @@ def timeline(transcript: dict, names, guarded=()):
             opened, elsewhere, named, shown = [], [], [], []
             if tool not in MESSAGE_TOOLS:
                 shown = list(_shown(tool, args, res.get("tool_result")))
-                texts = [*_strings(args), *shown]
+                texts = [*_strings(_scanned_args(tool, args)), *shown]
                 for n in names:
                     for text in texts:
                         for hit in re.finditer(rf"skills/{re.escape(n)}(?=/|\b)", text):
@@ -698,7 +713,7 @@ def timeline(transcript: dict, names, guarded=()):
                             elif n in guarded and n not in elsewhere:
                                 elsewhere.append(n)
                 seen.update(opened)
-            cmd = args.get("command") if isinstance(args, dict) else None
+            cmd = _scanned_args(tool, args).get("command") if isinstance(args, dict) else None
             reads = tool in READ_TOOLS or bool(shown) or (isinstance(cmd, str) and bool(READERS.search(cmd)))
             ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
                                    m.get("timestamp_ms")) if x is not None), None)
