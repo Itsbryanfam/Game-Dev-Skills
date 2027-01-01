@@ -105,12 +105,13 @@ requests_written:
     it lacks and its bugs. So it then wrote a pool for each set, numbered in its own order: 40 game requests, 40
     near misses (20 only asking) and 16 unrelated requests (8 only asking), sent in messages of at most 20.
   drawn: >
-    The independent reviewer, given the pool and v4's 90 requests side by side and no results, struck every
-    candidate that repeats one of v4's; a close one counts as a repeat when the same change or answer would satisfy
-    both. Each group then takes the first candidates left in the writer's order: 12 game requests, 12 near misses
-    (6 only asking) and 6 unrelated requests (3 only asking). A candidate holding a word the harness keeps from
-    builders (experiment.blinding_violations) gives way to the next candidate of its kind left in the pool, and if
-    a group runs out, the writer writes more of that kind.
+    A fresh agent, given only the pool and v4's 90 requests side by side, marked every candidate that repeats one of
+    v4's; a close one counts as a repeat when the same change or answer would satisfy both. The independent reviewer
+    has seen v4's results for single requests, so it didn't choose which candidates drop out. Each group then takes
+    the first candidates left in the writer's order: 12 game requests, 12 near misses (6 only asking) and 6
+    unrelated requests (3 only asking). A candidate holding a word the harness keeps from builders
+    (experiment.blinding_violations) gives way to the next candidate of its kind left in the pool, and if a group
+    runs out, the writer writes more of that kind. The reviewer then checks each drawn request's group.
   definitions:  # v4's, unchanged (router-trigger-v3-rulings.md, "After v3's verdicts"; router-trigger-v4-rulings.md, point 5)
     router:
       game: make a game, or change how one plays or looks.
@@ -135,7 +136,7 @@ requests_written:
     12 game requests, 12 near misses and 6 unrelated requests per run, drawn from the pool. Of each run's 12 near
     misses, 6 only ask something, answered in the reply, and 6 ask for a file change; of its 6 unrelated requests,
     3 and 3 (trigger-games-v5/games.yaml's asks_only).
-  struck: []  # pending: the reviewer's marks, by set, group and number
+  struck: []  # pending: the marking agent's repeats (v5-repeats.md), by set, group and number
   replaced: []  # pending: each candidate the blinding check set aside, and the next one of its kind that took its place
   checked: the reviewer checks each request's group against the definitions before registration, without seeing results
 
