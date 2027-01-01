@@ -1,0 +1,29 @@
+{
+  "id": "router-trigger-v3",
+  "kind": "trigger",
+  "registered_at": "2027-01-01T00:41:06Z",
+  "git_commit": "9511c25b7f130f269756742cd3bd57c94b9f03d6",
+  "stack_commit": "5278bd68cd13b37dd1d9e87766cd1577b38ef944",
+  "models": [
+    "claude-sonnet-5-6",
+    "grok-4.7"
+  ],
+  "trials": 1,
+  "files": {
+    "spec": {
+      "path": "experiments/router-trigger-v3.yaml",
+      "sha256": "0b505266e3bf8c7435bedd0760d656bc972aff72feb0eeeaea291921ebef1e75"
+    },
+    "games": {
+      "path": "trigger-games",
+      "sha256": "3193beea8aa228e70539ccbf82b19af48303ed5fa5957501ef0b086bbae06303"
+    },
+    "ship_rule": {
+      "path": "rules/ship-rule.yaml",
+      "sha256": "afa21ca33585aed5811037e068be77c48e0c04ce2ad460e6fc4f518bb810b76a"
+    }
+  },
+  "bundle_sha256": "4c1e7d2800f441203a33d90fa5b70e9029260395b069c0a3f99b482e57bba8b0",
+  "harness_code_sha256": "2b74d2264cbec9d95dfd4394049be6232de3c2fbaa01eb3ef8a835275ed5b3b6",
+  "ship_rule_version": 5.1
+}
