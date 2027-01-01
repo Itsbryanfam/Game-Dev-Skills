@@ -98,18 +98,18 @@ def match_children(starts, candidates):
     with starts, of {"id", "transcript"} or None for a start with no match.
     Started agents that start agents need their own match_children, put under
     "children"."""
-    used, out = set(), []
     order = sorted(candidates.items(), key=lambda kv: kv[1].get("created_ms") or 0)
-    for s in starts:
+    picks = [s.get("agent_id") if s.get("agent_id") in candidates else None for s in starts]
+    used = {p for p in picks if p}
+    for k, s in enumerate(starts):
+        if picks[k] or s.get("agent_id"):
+            continue
         want = (s.get("prompt") or "").strip()
-        named = s.get("agent_id")
-        pick = named if named in candidates and named not in used else None
-        pick = pick or next((cid for cid, c in order if cid not in used and want and want in first_message(c["transcript"])
-                             and not (s.get("t0") and c.get("created_ms") and c["created_ms"] < s["t0"] - 5000)), None)
-        if pick:
-            used.add(pick)
-        out.append({"id": pick, "transcript": candidates[pick]["transcript"]} if pick else None)
-    return out
+        picks[k] = next((cid for cid, c in order if cid not in used and want and want in first_message(c["transcript"])
+                         and not (s.get("t0") and c.get("created_ms") and c["created_ms"] < s["t0"] - 5000)), None)
+        if picks[k]:
+            used.add(picks[k])
+    return [{"id": p, "transcript": candidates[p]["transcript"]} if p else None for p in picks]
 
 
 def fetched_agents(fetch_dir):
@@ -131,23 +131,41 @@ def _iso_ms(iso):
     return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000
 
 
-def unlisted(windows, fetch_dir, fetched):
-    """The windows (child_window) no saved listing settles. A listing is saved
-    under fetch_dir/listings/ as {"created_after", "created_before", "agents"}:
-    every agent the platform lists as created in that window, by id. It
-    settles a window it spans only when every agent in it was fetched."""
+def _saved_listings(fetch_dir):
+    """Agent listings saved under fetch_dir/listings/ as {"created_after",
+    "created_before", "agents"}: every agent the platform lists as created in
+    that window, by id. [(after ms, before ms, ids)]"""
     saved = []
     for p in sorted((Path(fetch_dir) / "listings").glob("*.json")):
         d = json.loads(p.read_text())
         saved.append((_iso_ms(d["created_after"]), _iso_ms(d["created_before"]),
                       [a if isinstance(a, str) else a.get("bcId") for a in d.get("agents") or []]))
-    out = []
-    for w in windows:
-        ok = None not in w and any(lo <= _iso_ms(w[0]) and hi >= _iso_ms(w[1]) and all(x in fetched for x in ids)
-                                   for lo, hi, ids in saved)
-        if not ok:
-            out.append(w)
-    return out
+    return saved
+
+
+def _settling(window, fetch_dir, fetched):
+    """The saved listings that span a window, with every agent in them fetched."""
+    if None in window:
+        return []
+    return [ids for lo, hi, ids in _saved_listings(fetch_dir)
+            if lo <= _iso_ms(window[0]) and hi >= _iso_ms(window[1]) and all(x in fetched for x in ids)]
+
+
+def unlisted(windows, fetch_dir, fetched):
+    """The windows (child_window) no saved listing settles: a listing settles a
+    window it spans only when every agent in it was fetched."""
+    return [w for w in windows if not _settling(w, fetch_dir, fetched)]
+
+
+def started_nothing(start, fetch_dir, fetched):
+    """A start call whose result is an error naming no agent started nothing
+    when a listing saved for the time it ran, with every agent in it fetched,
+    holds no agent given its prompt (as match_children would find it)."""
+    if start.get("agent_id") or not start.get("failed"):
+        return False
+    want = (start.get("prompt") or "").strip()
+    return any(not any(want and want in first_message(fetched[x]["transcript"]) for x in ids)
+               for ids in _settling(child_window([start]), fetch_dir, fetched))
 
 
 def follow_up_problems(follow_up_at, limit_minutes, transcript, now_ms=None):
@@ -170,14 +188,17 @@ def follow_up_problems(follow_up_at, limit_minutes, transcript, now_ms=None):
     return why
 
 
-def children_of(transcript, candidates, depth=3):
+def children_of(transcript, candidates, depth=3, fetch_dir=None, fetched=None):
     """The agents a run started, found among fetched agents (match_children),
-    each with the agents it started in turn."""
+    each with the agents it started in turn. A start found nowhere that
+    started nothing (started_nothing, given the fetch folder) is marked so."""
     starts = agent_starts(transcript)
     kids = match_children(starts, candidates) if starts else []
-    for k in kids:
+    for i, k in enumerate(kids):
         if k is not None:
-            k["children"] = children_of(k["transcript"], candidates, depth - 1) if depth else []
+            k["children"] = children_of(k["transcript"], candidates, depth - 1, fetch_dir, fetched) if depth else []
+        elif fetch_dir and started_nothing(starts[i], fetch_dir, fetched if fetched is not None else candidates):
+            kids[i] = {"id": None, "transcript": None, "started_nothing": True}
     return kids
 
 
@@ -203,7 +224,7 @@ def family(transcript, children=None):
     """A run's transcript and those of every agent it started, for tracing their branches."""
     out = [transcript]
     for kid in children or []:
-        if kid:
+        if kid and kid.get("transcript"):
             out += family(kid["transcript"], kid.get("children"))
     return out
 

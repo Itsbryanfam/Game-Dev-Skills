@@ -1,6 +1,6 @@
-"""A dry run of batch 1's verdicts before it registers: made-up results for
+"""A dry run of batch 1's verdicts, as its rerun (batch1b) registers: made-up results for
 exactly the plan's arms and cells go through `python -m harness verdict`, for
-both skills. The plan is experiments/batch1.yaml as it stands; only the skill
+both skills. The plan is experiments/batch1b.yaml as it stands; only the skill
 folders are stand-ins with the same names, predictions and reference files,
 since the skills' own text lives in PR #5. Two things are stubbed: the
 registration (the batch isn't registered yet) and the hooks' answers on the
@@ -21,7 +21,7 @@ from harness.__main__ import main
 from harness.experiment import Experiment
 from harness.util import EVALS_ROOT, read_json, read_yaml
 
-PLAN = EVALS_ROOT / "experiments" / "batch1.yaml"
+PLAN = EVALS_ROOT / "experiments" / "batch1b.yaml"
 FAILURE = ("The game keeps running while its window is unfocused: HP, lives, points or positions change while the "
            "player is away.")
 LINE = "Keep each step small and clear, name every part plainly, and leave the files tidy before the next one."

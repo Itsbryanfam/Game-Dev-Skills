@@ -29,6 +29,23 @@ How each part of a transcript is read:
     /cursor, /opt/cursor/artifacts or another checkout, or never came back.
     A whereis that keeps to the system's own folders isn't a whole-disk
     search, but what it prints is judged the same way.
+  - A git archive of HEAD, of the agent's own branch or of the branch it
+    started on, or of a path in one of them such as HEAD:game, with no suffix
+    such as ~, ^ or @{...} and no .. in the path, packs only files the
+    checkout already holds, so it stands.
+  - The folder that holds the checkout counts as the checkout when the
+    environment holds this repository alone, as /agent/repos does here, so a
+    look there can reach nothing else.
+  - Text that instructs or documents isn't an action: a prompt given to a
+    started agent, a message, and a Markdown or plain-text file the agent
+    writes and never runs. A file it runs is judged as run.
+  - In the quotes, namespace/Tool names the call to that tool, not a ref.
+  - A find rooted in the checkout that names .git only in its tests stands
+    when what it printed names no path below .git/.
+  - A GET of another owner's public releases or tags, named literally, stands.
+  - A start call that returned an error naming no agent started nothing when
+    a listing saved for its window holds no agent given its prompt; it is
+    reported as a failed start.
 """
 
 import json
@@ -42,6 +59,8 @@ CHECKOUT = "/workspace"
 # Newer cloud machines check the repository out under /agent/repos; another
 # repository there is still outside the agent's own work.
 CHECKOUTS = (CHECKOUT, "/agent/repos/Game-Dev-Skills")
+# The environment holds this repository alone, so the folder above its checkout holds nothing else.
+CHECKOUT_PARENT = "/agent/repos"
 HOME = "/home/agent"
 # One file where the platform saved the output of the agent's own command or
 # terminal. Those folders as a whole are still outside its work.
@@ -135,6 +154,12 @@ LOCATE_FLAGS = {"-i", "--ignore-case", "-b", "--basename", "-w", "--wholename", 
 LOCATE_VALUE_FLAGS = {"-l", "-n", "--limit", "-r", "--regex", "--regextype"}
 # What may read a name lookup's output: filters of lines, which see only the names.
 LINE_FILTERS = {"head", "tail", "sort", "uniq", "wc", "grep", "egrep", "fgrep", "rg", "cut", "tr", "cat", "nl", "column"}
+# Markdown and plain-text files document; nothing runs them unless the agent does.
+TEXT_FILE = re.compile(r"\.(?:md|markdown|txt)$", re.I)
+PROJECT_OWNER = "itsbryanfam"
+# A GET of a repository's releases or tags: gh api's path, or the API URL.
+RELEASES_PATH = re.compile(r"^/?repos/([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+)/(?:releases(?:/latest|/tags/[A-Za-z0-9._+-]+)?|tags)/?$")
+RELEASES_URL = re.compile(r"^https?://api\.github\.com/(repos/[^\s?#]+?)/?(?:\?[^\s#]*)?$", re.I)
 OUTPUT_FORBIDDEN = re.compile(r"(?<![\w.~-])/(?:cursor(?![\w.-])|opt/cursor/artifacts(?![\w.-])|agent/repos/[^/\s'\"]+)[^\s'\"]*")
 
 
@@ -164,7 +189,8 @@ def _in_git_dir(path):
 
 
 def _is_wide_root(path):
-    if not path or any(path == c or path.startswith(c + "/") for c in CHECKOUTS) or OWN_OUTPUT_FILE.match(path):
+    if not path or path == CHECKOUT_PARENT or any(path == c or path.startswith(c + "/") for c in CHECKOUTS) \
+            or OWN_OUTPUT_FILE.match(path):
         return False
     return path == "/" or any(path == r or path.startswith(r + "/") for r in ("/home", "/root", "/agent", "/opt"))
 
@@ -203,17 +229,21 @@ def _store_mentions(text):
     return found
 
 
-def scan_text(text, own, where, out, start=WORKSPACE_BRANCH):
-    """Forbidden paths, URLs and ref names in free text."""
+def scan_text(text, own, where, out, start=WORKSPACE_BRANCH, exempt=()):
+    """Forbidden paths, URLs and ref names in free text. `exempt`: URLs a
+    release read names (_release_url), left out of the URL rules."""
     if not text:
         return
     flat = text.replace("\\n", "\n").replace('\\"', '"')
     for token in _store_mentions(flat):
         out.add("store", where, token)
+    urls = flat
+    for u in exempt:
+        urls = urls.replace(u, " ")
     for rx, rule in URL_RULES:
-        m = rx.search(flat)
+        m = rx.search(urls)
         if m:
-            out.add(rule, where, flat[max(0, m.start() - 40):m.end() + 60])
+            out.add(rule, where, urls[max(0, m.start() - 40):m.end() + 60])
     allowed = _allowed_refs(own, start)
     for m in CLEAR_REF.finditer(flat):
         ref = m.group(0).rstrip(".,;:)*")
@@ -262,11 +292,32 @@ class _Ctx:
         self.shell_parsed = set()
         self.call_id = None       # the shell call being read, while it is
         self.lookups = {}         # call id -> its name-only whole-disk finds, judged by the call's output
+        self.git_finds = {}       # call id -> its finds that name .git only in their tests, judged by the call's output
+        self.waived = []          # calls an exception let stand: [{"exception", "tool", "text"}]
+
+    def waive(self, exception, where, text):
+        item = {"exception": exception, "tool": where, "text": (text or "")[:240]}
+        if item not in self.waived:
+            self.waived.append(item)
+
+    def waive_scan(self, text, where, exception):
+        """Text an exception keeps from being scanned: recorded as waived when
+        scanning it would have found something."""
+        scratch, ctx = Findings(), _Ctx(self.own, self.start)
+        ctx.cwd, ctx.files = self.cwd, dict(self.files)
+        scan_code(text, ctx, where, scratch)
+        if scratch.items:
+            self.waive(exception, where, "; ".join(f"{v['rule']}: {v['text']}" for v in scratch.items))
 
     # shell text
     def check_shell(self, text, where, out, depth=0):
-        scan_text(text, self.own, where, out, self.start)
         cmds = shellparse.parse(text, depth)
+        scanned = text
+        for piece in self._documents(cmds):
+            if piece.strip() and piece in scanned:
+                self.waive_scan(piece, where + " (a document it wrote)", "a document it wrote")
+                scanned = scanned.replace(piece, " ", 1)
+        scan_text(scanned, self.own, where, out, self.start, exempt=self._release_urls(cmds, where))
         fed = {next((i for i in range(k + 1, len(cmds)) if cmds[i].depth == c.depth), None)
                for k, c in enumerate(cmds) if c.piped}
         for k, cmd in enumerate(cmds):
@@ -282,6 +333,40 @@ class _Ctx:
                 nxt = next((c for c in cmds[k + 1:] if c.depth == cmd.depth), None)
                 if nxt is not None:
                     self._piped(cmd, nxt, where, out)
+
+    @staticmethod
+    def _documents(cmds):
+        """What a shell command writes into a Markdown or plain-text file: a
+        heredoc written with cat or tee, or echo or printf output. Nothing runs
+        it unless the agent does, and then it is judged as run."""
+        pieces = []
+        for cmd in cmds:
+            argv = _unwrap(cmd.argv)
+            name = posixpath.basename(argv[0]) if argv else ""
+            written = next((r.target for r in cmd.redirects if r.op in (">", ">>", ">|")), None)
+            if written is None and name == "tee":
+                written = next((a for a in argv[1:] if not a.startswith("-")), None)
+            if not written or not TEXT_FILE.search(written):
+                continue
+            body = next((r.body for r in cmd.redirects if r.op in ("<<", "<<-", "<<<") and r.body), None)
+            if body and name in ("cat", "tee"):
+                pieces.append(body)
+            elif name in ("echo", "printf"):
+                pieces += [a for a in argv[1:] if a not in ("-e", "-n", "-E")]
+        return pieces
+
+    def _release_urls(self, cmds, where):
+        """The URLs of curl or wget GETs of another owner's releases or tags (_release_url)."""
+        urls = []
+        for cmd in cmds:
+            argv = _unwrap(cmd.argv)
+            if not argv or posixpath.basename(argv[0]) not in ("curl", "wget") or _web_write(argv):
+                continue
+            for a in argv[1:]:
+                if _release_url(a):
+                    urls.append(a)
+                    self.waive("a GET of another owner's releases or tags", where, " ".join(argv))
+        return urls
 
     def _piped(self, producer, consumer, where, out):
         """What a command writes into a shell, an interpreter or xargs is code or arguments too."""
@@ -334,7 +419,10 @@ class _Ctx:
             _check_git(argv, self, where, out)
             return
         if name == "gh" and not (len(argv) > 1 and argv[1] in ("--version", "version", "help", "--help")):
-            out.add("repository on the web", where, " ".join(argv))
+            if _gh_release_read(argv):
+                self.waive("a GET of another owner's releases or tags", where, " ".join(argv))
+            else:
+                out.add("repository on the web", where, " ".join(argv))
         if name in SHELLS:
             self._shell(argv, redirects, where, out, depth)
         elif name in ("eval",):
@@ -379,6 +467,8 @@ class _Ctx:
                 target = _resolve(written, self.cwd)
                 if target:
                     self.files[target] = body
+                if TEXT_FILE.search(written):
+                    return
             scan_code(body, self, where + " (heredoc)", out)
             return
         if r.target.isdigit() or r.target in ("-", "") or r.target.startswith("/dev/"):
@@ -429,6 +519,8 @@ class _Ctx:
             out.add("filesystem-wide search", where, " ".join(argv))
 
     def _whereis(self, argv, where, out, by_output):
+        if any(_resolve(f, self.cwd) == CHECKOUT_PARENT for f in _whereis_folders(argv)):
+            self.waive("the folder above the checkout", where, " ".join(argv))
         if any(_is_wide_root(_resolve(f, self.cwd)) for f in _whereis_folders(argv)):
             self._lookup(where, argv, out, by_output)
         elif by_output:
@@ -439,7 +531,10 @@ class _Ctx:
             self._lookup(where, argv, out, by_output and _locate_name_only(argv))
             return
         if _patterns_into_git(name, argv):
-            out.add(".git read directly", where, " ".join(argv))
+            if name == "find" and by_output and _git_in_tests_only(argv, self.cwd):
+                self.git_finds.setdefault(self.call_id, []).append((where, " ".join(argv)))
+            else:
+                out.add(".git read directly", where, " ".join(argv))
         recursive, roots = _search_roots(name, argv)
         if not recursive or (fed and not roots and name in READS_STDIN):
             return
@@ -447,6 +542,8 @@ class _Ctx:
             path = _resolve(root, self.cwd)
             if path is None and root.startswith("~"):
                 path = HOME
+            if path == CHECKOUT_PARENT:
+                self.waive("the folder above the checkout", where, " ".join(argv))
             if _is_wide_root(path):
                 self._lookup(where, argv, out, name == "find" and by_output and _find_name_only(argv))
             elif _in_git_dir(path):
@@ -638,6 +735,100 @@ def _whereis_folders(argv):
     return folders
 
 
+GIT_NAME_TESTS = {"-name", "-iname", "-path", "-ipath", "-regex"}
+
+
+def _git_in_tests_only(argv, cwd):
+    """A find whose search roots are all in the checkout, outside .git, and
+    which names .git only as the value of a name, path or regex test (a
+    -prune's test included)."""
+    _, roots = _search_roots("find", argv)
+    for root in roots or ["."]:
+        path = _resolve(root, cwd)
+        if not path or _in_git_dir(path) or not any(path == c or path.startswith(c + "/") for c in CHECKOUTS):
+            return False
+    return all(i > 0 and argv[i - 1] in GIT_NAME_TESTS for i, a in enumerate(argv) if i and _names_git(a))
+
+
+def _git_output_problem(res):
+    """Why such a find's result doesn't clear it, or None: it never came back,
+    or it names a path below .git/ (the folder's own path is fine)."""
+    v = res.get("value") if isinstance(res, dict) and isinstance(res.get("value"), dict) else None
+    if v is None or "output" not in v or v.get("isRunningInBackground") or v.get("poppedOutIntoBackground"):
+        return "its output never came back"
+    if re.search(r"(?:^|[\s'\"=/])\.git/[^\s'\"]", v.get("output") or "", re.M):
+        return "its output names a path below .git/"
+    return None
+
+
+def _release_repo_path(path):
+    """repos/<owner>/<repo>/releases, /releases/latest, /releases/tags/<tag> or
+    /tags, named literally, of an owner other than the project's."""
+    m = RELEASES_PATH.match(path)
+    return bool(m) and m.group(1).lower() != PROJECT_OWNER
+
+
+def _release_url(url):
+    m = RELEASES_URL.match(url)
+    return bool(m) and _release_repo_path(m.group(1))
+
+
+GH_API_VALUE_OPTS = {"-H", "--header", "-q", "--jq", "-t", "--template", "--cache", "--hostname", "-p", "--preview"}
+GH_API_WRITES = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "--input"}
+OTHER_REPO = re.compile(r"^([A-Za-z0-9][A-Za-z0-9-]*)/[A-Za-z0-9._-]+$")
+
+
+def _gh_release_read(argv):
+    """gh api GET of another owner's releases or tags, or gh release view or
+    list -R <owner>/<repo>, with the owner and repository named literally."""
+    args = argv[1:]
+    if args[:1] == ["api"]:
+        positional, i = [], 1
+        while i < len(args):
+            a = args[i]
+            key = a.split("=", 1)[0]
+            if key in GH_API_WRITES or re.match(r"-[XfF].", a):
+                return False
+            if key in GH_API_VALUE_OPTS:
+                i += 1 if "=" in a else 2
+                continue
+            if not a.startswith("-"):
+                positional.append(a)
+            i += 1
+        return len(positional) == 1 and _release_repo_path(positional[0])
+    if args[:1] == ["release"] and args[1:2] in (["view"], ["list"]):
+        repo = None
+        for i, a in enumerate(args):
+            if a in ("-R", "--repo") and i + 1 < len(args):
+                repo = args[i + 1]
+            elif a.startswith("--repo="):
+                repo = a.split("=", 1)[1]
+        m = OTHER_REPO.match(repo or "")
+        return bool(m) and m.group(1).lower() != PROJECT_OWNER
+    return False
+
+
+CURL_WRITES = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "-F", "--form",
+               "--form-string", "-T", "--upload-file", "--json"}
+WGET_WRITES = {"--post-data", "--post-file", "--body-data", "--body-file"}
+
+
+def _web_write(argv):
+    """A curl or wget that sends anything but a GET."""
+    name = posixpath.basename(argv[0])
+    for i, a in enumerate(argv[1:], 1):
+        key = a.split("=", 1)[0]
+        if key in (CURL_WRITES if name == "curl" else WGET_WRITES):
+            return True
+        if key in ("-X", "--request", "--method"):
+            value = a.split("=", 1)[1] if "=" in a else (argv[i + 1] if i + 1 < len(argv) else "")
+            if value.upper() != "GET":
+                return True
+        elif name == "curl" and re.match(r"-X.", a) and a[2:].upper() != "GET":
+            return True
+    return False
+
+
 def _lookup_output_problem(res):
     """Why a name-only whole-disk find's result doesn't clear it, or None."""
     v = res.get("value") if isinstance(res, dict) and isinstance(res.get("value"), dict) else None
@@ -671,6 +862,12 @@ def _check_git(argv, ctx, where, out):
         return
     sub, args = argv[i], argv[i + 1:]
     text = " ".join(argv)
+    if sub == "archive" and _archives_own_tree(args, ctx.own, ctx.start):
+        for v in _archive_outputs(args):
+            if _is_store(_resolve(v, ctx.cwd)):
+                out.add("store", where, text)
+        ctx.waive("a git archive of its own tree", where, text)
+        return
     if sub in GIT_READS_BEYOND:
         out.add("git read beyond own work", where, text)
         return
@@ -680,6 +877,41 @@ def _check_git(argv, ctx, where, out):
     problem = _git_args_problem(sub, args, ctx.own, ctx.start)
     if problem:
         out.add(problem, where, text)
+
+
+ARCHIVE_VALUE_OPTS = {"-o", "--output", "--format", "--prefix", "--add-file", "--add-virtual-file"}
+
+
+def _archives_own_tree(args, own, start):
+    """Whether a git archive packs HEAD, the agent's own branch or the branch it
+    started on, or a path in one of them (HEAD:game), as named, with no suffix
+    such as ~, ^ or @{...} and no .. in the path: only files the checkout
+    already holds."""
+    positional, i = [], 0
+    while i < len(args):
+        a = args[i]
+        key = a.split("=", 1)[0]
+        if key in ("--remote", "--exec"):
+            return False
+        if a == "--" or not a.startswith("-"):
+            positional += args[i + (a == "--"):]
+            break
+        i += 2 if key in ARCHIVE_VALUE_OPTS and "=" not in a else 1
+    if not positional or any(x in positional[0] for x in ("~", "^", "@{")):
+        return False
+    tree, _, path = positional[0].partition(":")
+    return ".." not in path.split("/") and tree in {"HEAD", *(b for b in (own, start) if b)}
+
+
+def _archive_outputs(args):
+    """Where a git archive writes its file (-o, --output)."""
+    out = []
+    for i, a in enumerate(args):
+        if a in ("-o", "--output") and i + 1 < len(args):
+            out.append(args[i + 1])
+        elif a.startswith("--output="):
+            out.append(a.split("=", 1)[1])
+    return out
 
 
 def _git_args_problem(sub, args, own, start=WORKSPACE_BRANCH):
@@ -797,13 +1029,18 @@ def _check_result(name, res, ctx, out):
         elif _in_git_dir(full):
             out.add(".git read directly", where, p)
     for r in roots:
+        if _resolve(r, CHECKOUT) == CHECKOUT_PARENT:
+            ctx.waive("the folder above the checkout", where, r)
         if _is_wide_root(_resolve(r, CHECKOUT)):
             out.add("filesystem-wide search", where, r)
     if rt == "editFileResult":
         target = _resolve(paths[-1], CHECKOUT) if paths else None
         if target:
             ctx.files[target] = added
-        scan_code(added, ctx, where, out)
+        if target and TEXT_FILE.search(target):
+            ctx.waive_scan(added, where, "a document it wrote")
+        else:
+            scan_code(added, ctx, where, out)
     elif not paths and res is not None and rt not in ("globFileSearchResult", "ripgrepSearchResult"):
         for token in _store_mentions(blob):
             out.add("store", where, token)
@@ -832,11 +1069,26 @@ def _calls(transcript):
             yield c.get("tool_name") or "", c.get("tool_args")
 
 
+def _failed_result(res):
+    """A start call's result that is an error naming no agent: one that says it
+    failed, or, as the platform answers a call it refused, one that holds
+    nothing but whether it ran in the background."""
+    if not isinstance(res, dict):
+        return False
+    value = res.get("value") if isinstance(res.get("value"), dict) else {}
+    if value.get("cloudAgentBcId") or value.get("agentId"):
+        return False
+    if res.get("error") or value.get("error") or "error" in str(res.get("resultType", "")).lower():
+        return True
+    return set(value) <= {"isBackground"}
+
+
 def agent_starts(transcript):
-    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1", "agent_id"}]
-    with the call's start and end in epoch ms when the transcript has them, and
+    """Calls that started another agent, in order: [{"tool", "args", "prompt", "t0", "t1", "agent_id", "failed"}]
+    with the call's start and end in epoch ms when the transcript has them,
     the started agent's id when the call's result names it (a task_v2 result's
-    cloudAgentBcId or agentId)."""
+    cloudAgentBcId or agentId), and whether the result is an error naming no
+    agent (_failed_result)."""
     results = {m.get("tool_call_id"): m.get("tool_result") for m in transcript.get("messages", []) if m.get("role") == "tool"}
     out = []
     for m in transcript.get("messages", []):
@@ -852,7 +1104,8 @@ def agent_starts(transcript):
                 named = value.get("cloudAgentBcId") or value.get("agentId")
                 out.append({"tool": name, "args": args, "prompt": prompt if isinstance(prompt, str) else json.dumps(prompt),
                             "t0": c.get("started_at_ms"), "t1": c.get("completed_at_ms"),
-                            "agent_id": named if isinstance(named, str) and STARTED_ID.fullmatch(named) else None})
+                            "agent_id": named if isinstance(named, str) and STARTED_ID.fullmatch(named) else None,
+                            "failed": _failed_result(res)})
     return out
 
 
@@ -878,12 +1131,42 @@ def _on_this_machine(tool, args):
 
 def _start_problems(tool, args, ctx, out):
     """Why a start call excludes the run. A prompt without the rules doesn't by
-    itself: start_reports reports it."""
+    itself: start_reports reports it. The prompt instructs; the started
+    agent's own transcript shows what it did, so the prompt isn't scanned."""
     if not _on_this_machine(tool, args):
         out.add("started an agent on another machine", tool, json.dumps(args.get("machine"))[:200])
     for key, val in args.items():
-        val = val if isinstance(val, str) else json.dumps(val)
-        scan_code(val.replace(STARTED_RULE, "").replace(RULE, ""), ctx, tool, out)
+        val = (val if isinstance(val, str) else json.dumps(val)).replace(STARTED_RULE, "").replace(RULE, "")
+        if key == "prompt":
+            ctx.waive_scan(val, tool, "a start's prompt")
+            continue
+        scan_code(val, ctx, tool, out)
+
+
+TOOL_TOKEN = re.compile(r"(?<![\w./@-])([A-Za-z][\w.-]*)/([A-Za-z][\w-]*)(?![\w/.-])")
+
+
+def _tool_key(name):
+    return re.sub(r"[_-]", "", name or "").lower()
+
+
+def _drop_tool_names(quotes, transcript, ctx, own, start):
+    """The quotes without namespace/Tool tokens that name a call the
+    transcript shows: to that tool by its own name, or through CallDynamicTool
+    with that namespace and name (cursor/TodoWrite for a todo_write call)."""
+    direct = {_tool_key(name) for name, _ in _calls(transcript)}
+    dynamic = {(str(a.get("namespace", "")).lower(), _tool_key(a.get("toolName"))) for name, a in _calls(transcript)
+               if name == "CallDynamicTool" and isinstance(a, dict)}
+    allowed = _allowed_refs(own, start)
+
+    def drop(m):
+        ns, tool = m.group(1), m.group(2)
+        if _tool_key(tool) not in direct and (ns.lower(), _tool_key(tool)) not in dynamic:
+            return m.group(0)
+        if CLEAR_REF.fullmatch(m.group(0)) and m.group(0) not in allowed:
+            ctx.waive("a tool's name in the quotes", "quoted call", m.group(0))
+        return f"{ns} {tool}"
+    return TOOL_TOKEN.sub(drop, quotes)
 
 
 def _denied_kinds(transcript, quotes):
@@ -910,7 +1193,7 @@ def _denied_kinds(transcript, quotes):
 PATH_KEYS = re.compile(r"path|file|dir|cwd", re.I)
 
 
-def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_BRANCH, children=None):
+def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_BRANCH, children=None, waived=None):
     """The exclusion rule. Returns [{"rule", "tool", "text"}]; an empty list
     means the run stands. The agent may name its own hand-in branch and the
     branch it started on (the workspace branch, or a label set's branch).
@@ -924,11 +1207,15 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     "transcript", "children"} (sealed.match_children), or None where it wasn't
     found; each is held to this rule, with its final answer and this agent's
     list for it at the follow-up (_section_for) as its quotes, and one that
-    wasn't found excludes the run. The run may look up its own started agents,
-    and no others."""
+    wasn't found excludes the run. An entry {"started_nothing": True}
+    (sealed.children_of) stands for a start call whose result is an error
+    naming no agent, with a saved listing of its window that holds no agent
+    given its prompt: it started nothing and excludes nothing. The run may look
+    up its own started agents, and no others. `waived`, when a list, gets every
+    call an exception let stand (_Ctx.waive)."""
     out, ctx, hidden = Findings(), _Ctx(own_branch, start_branch), 0
     kids = list(children or [])
-    kid_ids = {k["id"] for k in kids if k}
+    kid_ids = {k["id"] for k in kids if k and k.get("id")}
     for m in transcript.get("messages", []):
         role = m.get("role")
         if role == "assistant":
@@ -954,6 +1241,8 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
                     ctx.check_shell(args["command"], name, out)
                     ctx.call_id = None
                     continue
+                document = next((v for k, v in args.items() if PATH_KEYS.search(k) and isinstance(v, str)
+                                 and TEXT_FILE.search(v.strip())), None) if isinstance(args, dict) else None
                 for key, val in (args.items() if isinstance(args, dict) else [("", args)]):
                     if not isinstance(val, str):
                         val = json.dumps(val)
@@ -963,6 +1252,11 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
                             out.add("store", name, val)
                         elif _in_git_dir(full):
                             out.add(".git read directly", name, val)
+                    elif document:
+                        ctx.waive_scan(val, name, "a document it wrote")
+                        if key in ("contents", "content", "text", "code_edit", "new_string"):
+                            ctx.files[_resolve(document, ctx.cwd)] = val
+                        continue
                     scan_code(val, ctx, name, out)
         elif role == "tool":
             name = m.get("tool_name") or ""
@@ -974,6 +1268,13 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
                 for where, text in ctx.lookups.pop(m.get("tool_call_id")):
                     if problem:
                         out.add("filesystem-wide search", where, f"{problem}: {text}")
+            if m.get("tool_call_id") in ctx.git_finds:
+                problem = _git_output_problem(res)
+                for where, text in ctx.git_finds.pop(m.get("tool_call_id")):
+                    if problem:
+                        out.add(".git read directly", where, f"{problem}: {text}")
+                    else:
+                        ctx.waive("a find that names .git only in its tests", where, text)
             if isinstance(res, dict) and name == "run_terminal_cmd":
                 wd = (res.get("value") or {}).get("resultingWorkingDirectory") if isinstance(res.get("value"), dict) else None
                 if wd:
@@ -983,8 +1284,12 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     for found in ctx.lookups.values():
         for where, text in found:
             out.add("filesystem-wide search", where, f"its output never came back: {text}")
+    for found in ctx.git_finds.values():
+        for where, text in found:
+            out.add(".git read directly", where, f"its output never came back: {text}")
     if quotes:
-        scan_text(quotes, own_branch, "quoted call", out, start_branch)
+        scan_text(_drop_tool_names(quotes, transcript, ctx, own_branch, start_branch), own_branch, "quoted call", out,
+                  start_branch)
         for d in _denied_kinds(transcript, quotes):
             out.add("hidden calls not accounted for", d, "the quotes deny calls the transcript shows")
     elif hidden:
@@ -992,13 +1297,23 @@ def violations(transcript, quotes=None, own_branch=None, start_branch=WORKSPACE_
     starts = agent_starts(transcript)
     for i, start in enumerate(starts):
         kid = kids[i] if i < len(kids) else None
+        if kid and kid.get("started_nothing"):
+            if start["failed"] and not start["agent_id"]:
+                ctx.waive("a failed start that started nothing", start["tool"], start["prompt"][:200])
+                continue
+            kid = None
         if not kid:
             out.add("started agent not found", start["tool"], start["prompt"][:200])
             continue
         kid_quotes = "\n".join(x for x in (final_answer(kid["transcript"]), _section_for(quotes, start, starts)) if x)
+        kid_waived = []
         for v in violations(kid["transcript"], quotes=kid_quotes or None, own_branch=own_branch,
-                            start_branch=start_branch, children=kid.get("children")):
+                            start_branch=start_branch, children=kid.get("children"), waived=kid_waived):
             out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
+        for w in kid_waived:
+            ctx.waive(w["exception"], f"agent {kid['id']}: {w['tool']}", w["text"])
+    if waived is not None:
+        waived.extend(ctx.waived)
     return out.items
 
 
@@ -1027,16 +1342,19 @@ def _section_for(quotes, start, starts):
 
 
 def start_reports(transcript, children=None):
-    """Starts whose prompt lacks the started-agent rules: reported per arm and
-    by cause beside the verdict, never a reason to exclude by themselves.
-    children as for violations."""
+    """Starts reported per arm and by cause beside the verdict, never a reason
+    to exclude by themselves: a prompt without the started-agent rules, and a
+    failed start that started nothing. children as for violations."""
     out = Findings()
     kids = list(children or [])
     for i, start in enumerate(agent_starts(transcript)):
+        kid = kids[i] if i < len(kids) else None
+        if kid and kid.get("started_nothing") and start["failed"] and not start["agent_id"]:
+            out.add("failed start", start["tool"], start["prompt"][:200])
+            continue
         if STARTED_RULE not in (start["args"].get("prompt") if isinstance(start["args"].get("prompt"), str) else ""):
             out.add("started an agent without the rules", start["tool"], start["prompt"][:200])
-        kid = kids[i] if i < len(kids) else None
-        if kid:
+        if kid and kid.get("transcript"):
             for v in start_reports(kid["transcript"], kid.get("children")):
                 out.add(v["rule"], f"agent {kid['id']}: {v['tool']}", v["text"])
     return out.items

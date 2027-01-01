@@ -38,7 +38,7 @@ def test_each_row_carries_its_model_options_and_its_arms_silence_limit(tmp_path)
     rows = {e.jobs()[i]["arm"]: r for i, r in enumerate(e.dispatch_sealed())}
     assert {a: (r["options"], r["silence_minutes"]) for a, r in rows.items()} == {
         "none": ({"reasoning_effort": "medium"}, 60), "twin": ({"reasoning_effort": "medium"}, 90)}
-    assert read_yaml(EVALS_ROOT / "experiments" / "batch1.yaml")["dispatch"]["silence_minutes_by_arm"] == {"playtest": 90}
+    assert read_yaml(EVALS_ROOT / "experiments" / "batch1b.yaml")["dispatch"]["silence_minutes_by_arm"] == {"playtest": 90}
 
 
 def test_the_dispatchers_instructions_name_each_rows_branch_limit_and_the_stop_step(tmp_path):
