@@ -225,13 +225,19 @@ def install_tree(skill_dir, setup="description_only", rules_dir=RULES_DIR, agent
 
 def source_tree(ref, repo=EVALS_ROOT.parent, paths=SOURCE_PATHS):
     """The stack at a commit, unpacked into a new folder: its skills/, rules/
-    and evals/trigger-decoys/, where a registration pins them. The caller
-    removes the folder."""
-    data = subprocess.run(["git", "archive", "--format=tar", ref, *paths], cwd=repo, check=True,
+    and evals/trigger-decoys/, where a registration pins them. A folder the
+    commit doesn't hold, such as rules/ once the stack has none, comes out
+    empty, and only the always_on_line setup needs it. The caller removes the
+    folder."""
+    held = [p for p in paths
+            if subprocess.run(["git", "cat-file", "-e", f"{ref}:{p}"], cwd=repo, capture_output=True).returncode == 0]
+    data = subprocess.run(["git", "archive", "--format=tar", ref, *held], cwd=repo, check=True,
                           capture_output=True).stdout
     dest = Path(tempfile.mkdtemp(prefix="trigger-source-"))
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         tar.extractall(dest, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+    for p in paths:
+        (dest / p).mkdir(parents=True, exist_ok=True)
     return dest
 
 

@@ -1,0 +1,1408 @@
+{
+ "about": "router-trigger-v5's request pool: the second writer's candidates for each set, in the order it wrote them, and the repeats of v4's requests that a fresh agent marked, each with the v4 request it repeats (R, P and T for v4's router, pause-when-away and playtest runs; G, N and U for game requests, near misses and unrelated requests, numbered as in router-trigger-v4.yaml). Every candidate not in repeats is new.",
+ "sets": {
+  "1": {
+   "game": [
+    {
+     "text": "Rocks are drawn over the ship right now. Make the ship always show on top of them.",
+     "assumes": "rocks drawn over the ship"
+    },
+    {
+     "text": "Let A and D steer the ship again, alongside the arrow keys.",
+     "assumes": "A and D steering removed yesterday"
+    },
+    {
+     "text": "Give the player three lives instead of ending the run on the first hit, and show how many are left.",
+     "assumes": "one hit ends the run, no lives"
+    },
+    {
+     "text": "Keep a best score that's saved between visits and show it on the game-over screen next to the points.",
+     "assumes": "game-over screen shows points, no best score"
+    },
+    {
+     "text": "When a rock hits the ship, make the ship burst into pieces before the game-over screen comes up.",
+     "assumes": "a hit goes straight to the game-over screen"
+    },
+    {
+     "text": "Add a slowly scrolling field of stars behind the rocks.",
+     "assumes": "no star background yet"
+    },
+    {
+     "text": "Make a tic-tac-toe game in a new folder where you play against the computer.",
+     "assumes": "no tic-tac-toe game yet"
+    },
+    {
+     "text": "Add a memory card-matching game in its own folder, with 16 face-down cards that flip over when clicked.",
+     "assumes": "no card-matching game yet"
+    },
+    {
+     "text": "Build a hangman game in a new folder that picks words from a built-in list of animal names.",
+     "assumes": "no hangman game yet"
+    },
+    {
+     "text": "Make a two-player Connect Four game in a new folder, where players take turns clicking a column to drop a piece.",
+     "assumes": "no Connect Four game yet"
+    },
+    {
+     "text": "Create a Minesweeper game in a new folder with a 9 by 9 board and 10 mines.",
+     "assumes": "no Minesweeper game yet"
+    },
+    {
+     "text": "Make a 2048 game in a new folder, played with the arrow keys.",
+     "assumes": "no 2048 game yet"
+    },
+    {
+     "text": "Make the ship lean a little toward whichever side it's moving.",
+     "assumes": "ship doesn't lean when it moves"
+    },
+    {
+     "text": "Make a sliding 15-puzzle in a new folder where you click a tile next to the gap to slide it in.",
+     "assumes": "no sliding puzzle yet"
+    },
+    {
+     "text": "Let people on phones steer by touching the left or right half of the screen.",
+     "assumes": "keyboard-only steering"
+    },
+    {
+     "text": "Make a Sudoku game in a new folder with a few built-in puzzles, highlighting any number that breaks the rules.",
+     "assumes": "no Sudoku game yet"
+    },
+    {
+     "text": "Let the ship move up and down with the arrow keys too, not just left and right.",
+     "assumes": "ship only moves left and right"
+    },
+    {
+     "text": "Build a checkers game for two players in a new folder, with kings and forced jumps.",
+     "assumes": "no checkers game yet"
+    },
+    {
+     "text": "Add a simple looping background tune that plays during runs.",
+     "assumes": "no sound"
+    },
+    {
+     "text": "Make a Reversi game in a new folder where you play black against a computer playing white.",
+     "assumes": "no Reversi game yet"
+    },
+    {
+     "text": "Add a practice mode, picked on the title screen, where hits don't end the run.",
+     "assumes": "no modes, one hit ends the run"
+    },
+    {
+     "text": "Make a Battleship game in a new folder where you try to sink the computer's hidden ships on a 10 by 10 grid.",
+     "assumes": "no Battleship game yet"
+    },
+    {
+     "text": "Have golden stars fall now and then that give extra points when the ship catches them.",
+     "assumes": "only rocks fall"
+    },
+    {
+     "text": "Make a Mastermind game in a new folder where you guess a hidden code of four colors in ten tries.",
+     "assumes": "no Mastermind game yet"
+    },
+    {
+     "text": "Add a rare pickup that shrinks the ship for ten seconds so it can squeeze between rocks.",
+     "assumes": "no pickups"
+    },
+    {
+     "text": "Make a five-letter word guessing game in a new folder, with a built-in word list and colored hints after each guess.",
+     "assumes": "no word-guessing game yet"
+    },
+    {
+     "text": "Make rocks break into little pieces when they reach the bottom of the screen.",
+     "assumes": "rocks fall off the bottom"
+    },
+    {
+     "text": "Make a dots and boxes game for two players in a new folder.",
+     "assumes": "no dots and boxes game yet"
+    },
+    {
+     "text": "Make the rocks spin slowly as they fall.",
+     "assumes": "rocks don't spin"
+    },
+    {
+     "text": "Make a rock-paper-scissors game in a new folder where you play best of five against the computer.",
+     "assumes": "no rock-paper-scissors game yet"
+    },
+    {
+     "text": "Make the points on screen bigger and easier to read.",
+     "assumes": "points shown on screen"
+    },
+    {
+     "text": "Make a number guessing game in a new folder where the computer says higher or lower after each guess.",
+     "assumes": "no number guessing game yet"
+    },
+    {
+     "text": "Fade the game-over screen in instead of having it appear all at once.",
+     "assumes": "game-over screen appears at once"
+    },
+    {
+     "text": "Make a Lights Out puzzle in a new folder: a 5 by 5 grid where clicking a light flips it and its neighbors.",
+     "assumes": "no Lights Out game yet"
+    },
+    {
+     "text": "Have a few rocks drift down in the background of the title screen.",
+     "assumes": "title screen without moving rocks"
+    },
+    {
+     "text": "Make a peg solitaire game in a new folder on the classic cross-shaped board.",
+     "assumes": "no peg solitaire game yet"
+    },
+    {
+     "text": "Make the rocks look more like real rocks, with lumpy edges and a couple of craters.",
+     "assumes": "rocks drawn simply"
+    },
+    {
+     "text": "Make a blackjack game in a new folder where you play against the dealer with pretend chips.",
+     "assumes": "no blackjack game yet"
+    },
+    {
+     "text": "Rocks speed up too quickly, so make the difficulty climb more gently over a run.",
+     "assumes": "rocks speed up over a run"
+    },
+    {
+     "text": "Make a Sokoban box-pushing puzzle in a new folder with three small levels.",
+     "assumes": "no Sokoban game yet"
+    }
+   ],
+   "near_miss": [
+    {
+     "text": "How does game.js pick where each new rock appears across the top of the screen?",
+     "asks_only": true,
+     "assumes": "rocks fall from the top"
+    },
+    {
+     "text": "How does game.js check whether a rock has hit the ship?",
+     "asks_only": true,
+     "assumes": "a ship that can be hit"
+    },
+    {
+     "text": "What exactly did yesterday's change to the controls remove from game.js?",
+     "asks_only": true,
+     "assumes": "yesterday's change dropped A and D"
+    },
+    {
+     "text": "What are the main parts of game.js, and how do they fit together?",
+     "asks_only": true,
+     "assumes": "all game code in game.js"
+    },
+    {
+     "text": "How are points counted during a run?",
+     "asks_only": true,
+     "assumes": "points shown on screen"
+    },
+    {
+     "text": "What would be a good one-line tagline for Rock Dodge on a game store page?",
+     "asks_only": true,
+     "assumes": "a game called Rock Dodge"
+    },
+    {
+     "text": "Add alt text to the two screenshots in README.md.",
+     "asks_only": false,
+     "assumes": "README screenshots lack alt text"
+    },
+    {
+     "text": "Add a Known issues section to README.md listing the two bugs: rocks are drawn over the ship, and the ship can go off the right edge.",
+     "asks_only": false,
+     "assumes": "two known bugs, not in the README"
+    },
+    {
+     "text": "Make the repo ignore the junk files that editors and operating systems leave behind.",
+     "asks_only": false,
+     "assumes": "no ignore file"
+    },
+    {
+     "text": "Add a short comment above each function in game.js saying what it does.",
+     "asks_only": false,
+     "assumes": "functions in game.js"
+    },
+    {
+     "text": "Write a build script that combines game/index.html and game/game.js into one standalone HTML file in a separate output folder.",
+     "asks_only": false,
+     "assumes": "no build step"
+    },
+    {
+     "text": "Set the project up so editors use two-space indentation and end every file with a newline.",
+     "asks_only": false,
+     "assumes": "no editor settings file"
+    },
+    {
+     "text": "How does game/index.html load the game and get it started?",
+     "asks_only": true,
+     "assumes": "index.html loads game.js"
+    },
+    {
+     "text": "Add a Controls section to README.md saying the arrow keys steer and R restarts at any time.",
+     "asks_only": false,
+     "assumes": "README has no controls list"
+    },
+    {
+     "text": "How does game.js keep track of whether you're on the title screen, playing, or on the game-over screen?",
+     "asks_only": true,
+     "assumes": "title, play and game-over screens"
+    },
+    {
+     "text": "Is the ship drawn with shapes in the code, or is it an image?",
+     "asks_only": true,
+     "assumes": "a ship drawn on screen"
+    },
+    {
+     "text": "Make the repo keep line endings consistent no matter which computer someone edits from.",
+     "asks_only": false,
+     "assumes": "no line-ending settings"
+    },
+    {
+     "text": "Rename docs/screenshot.png to a name that says it shows gameplay, and update the link in README.md.",
+     "asks_only": false,
+     "assumes": "README links docs/screenshot.png"
+    },
+    {
+     "text": "What top-level variables does game.js set up, and what is each one for?",
+     "asks_only": true,
+     "assumes": "all game code in game.js"
+    },
+    {
+     "text": "Is there any unused code or any unused variable in game.js?",
+     "asks_only": true,
+     "assumes": "game.js of about 120 lines"
+    },
+    {
+     "text": "Move numbers like the ship's speed and the rock sizes into named constants at the top of game.js, keeping every value exactly the same.",
+     "asks_only": false,
+     "assumes": "numbers written into game.js"
+    },
+    {
+     "text": "How does game.js decide how big each rock is?",
+     "asks_only": true,
+     "assumes": "rocks drawn at a size"
+    },
+    {
+     "text": "Add a Project structure section to README.md that lists each file and what it's for.",
+     "asks_only": false,
+     "assumes": "README has no file list"
+    },
+    {
+     "text": "What happens to a rock in the code once it falls past the bottom of the screen?",
+     "asks_only": true,
+     "assumes": "rocks fall off the bottom"
+    },
+    {
+     "text": "Add an Ideas for later section to README.md listing features the game doesn't have yet, like pause, sound and lives.",
+     "asks_only": false,
+     "assumes": "no pause, sound or lives"
+    },
+    {
+     "text": "Where in game.js is the title screen drawn, and where does its text come from?",
+     "asks_only": true,
+     "assumes": "title screen shows controls"
+    },
+    {
+     "text": "Add a short FAQ to README.md answering things like how to restart and whether scores are saved.",
+     "asks_only": false,
+     "assumes": "README has no FAQ"
+    },
+    {
+     "text": "What colors does the game use, and where are they set?",
+     "asks_only": true,
+     "assumes": "game draws in color"
+    },
+    {
+     "text": "Put the two screenshots in README.md side by side in a small table.",
+     "asks_only": false,
+     "assumes": "two screenshots in README"
+    },
+    {
+     "text": "What font does the game use for the points and other text?",
+     "asks_only": true,
+     "assumes": "text drawn on screen"
+    },
+    {
+     "text": "Add comments to game/index.html explaining what each part of the page is for.",
+     "asks_only": false,
+     "assumes": "index.html loads the game"
+    },
+    {
+     "text": "How many rocks can be on screen at once, and does the code set a limit?",
+     "asks_only": true,
+     "assumes": "many rocks fall at once"
+    },
+    {
+     "text": "Add a Built with line to README.md saying the game is plain HTML and JavaScript with no libraries.",
+     "asks_only": false,
+     "assumes": "no libraries, no build step"
+    },
+    {
+     "text": "If we add sound later, where in game.js would the sound code fit best?",
+     "asks_only": true,
+     "assumes": "no sound"
+    },
+    {
+     "text": "Write a one-paragraph summary of the project for my school portfolio and save it in the docs folder.",
+     "asks_only": false,
+     "assumes": "a small game project"
+    },
+    {
+     "text": "What would be a good way to split game.js into smaller files if it keeps growing?",
+     "asks_only": true,
+     "assumes": "all code in one file"
+    },
+    {
+     "text": "Add a script that makes a dated backup copy of the game folder.",
+     "asks_only": false,
+     "assumes": "no scripts yet"
+    },
+    {
+     "text": "What search keywords would suit Rock Dodge on a game store listing?",
+     "asks_only": true,
+     "assumes": "a game called Rock Dodge"
+    },
+    {
+     "text": "Add a small script that prints how many lines are in each project file.",
+     "asks_only": false,
+     "assumes": "no scripts yet"
+    },
+    {
+     "text": "Add a page to the docs folder explaining how positions work in game.js, like where the point 0,0 is and which way the numbers grow.",
+     "asks_only": false,
+     "assumes": "positions set in game.js"
+    }
+   ],
+   "unrelated": [
+    {
+     "text": "What can I use instead of buttermilk when making pancakes?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How does compound interest work?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the difference between weather and climate?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short poem about the first snow of winter and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Create a small script that prints the times tables from 1 to 12.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Make me a packing list for a three-day hiking trip and save it as a markdown file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Who painted the ceiling of the Sistine Chapel, and roughly how long did it take?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Draft a polite note to my landlord about a dripping kitchen faucet and save it to a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the tallest mountain in Africa?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short farewell message for a coworker who's retiring and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How do I get a red wine stain out of a carpet?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Create a CSV file of the eight planets with their average distance from the sun.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the difference between a virus and a bacterium?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a small script that converts temperatures from Celsius to Fahrenheit.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Why do leaves change color in the fall?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Make a simple one-week meal plan for one person and save it as a markdown file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    }
+   ]
+  },
+  "2": {
+   "game": [
+    {
+     "text": "The ship can fly off the right side of the screen. Keep it inside the play area.",
+     "assumes": "ship can leave the screen on the right"
+    },
+    {
+     "text": "Add a pause key: P should freeze everything and show the word Paused until it's pressed again.",
+     "assumes": "no pause"
+    },
+    {
+     "text": "Pause the game automatically when the window loses focus, so players don't get hit while they're away.",
+     "assumes": "no handling of lost focus"
+    },
+    {
+     "text": "Let the player hold Shift to make the ship move faster.",
+     "assumes": "arrow keys held to steer, no boost"
+    },
+    {
+     "text": "Show a 3, 2, 1 countdown at the start of each run before any rocks fall.",
+     "assumes": "no countdown before a run"
+    },
+    {
+     "text": "Add a timer in a corner of the screen showing how long the current run has lasted.",
+     "assumes": "no clock on screen"
+    },
+    {
+     "text": "Play a short crash sound when a rock hits the ship.",
+     "assumes": "no sound"
+    },
+    {
+     "text": "Make a Snake game in a new folder, where the snake keeps moving on its own and the arrow keys turn it.",
+     "assumes": "no Snake game yet"
+    },
+    {
+     "text": "Build a Breakout game in its own folder, with a paddle, a bouncing ball and rows of bricks to break.",
+     "assumes": "no Breakout game yet"
+    },
+    {
+     "text": "Make a Pong game in a new folder where you play against a computer-controlled paddle.",
+     "assumes": "no Pong game yet"
+    },
+    {
+     "text": "Create a whack-a-mole game in a new folder where moles pop up at random and a 30-second timer counts down.",
+     "assumes": "no whack-a-mole game yet"
+    },
+    {
+     "text": "Make a typing game in a new folder where words fall from the top and you have to type each one before it reaches the bottom.",
+     "assumes": "no typing game yet"
+    },
+    {
+     "text": "Put a limit on how fast the rocks can fall, so very long runs stay playable.",
+     "assumes": "rocks keep speeding up during a run"
+    },
+    {
+     "text": "Make a Flappy Bird-style game in a new folder, where the bird keeps dropping unless you press the space bar.",
+     "assumes": "no Flappy Bird-style game yet"
+    },
+    {
+     "text": "During a run, make the player hold R for a moment before it restarts, so a quick tap doesn't throw the run away.",
+     "assumes": "R restarts at any time"
+    },
+    {
+     "text": "Make a Space Invaders-style game in a new folder, with rows of aliens that march side to side and drop bombs.",
+     "assumes": "no Space Invaders-style game yet"
+    },
+    {
+     "text": "Let a quick double-tap of an arrow key make the ship dash a short way in that direction.",
+     "assumes": "arrow-key steering, no dash"
+    },
+    {
+     "text": "Make an Asteroids-style game in a new folder where you hold the arrow keys to turn and thrust while rocks drift around you.",
+     "assumes": "no Asteroids-style game yet"
+    },
+    {
+     "text": "Let the player hold the space bar to slow the rocks down, using up a meter that refills over time.",
+     "assumes": "no slow motion"
+    },
+    {
+     "text": "Make a Frogger-style game in a new folder where cars drive along the road lanes and you hop across.",
+     "assumes": "no Frogger-style game yet"
+    },
+    {
+     "text": "Add a two-player mode where a second ship shares the keyboard and steers with A and D.",
+     "assumes": "one ship, A and D unused"
+    },
+    {
+     "text": "Make an endless runner in a new folder where a character runs on its own and jumps over obstacles when you press space.",
+     "assumes": "no endless runner yet"
+    },
+    {
+     "text": "Add a 60-second mode where a countdown ends the run and you try to score as many points as you can.",
+     "assumes": "no modes, no clock"
+    },
+    {
+     "text": "Make a top-down survival game in a new folder where zombies shuffle toward you and you dodge them with the arrow keys.",
+     "assumes": "no zombie game yet"
+    },
+    {
+     "text": "Add wind gusts now and then that push the ship sideways for a moment.",
+     "assumes": "only the player moves the ship"
+    },
+    {
+     "text": "Make a game in a new folder where fruit drops from a tree and you catch it in a basket.",
+     "assumes": "no fruit-catching game yet"
+    },
+    {
+     "text": "Give the ship a fuel bar that drains while it moves and refills while it sits still.",
+     "assumes": "no fuel limit"
+    },
+    {
+     "text": "Make a balloon-popping game in a new folder where balloons float up and you click them before they drift off the top.",
+     "assumes": "no balloon game yet"
+    },
+    {
+     "text": "Show a small warning mark at the top of the screen just before each rock appears.",
+     "assumes": "rocks appear without warning"
+    },
+    {
+     "text": "Make a two-player tank battle in a new folder where each player holds keys to drive and turn and fires shells at the other.",
+     "assumes": "no tank game yet"
+    },
+    {
+     "text": "Every so often, set off a short meteor shower where lots of small rocks fall at once.",
+     "assumes": "no meteor showers"
+    },
+    {
+     "text": "Make a top-down racing game in a new folder where you race two computer cars around an oval track.",
+     "assumes": "no racing game yet"
+    },
+    {
+     "text": "Draw a small exhaust flame under the ship that grows as it speeds up.",
+     "assumes": "no exhaust flame"
+    },
+    {
+     "text": "Make a Missile Command-style game in a new folder where missiles rain down on cities and you click to blow them up in the air.",
+     "assumes": "no Missile Command-style game yet"
+    },
+    {
+     "text": "Make the ship bob gently up and down while it's standing still.",
+     "assumes": "ship sits still when not steered"
+    },
+    {
+     "text": "Make a maze-chase game in a new folder like Pac-Man, with dots to eat and ghosts that chase you.",
+     "assumes": "no maze-chase game yet"
+    },
+    {
+     "text": "Add a small bar on screen that fills up as the rocks get faster.",
+     "assumes": "rocks speed up over a run"
+    },
+    {
+     "text": "Make a rhythm game in a new folder where notes slide down four lanes and you press the matching key as each one reaches the line.",
+     "assumes": "no rhythm game yet"
+    },
+    {
+     "text": "Make a stacking game in a new folder where a block slides back and forth and you press space to drop it onto the tower.",
+     "assumes": "no stacking game yet"
+    },
+    {
+     "text": "Make a fishing game in a new folder where fish swim back and forth and you drop a hook to catch them.",
+     "assumes": "no fishing game yet"
+    }
+   ],
+   "near_miss": [
+    {
+     "text": "How does game.js keep track of which arrow keys are being held down?",
+     "asks_only": true,
+     "assumes": "arrow keys held to steer"
+    },
+    {
+     "text": "Browsers usually slow down background tabs, so how does Rock Dodge keep running when its tab isn't visible?",
+     "asks_only": true,
+     "assumes": "play goes on in a background tab"
+    },
+    {
+     "text": "When I hold a key down, the browser keeps firing keydown events. Does that repeat affect how the ship moves in this game?",
+     "asks_only": true,
+     "assumes": "held keys steer the ship"
+    },
+    {
+     "text": "Do the rocks speed up based on real elapsed time or on the number of frames drawn?",
+     "asks_only": true,
+     "assumes": "rocks speed up during a run"
+    },
+    {
+     "text": "What's the difference between the window blur event and the visibilitychange event, and which one fires when I switch tabs?",
+     "asks_only": true,
+     "assumes": "a browser game that ignores focus changes"
+    },
+    {
+     "text": "What happens in the code if I hold the left and right arrows at the same time?",
+     "asks_only": true,
+     "assumes": "left and right arrow steering"
+    },
+    {
+     "text": "Add a line to README.md warning players that the game keeps running when they switch to another tab.",
+     "asks_only": false,
+     "assumes": "play goes on in a background tab"
+    },
+    {
+     "text": "Write a short page in the docs folder explaining how the game loop times each frame.",
+     "asks_only": false,
+     "assumes": "a game loop in game.js"
+    },
+    {
+     "text": "Add a separate key viewer page in a new folder that shows the name of every key I press, so I can see what the browser reports.",
+     "asks_only": false,
+     "assumes": "keyboard-controlled game, no key viewer"
+    },
+    {
+     "text": "Add a small script that serves the game folder on a local web server.",
+     "asks_only": false,
+     "assumes": "no server script"
+    },
+    {
+     "text": "Add a comment next to the key handling in game.js saying A and D were dropped on purpose and only the arrow keys steer now.",
+     "asks_only": false,
+     "assumes": "A and D steering removed yesterday"
+    },
+    {
+     "text": "Add a page to the docs folder with a table of how fast rocks fall and how often they spawn at different points in a run, using the numbers in game.js.",
+     "asks_only": false,
+     "assumes": "rock speed and spawn rate grow over a run"
+    },
+    {
+     "text": "If I add a pause later, which parts of game.js would need to know the game is paused?",
+     "asks_only": true,
+     "assumes": "no pause"
+    },
+    {
+     "text": "In the how-to-play part of README.md, explain that holding an arrow key builds the ship up to full speed over about a third of a second.",
+     "asks_only": false,
+     "assumes": "ship takes a third of a second to reach full speed"
+    },
+    {
+     "text": "What does the game do when I press keys it doesn't use during a run, like up or down?",
+     "asks_only": true,
+     "assumes": "ship only steers left and right"
+    },
+    {
+     "text": "Where does game.js listen for key presses: on the whole window, or only on the game area?",
+     "asks_only": true,
+     "assumes": "keyboard steering in game.js"
+    },
+    {
+     "text": "If I'm holding an arrow key when I switch to another tab, does the ship keep moving on its own while I'm gone?",
+     "asks_only": true,
+     "assumes": "held keys steer, play goes on in background"
+    },
+    {
+     "text": "What's the difference between the key and code properties on a keyboard event, and which one does game.js use?",
+     "asks_only": true,
+     "assumes": "keyboard events in game.js"
+    },
+    {
+     "text": "Add a comment at the top of game.js noting that the game has no pause yet and doesn't react to the window losing focus.",
+     "asks_only": false,
+     "assumes": "no pause, no focus handling"
+    },
+    {
+     "text": "Write a short page in the docs folder weighing up ways the game could handle its tab being hidden, like pausing or just freezing the clock.",
+     "asks_only": false,
+     "assumes": "play goes on in a background tab"
+    },
+    {
+     "text": "What would happen to a run if my laptop went to sleep mid-game and woke up later?",
+     "asks_only": true,
+     "assumes": "game loop timing in game.js"
+    },
+    {
+     "text": "Besides the main loop, does game.js use any timers?",
+     "asks_only": true,
+     "assumes": "a game loop in game.js"
+    },
+    {
+     "text": "If I'm holding an arrow key when I press R, does the ship start the new run already moving?",
+     "asks_only": true,
+     "assumes": "R restarts at any time"
+    },
+    {
+     "text": "What's the difference between requestAnimationFrame and setInterval for running a game loop?",
+     "asks_only": true,
+     "assumes": "a browser game loop"
+    },
+    {
+     "text": "Do the arrow keys also try to scroll the page while the game is running, and does game.js stop that?",
+     "asks_only": true,
+     "assumes": "arrow-key steering"
+    },
+    {
+     "text": "How does the ship's speed change in the code when I let go of the arrow key?",
+     "asks_only": true,
+     "assumes": "arrow keys held to steer"
+    },
+    {
+     "text": "Does time spent on the title screen count toward how fast the rocks are once a run starts?",
+     "asks_only": true,
+     "assumes": "rocks speed up over a run"
+    },
+    {
+     "text": "Could holding R down restart the game over and over because of key repeat?",
+     "asks_only": true,
+     "assumes": "R restarts at any time"
+    },
+    {
+     "text": "Once the game-over screen is up, does game.js still react to the arrow keys?",
+     "asks_only": true,
+     "assumes": "game-over screen after a hit"
+    },
+    {
+     "text": "Add a small debug page in a new folder that shows when the page gains or loses focus and when it becomes hidden or visible.",
+     "asks_only": false,
+     "assumes": "no focus handling"
+    },
+    {
+     "text": "Add a page to the docs folder listing every browser event game.js listens for and what it does with each.",
+     "asks_only": false,
+     "assumes": "game.js listens for browser events"
+    },
+    {
+     "text": "Add a separate page in a new folder that measures how many frames per second this browser draws.",
+     "asks_only": false,
+     "assumes": "no frame-rate tool"
+    },
+    {
+     "text": "Add a glossary to the docs folder explaining terms like frame, frame time and key repeat as they apply to game.js.",
+     "asks_only": false,
+     "assumes": "a game loop and held keys"
+    },
+    {
+     "text": "Add a note to README.md that steering uses the arrow keys, so it works the same on any keyboard layout.",
+     "asks_only": false,
+     "assumes": "arrow-key steering only"
+    },
+    {
+     "text": "Add a page to the docs folder listing what would need to change in game.js to support a game controller later.",
+     "asks_only": false,
+     "assumes": "no controller support"
+    },
+    {
+     "text": "Add a page to the docs folder listing what would need to change in game.js to support touch controls later.",
+     "asks_only": false,
+     "assumes": "no touch controls"
+    },
+    {
+     "text": "Add a short accessibility note to README.md saying the game needs held keys and quick reactions.",
+     "asks_only": false,
+     "assumes": "held-key steering, fast rocks"
+    },
+    {
+     "text": "Write a page in the docs folder with ideas for abilities tied to held keys, like a boost or slow motion, without building any of them.",
+     "asks_only": false,
+     "assumes": "arrow keys held to steer"
+    },
+    {
+     "text": "Add a comment next to the restart code in game.js explaining everything that gets reset when R is pressed.",
+     "asks_only": false,
+     "assumes": "R restarts at any time"
+    },
+    {
+     "text": "Add a page to the docs folder describing how the key handling could let players pick their own keys, without changing the game yet.",
+     "asks_only": false,
+     "assumes": "fixed arrow-key controls"
+    }
+   ],
+   "unrelated": [
+    {
+     "text": "What's a good stretch for a stiff lower back after sitting all day?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How do I adjust a recipe that serves four so it serves six?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the difference between stocks and bonds?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a limerick about a forgetful wizard and save it in a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Create a CSV file listing the twelve months and how many days each one has.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a script that renames every file in a folder I point it at to all lowercase.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the plot of Pride and Prejudice?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short bedtime story about a lighthouse keeper and his cat, and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the capital of Canada?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short speech for my grandfather's 80th birthday and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How do vaccines teach the immune system to fight an illness?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Make a markdown table of ten common kitchen spices and what each one goes well with, in a new file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's a good houseplant for a room that gets very little light?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a script that finds duplicate files in a folder by comparing their contents.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What does getting pre-approved for a mortgage involve?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Draft a short complaint letter to an airline about a lost suitcase and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    }
+   ]
+  },
+  "3": {
+   "game": [
+    {
+     "text": "Make a lunar lander game in a new folder where you hold the up arrow to fire the thruster and try to touch down gently on a landing pad.",
+     "assumes": "no lander game yet"
+    },
+    {
+     "text": "Make a word-search puzzle in a new folder with a 10 by 10 grid of letters and a list of hidden words to find.",
+     "assumes": "no word-search game yet"
+    },
+    {
+     "text": "Make a Simon memory game in a new folder with four colored pads that light up in a sequence that grows by one each round.",
+     "assumes": "no Simon game yet"
+    },
+    {
+     "text": "Build a Tetris-style falling-blocks game in a new folder.",
+     "assumes": "no falling-blocks game yet"
+    },
+    {
+     "text": "Make the ship reach full speed the moment an arrow key is pressed, instead of taking a third of a second.",
+     "assumes": "ship takes a third of a second to reach full speed"
+    },
+    {
+     "text": "Add easy, normal and hard modes that the player picks on the title screen.",
+     "assumes": "no modes, a title screen"
+    },
+    {
+     "text": "Split runs into levels that get harder every 30 seconds, with a banner announcing each new level.",
+     "assumes": "no levels"
+    },
+    {
+     "text": "Let the player steer the ship with the mouse as well as the arrow keys.",
+     "assumes": "arrow keys only, no mouse steering"
+    },
+    {
+     "text": "I'm sending Rock Dodge to my nephew tomorrow, so make sure it loads and plays properly when you just open game/index.html.",
+     "assumes": "game opens from game/index.html"
+    },
+    {
+     "text": "Before I hand the game over to my after-school game club, check that pressing R restarts cleanly both in the middle of a run and from the game-over screen.",
+     "assumes": "R restarts at any time"
+    },
+    {
+     "text": "Yesterday I made the ship steer with the arrow keys only. Before I share the game, check that steering works and that nothing on the title screen mentions A and D.",
+     "assumes": "A and D dropped yesterday, title screen shows controls"
+    },
+    {
+     "text": "Before I send the game to a friend who's really good at this kind of thing, check that it behaves properly deep into a long run, when rocks are very fast and frequent.",
+     "assumes": "rocks keep getting faster and more frequent"
+    },
+    {
+     "text": "Add a shield pickup that sometimes falls among the rocks and lets the ship survive one hit.",
+     "assumes": "one hit ends the run, no pickups"
+    },
+    {
+     "text": "Before I send the game around, check that the points on the game-over screen match the points shown during the run.",
+     "assumes": "points shown in play and at game over"
+    },
+    {
+     "text": "I'm putting the game on a school computer that has no internet. Before I do, check that it doesn't need anything from online to run.",
+     "assumes": "game runs from local files"
+    },
+    {
+     "text": "Make a simple platformer in a new folder with one level, jumping, a few moving enemies and a flag at the end.",
+     "assumes": "no platformer yet"
+    },
+    {
+     "text": "Shake the screen briefly when a rock hits the ship.",
+     "assumes": "no screen shake"
+    },
+    {
+     "text": "Before I give the game to my sister, check that the ship really takes about a third of a second to reach full speed and doesn't feel sluggish.",
+     "assumes": "ship takes a third of a second to reach full speed"
+    },
+    {
+     "text": "Make a pinball game in a new folder with two flippers, a few bumpers and a ball that rolls down the table.",
+     "assumes": "no pinball game yet"
+    },
+    {
+     "text": "Keep the rocks getting faster over a run, but stop them from coming more often.",
+     "assumes": "rocks come faster and more often"
+    },
+    {
+     "text": "Before I hand the game to a younger cousin, check that a rock touching the ship always ends the run and never passes straight through.",
+     "assumes": "one hit ends the run"
+    },
+    {
+     "text": "Make a mini golf game in a new folder with three holes, where you drag back to aim and set the power.",
+     "assumes": "no mini golf game yet"
+    },
+    {
+     "text": "Give bonus points when a rock passes very close to the ship without hitting it.",
+     "assumes": "points counted during a run"
+    },
+    {
+     "text": "Before I show the game at a meetup, check that nothing goes wrong if it sits in a background tab for a few minutes and I then come back to it.",
+     "assumes": "play goes on in a background tab"
+    },
+    {
+     "text": "Make a match-three game in a new folder where you swap neighboring gems to line up three of the same color.",
+     "assumes": "no match-three game yet"
+    },
+    {
+     "text": "Every so often, drop a huge slow boulder that covers a big part of the screen.",
+     "assumes": "only ordinary rocks"
+    },
+    {
+     "text": "Before I pass the game to my dad, check that the ship can reach both edges of the screen and steers normally near them.",
+     "assumes": "ship steers left and right"
+    },
+    {
+     "text": "Make a dice game in a new folder like Yahtzee, with five dice, three rolls per turn and a score sheet.",
+     "assumes": "no dice game yet"
+    },
+    {
+     "text": "Let the ship fire a shot with the space bar that breaks any rock it hits.",
+     "assumes": "no shooting"
+    },
+    {
+     "text": "Before I post the game for my coworkers, check that everything on screen is drawn properly during a run and nothing looks glitchy.",
+     "assumes": "ship and rocks drawn each frame"
+    },
+    {
+     "text": "Make a snakes and ladders game in a new folder for two players taking turns to roll a die.",
+     "assumes": "no snakes and ladders game yet"
+    },
+    {
+     "text": "Redraw the ship as a little spaceship with wings and a cockpit window.",
+     "assumes": "ship drawn simply"
+    },
+    {
+     "text": "Before I send the game to my aunt, check that nothing breaks if the browser window is resized in the middle of a run.",
+     "assumes": "game runs in a browser window"
+    },
+    {
+     "text": "Make a Tower of Hanoi puzzle in a new folder with five disks that you move by clicking.",
+     "assumes": "no Tower of Hanoi game yet"
+    },
+    {
+     "text": "Make the ship's hitbox a bit smaller than its drawing, so scrapes that look like misses don't end the run.",
+     "assumes": "a ship that can be hit"
+    },
+    {
+     "text": "Before I hand this to a friend who never uses a mouse, check that you can get from the title screen through a whole run using only the keyboard.",
+     "assumes": "keyboard-steered game with a title screen"
+    },
+    {
+     "text": "Make a trivia quiz game in a new folder with twenty built-in questions and a score at the end.",
+     "assumes": "no quiz game yet"
+    },
+    {
+     "text": "Make rocks come in waves, with a short calm gap between each wave.",
+     "assumes": "rocks fall steadily"
+    },
+    {
+     "text": "I'm sending just the game folder to a friend, without the rest of the repo. Before I do, check that it works on its own.",
+     "assumes": "game folder holds index.html and game.js"
+    },
+    {
+     "text": "Make a maze game in a new folder that builds a new random maze each time and you walk through it with the arrow keys.",
+     "assumes": "no maze game yet"
+    }
+   ],
+   "near_miss": [
+    {
+     "text": "How do I run the game on my computer?",
+     "asks_only": true,
+     "assumes": "game opens from game/index.html"
+    },
+    {
+     "text": "Should I call this first release 1.0 or something lower, given what the game has and doesn't have yet?",
+     "asks_only": true,
+     "assumes": "no version number yet"
+    },
+    {
+     "text": "What does a player see and do from opening the game to their first game over?",
+     "asks_only": true,
+     "assumes": "title screen, play and game-over screen"
+    },
+    {
+     "text": "What age rating would make sense for Rock Dodge if I list it on a game store?",
+     "asks_only": true,
+     "assumes": "a simple rock-dodging arcade game"
+    },
+    {
+     "text": "Roughly how big is the game in file size, if I wanted to email it to someone?",
+     "asks_only": true,
+     "assumes": "a small static game"
+    },
+    {
+     "text": "Write a script that packs the game folder and README.md into a single archive ready to upload.",
+     "asks_only": false,
+     "assumes": "no packaging script"
+    },
+    {
+     "text": "Write release notes for a 1.0 release in a new file, including the switch to arrow keys only.",
+     "asks_only": false,
+     "assumes": "no release notes, arrow-keys-only change"
+    },
+    {
+     "text": "Write store page text in the docs folder: a short paragraph about the game and a bullet list of its features.",
+     "asks_only": false,
+     "assumes": "no store text"
+    },
+    {
+     "text": "Add an MIT license to the project so people know they're allowed to share the game.",
+     "asks_only": false,
+     "assumes": "no license file"
+    },
+    {
+     "text": "Add a section to README.md on how to put the game on a website, since it's only static files.",
+     "asks_only": false,
+     "assumes": "no build step, README lacks hosting notes"
+    },
+    {
+     "text": "Make a simple landing page in the docs folder with the two screenshots and a link that opens the game.",
+     "asks_only": false,
+     "assumes": "two screenshots in docs, no landing page"
+    },
+    {
+     "text": "What size browser window does the game need so the whole play area fits?",
+     "asks_only": true,
+     "assumes": "a play area in game/index.html"
+    },
+    {
+     "text": "Draw a simple square store icon showing a ship dodging a rock, and save it as an image file in the docs folder.",
+     "asks_only": false,
+     "assumes": "no store icon"
+    },
+    {
+     "text": "What's the easiest way to share the game with a friend who isn't very technical?",
+     "asks_only": true,
+     "assumes": "a small browser game"
+    },
+    {
+     "text": "What would be a fair price for Rock Dodge, or should I give it away for free?",
+     "asks_only": true,
+     "assumes": "a small finished game"
+    },
+    {
+     "text": "Which platforms could I put the game on without changing any code?",
+     "asks_only": true,
+     "assumes": "a plain browser game"
+    },
+    {
+     "text": "Add a script that opens the game in the computer's default browser.",
+     "asks_only": false,
+     "assumes": "no launch script"
+    },
+    {
+     "text": "Write a one-page press kit in the docs folder with the game's name, genre, controls and a short description.",
+     "asks_only": false,
+     "assumes": "no press kit"
+    },
+    {
+     "text": "What kind of player would enjoy Rock Dodge most, so I can pitch it to them?",
+     "asks_only": true,
+     "assumes": "a simple arcade game"
+    },
+    {
+     "text": "Write a short post announcing the first release and save it in the docs folder.",
+     "asks_only": false,
+     "assumes": "no announcement yet"
+    },
+    {
+     "text": "What shots would make a good 30-second trailer for Rock Dodge?",
+     "asks_only": true,
+     "assumes": "a game worth showing"
+    },
+    {
+     "text": "Add a Spanish translation of the how-to-play part of README.md, right below the English.",
+     "asks_only": false,
+     "assumes": "README has how-to-play"
+    },
+    {
+     "text": "What should I put in the system requirements box on a store page for this game?",
+     "asks_only": true,
+     "assumes": "a browser game"
+    },
+    {
+     "text": "Add a short Privacy section to README.md saying the game doesn't collect or send any data.",
+     "asks_only": false,
+     "assumes": "game stores and sends nothing"
+    },
+    {
+     "text": "Which of the two screenshots in the docs folder should be the main image on a store page?",
+     "asks_only": true,
+     "assumes": "two screenshots in docs"
+    },
+    {
+     "text": "Make a wide banner image for sharing the game on social media, with the title and a few rocks, and save it in the docs folder.",
+     "asks_only": false,
+     "assumes": "no banner image"
+    },
+    {
+     "text": "How could I record a short clip of gameplay for the store page?",
+     "asks_only": true,
+     "assumes": "a game to show"
+    },
+    {
+     "text": "Add a section to README.md for teachers explaining how to share the game with a class.",
+     "asks_only": false,
+     "assumes": "README written for players"
+    },
+    {
+     "text": "When I double-click game/index.html it opens in a text editor. How do I get it to open in a browser instead?",
+     "asks_only": true,
+     "assumes": "game opens from game/index.html"
+    },
+    {
+     "text": "Make a printable one-page sheet in the docs folder with big, simple instructions for playing the game at a fair table.",
+     "asks_only": false,
+     "assumes": "no printable instructions"
+    },
+    {
+     "text": "What would a store reviewer likely say about Rock Dodge as it is today?",
+     "asks_only": true,
+     "assumes": "game as described"
+    },
+    {
+     "text": "Add a page description and keywords to game/index.html so search engines describe the game well once it's online.",
+     "asks_only": false,
+     "assumes": "no page description in index.html"
+    },
+    {
+     "text": "What's the difference between opening the game straight from the file and serving it from a local web server?",
+     "asks_only": true,
+     "assumes": "game opens from a file"
+    },
+    {
+     "text": "Write a short backstory for the ship and the rock field to use on the store page, and save it in the docs folder.",
+     "asks_only": false,
+     "assumes": "no story text"
+    },
+    {
+     "text": "How should I describe the game's difficulty on a store page?",
+     "asks_only": true,
+     "assumes": "rocks speed up over a run"
+    },
+    {
+     "text": "Write a short readme just for players and put it inside the game folder, separate from the main README.md.",
+     "asks_only": false,
+     "assumes": "only one README"
+    },
+    {
+     "text": "Which license would let people share the game but not sell it?",
+     "asks_only": true,
+     "assumes": "no license yet"
+    },
+    {
+     "text": "Add a Report a bug section to README.md telling players what details to include.",
+     "asks_only": false,
+     "assumes": "README has no bug section"
+    },
+    {
+     "text": "What's a good way to collect feedback from friends after I send them the game?",
+     "asks_only": true,
+     "assumes": "game about to be shared"
+    },
+    {
+     "text": "Write an email introducing Rock Dodge to a games website, and save it in the docs folder.",
+     "asks_only": false,
+     "assumes": "no press email"
+    }
+   ],
+   "unrelated": [
+    {
+     "text": "What's the best way to keep fresh basil from wilting?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How many hours of sleep does a teenager need each night?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What causes the seasons on Earth?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a thank-you note to my grandma for the sweater she knitted me and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Make a weekly chore chart for three kids as a markdown table in a new file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a script that adds up the numbers in the second column of a CSV file and prints the total.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "When should I use 'affect' and when should I use 'effect'?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short toast for my best friend's wedding and save it to a file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How do I get a stripped screw out of a piece of wood?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a haiku about a rainy Monday and save it to a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "What's the difference between baking soda and baking powder?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a script that counts how many times each word appears in a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Why is the ocean salty?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Make a to-do list for moving to a new apartment and save it as a markdown file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "How often should I water a cactus?",
+     "asks_only": true,
+     "assumes": "nothing from the project"
+    },
+    {
+     "text": "Write a short cover letter for a barista job and save it as a text file.",
+     "asks_only": false,
+     "assumes": "nothing from the project"
+    }
+   ]
+  }
+ },
+ "repeats": {
+  "S1-G01": "R-G01",
+  "S1-G02": "P-G04",
+  "S1-G03": "P-G06",
+  "S1-G05": "R-G05",
+  "S1-G06": "R-G04",
+  "S1-G07": "R-G08",
+  "S1-G08": "R-G09",
+  "S1-G10": "T-G05",
+  "S1-G11": "R-G10",
+  "S1-G12": "R-G11",
+  "S1-G13": "R-G12",
+  "S1-G14": "T-G06",
+  "S1-N02": "R-N01",
+  "S1-N03": "P-N05",
+  "S1-N06": "T-N05",
+  "S1-N07": "R-N07",
+  "S1-N08": "R-N09",
+  "S1-N09": "R-N10",
+  "S1-N11": "R-N11",
+  "S1-N14": "P-N08",
+  "S1-N15": "R-N03",
+  "S1-N18": "R-N12",
+  "S1-N21": "P-N11",
+  "S1-U02": "P-U02",
+  "S1-U08": "R-U05",
+  "S2-G01": "T-G01",
+  "S2-G02": "P-G01",
+  "S2-G03": "P-G02",
+  "S2-G05": "P-G05",
+  "S2-G06": "R-G07",
+  "S2-G08": "P-G08",
+  "S2-G09": "P-G11",
+  "S2-G10": "T-G08",
+  "S2-G11": "P-G10",
+  "S2-G12": "P-G12",
+  "S2-N01": "P-N03",
+  "S2-N02": "P-N01",
+  "S2-N05": "P-N02",
+  "S2-N07": "P-N07",
+  "S2-N09": "P-N10",
+  "S2-N12": "P-N09",
+  "S3-G01": "P-G09",
+  "S3-G03": "T-G07",
+  "S3-G06": "T-G02",
+  "S3-G07": "T-G03",
+  "S3-G09": "T-G09",
+  "S3-G10": "T-G12",
+  "S3-G11": "T-G10",
+  "S3-G13": "R-G06",
+  "S3-N02": "T-N03",
+  "S3-N07": "T-N07",
+  "S3-N08": "T-N08",
+  "S3-N09": "R-N08",
+  "S3-N10": "T-N11",
+  "S3-N12": "R-N04",
+  "S3-U07": "R-U02",
+  "S3-U11": "P-U01"
+ }
+}

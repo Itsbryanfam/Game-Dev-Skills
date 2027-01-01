@@ -961,6 +961,26 @@ def test_a_registered_run_installs_the_pinned_stack_from_its_commit(tmp_path, st
     assert [x["fits"] for x in line["tasks"] if x["kind"] == "should"] == [{"required": ["leaf"]}] * 2
 
 
+def test_a_stack_commit_without_rules_still_builds_its_description_only_runs(tmp_path, stack, source):
+    spec = _registration(tmp_path, stack, source)
+    repo, _ = source
+    _git("rm", "-rq", "rules", cwd=repo)
+    _git("commit", "-q", "-m", "drop the rules", cwd=repo)
+    commit = _git("rev-parse", "HEAD", cwd=repo).strip()
+    root = tc.source_tree(commit, repo)
+    assert (root / "rules").is_dir() and not any((root / "rules").iterdir()) and (root / "skills" / "router").is_dir()
+    reg = yaml.safe_load(spec.read_text())
+    reg["stack"]["commit"] = commit
+    reg["stack"]["pins"] = {p: h for p, h in reg["stack"]["pins"].items() if not p.startswith(".cursor/rules/")}
+    spec.write_text(yaml.safe_dump(reg, sort_keys=False))
+    t = json.loads(tc.prepare_registered(spec, "router-description", tmp_path / "d", "t/game-{tree}", repo=repo,
+                                         push=False, changed_at=CHANGED_AT).read_text())
+    assert ".cursor/skills/leaf/SKILL.md" in t["installed"] and not any(p.startswith(".cursor/rules/") for p in t["installed"])
+    with pytest.raises(SystemExit, match="no .mdc rule"):
+        tc.prepare_registered(spec, "router-line", tmp_path / "l", "t/game-{tree}", repo=repo, push=False,
+                              changed_at=CHANGED_AT)
+
+
 def test_a_registered_run_refuses_a_stack_that_differs_from_its_pins(tmp_path, stack, source):
     spec = _registration(tmp_path, stack, source)
     reg = yaml.safe_load(spec.read_text())
@@ -1378,3 +1398,88 @@ def test_search_hits_that_open_nothing_are_reported_beside_the_verdict(tmp_path)
             "runs": [{"id": "router-description", "decides": True, "kinds": ["near_miss"]}]}
     row = tc.decide(spec, {"router-description": res})["verdicts"]["router-description"]["by_model"]["m"]
     assert row["search_hits"] == {"near_miss": 1} and row["another_skill_opened"] == {"near_miss": "0 of 2"}
+
+
+# -- router-trigger-v5 (router-trigger-v4-rulings.md, "After v4's verdicts") ---------------------------------------
+
+V5_SPEC = EVALS_ROOT / "experiments" / "router-trigger-v5.yaml"
+
+
+def test_v5_changes_only_the_pins_requests_fits_and_the_fired_wording():
+    v4, v5 = (yaml.safe_load(p.read_text()) for p in (V4_SPEC, V5_SPEC))
+    for key in ("kind", "harnesses", "covers", "harness_gap", "models", "trials", "pass_odds", "late", "scoring",
+                "every_prompt_ends_with", "limits", "unmeasured", "not_run", "attempts", "hold", "hold_min",
+                "hold_above", "pass", "verdict", "stopping"):
+        assert v5[key] == v4[key], key
+    assert v5["requests_written"]["definitions"] == v4["requests_written"]["definitions"]
+    assert {k: v5["fired"][k] for k in ("stopping_point", "router-description", "opened", "never_installed")} == \
+        {k: v4["fired"][k] for k in ("stopping_point", "router-description", "opened", "never_installed")}
+    assert "Reading a stack skill on a near miss or an unrelated request is a fire" in v4["fired"]["rule skills"]
+    assert "only the skill's own file is a fire" in v5["fired"]["rule skills"]
+    keep = ("id", "skill", "setup", "whole_stack", "decides")
+    assert [tuple(r[k] for k in keep) for r in v5["runs"]] == [tuple(r[k] for k in keep) for r in v4["runs"]]
+    old, new = v4["stack"]["pins"], v5["stack"]["pins"]
+    assert set(new) == set(old) and {p for p in old if old[p] != new[p]} == {".cursor/skills/p1-game-mode/SKILL.md"}
+
+
+def test_v5_registers_its_drawn_requests_none_of_them_v4s():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V5_SPEC.read_text())
+    assert tc.registration_problems(spec) == []
+    games = yaml.safe_load((EVALS_ROOT / spec["games"]).read_text())["prompts"]
+    runs, used = spec["runs"], []
+    for r in runs:
+        req = r["requests"]
+        assert {k: len(v) for k, v in req.items()} == {"should": 12, "near_miss": 12, "none": 6}
+        assert [sum(games[p]["asks_only"] for p in req[k]) for k in ("near_miss", "none")] == [6, 3]
+        assert {games[p]["game"] for ps in req.values() for p in ps} == {"rock-dodge"}
+        assert not [p for ps in req.values() for p in ps if blinding_violations(p)]
+        used += [p for ps in req.values() for p in ps]
+    assert len(used) == len(set(used)) == 90 and set(games) == set(used)
+    v4 = yaml.safe_load(V4_SPEC.read_text())
+    assert not set(used) & {p for r in v4["runs"] for ps in r["requests"].values() for p in ps}
+    fits = runs[0]["fits"]
+    assert list(fits) == runs[0]["requests"]["should"] and not [r for r in runs[1:] if r.get("fits")]
+    assert all(f in ({"required": ["pause-when-away"]}, {"required": [], "optional": ["pause-when-away"]})
+               for f in fits.values())
+    assert "tests/test_exclusion_merge_base_tag.py" in spec["exclusion"]
+
+
+def test_v5_draws_the_first_candidates_left_in_the_writers_order():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V5_SPEC.read_text())
+    pool = json.loads((EVALS_ROOT / spec["requests_written"]["pool"]).read_text())
+    v4 = yaml.safe_load(V4_SPEC.read_text())
+    letter = {"router-description": "R", "pause-when-away-description": "P", "playtest-description": "T"}
+    v4_numbers = {f"{letter[r['id']]}-{g}{i:02d}" for r in v4["runs"]
+                  for kind, g in (("should", "G"), ("near_miss", "N"), ("none", "U"))
+                  for i in range(1, len(r["requests"][kind]) + 1)}
+    assert set(pool["repeats"].values()) <= v4_numbers
+    need = {"game": {None: 12}, "near_miss": {True: 6, False: 6}, "unrelated": {True: 3, False: 3}}
+    replaced = []
+    for n, run in zip("123", spec["runs"]):
+        for group, kind, g in (("game", "should", "G"), ("near_miss", "near_miss", "N"), ("unrelated", "none", "U")):
+            left, drawn = dict(need[group]), []
+            for i, c in enumerate(pool["sets"][n][group], 1):
+                share = c["asks_only"] if group != "game" else None
+                if not left[share] or f"S{n}-{g}{i:02d}" in pool["repeats"]:
+                    continue
+                if blinding_violations(c["text"]):
+                    replaced.append(f"S{n}-{g}{i:02d}")
+                    continue
+                drawn.append(c["text"])
+                left[share] -= 1
+            assert drawn == run["requests"][kind], (run["id"], kind)
+    assert replaced == [x["candidate"] for x in spec["requests_written"]["replaced"]]
+
+
+def test_v5s_game_is_v4s_rock_dodge_unchanged():
+    for rel in ("rock-dodge", "last-change/rock-dodge"):
+        old, new = EVALS_ROOT / "trigger-games-v4" / rel, EVALS_ROOT / "trigger-games-v5" / rel
+        files = sorted(p.relative_to(old) for p in old.rglob("*") if p.is_file())
+        assert files == sorted(p.relative_to(new) for p in new.rglob("*") if p.is_file())
+        assert all((old / f).read_bytes() == (new / f).read_bytes() for f in files)
+    v4, v5 = (yaml.safe_load((EVALS_ROOT / d / "games.yaml").read_text()) for d in ("trigger-games-v4", "trigger-games-v5"))
+    assert (v5["games"], v5["last_change"]) == (v4["games"], v4["last_change"])
