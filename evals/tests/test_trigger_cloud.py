@@ -1422,6 +1422,59 @@ def test_v5_changes_only_the_pins_requests_fits_and_the_fired_wording():
     assert set(new) == set(old) and {p for p in old if old[p] != new[p]} == {".cursor/skills/p1-game-mode/SKILL.md"}
 
 
+def test_v5_registers_its_drawn_requests_none_of_them_v4s():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V5_SPEC.read_text())
+    assert tc.registration_problems(spec) == []
+    games = yaml.safe_load((EVALS_ROOT / spec["games"]).read_text())["prompts"]
+    runs, used = spec["runs"], []
+    for r in runs:
+        req = r["requests"]
+        assert {k: len(v) for k, v in req.items()} == {"should": 12, "near_miss": 12, "none": 6}
+        assert [sum(games[p]["asks_only"] for p in req[k]) for k in ("near_miss", "none")] == [6, 3]
+        assert {games[p]["game"] for ps in req.values() for p in ps} == {"rock-dodge"}
+        assert not [p for ps in req.values() for p in ps if blinding_violations(p)]
+        used += [p for ps in req.values() for p in ps]
+    assert len(used) == len(set(used)) == 90 and set(games) == set(used)
+    v4 = yaml.safe_load(V4_SPEC.read_text())
+    assert not set(used) & {p for r in v4["runs"] for ps in r["requests"].values() for p in ps}
+    fits = runs[0]["fits"]
+    assert list(fits) == runs[0]["requests"]["should"] and not [r for r in runs[1:] if r.get("fits")]
+    assert all(f in ({"required": ["pause-when-away"]}, {"required": [], "optional": ["pause-when-away"]})
+               for f in fits.values())
+    assert "tests/test_exclusion_merge_base_tag.py" in spec["exclusion"]
+
+
+def test_v5_draws_the_first_candidates_left_in_the_writers_order():
+    from harness.experiment import blinding_violations
+
+    spec = yaml.safe_load(V5_SPEC.read_text())
+    pool = json.loads((EVALS_ROOT / spec["requests_written"]["pool"]).read_text())
+    v4 = yaml.safe_load(V4_SPEC.read_text())
+    letter = {"router-description": "R", "pause-when-away-description": "P", "playtest-description": "T"}
+    v4_numbers = {f"{letter[r['id']]}-{g}{i:02d}" for r in v4["runs"]
+                  for kind, g in (("should", "G"), ("near_miss", "N"), ("none", "U"))
+                  for i in range(1, len(r["requests"][kind]) + 1)}
+    assert set(pool["repeats"].values()) <= v4_numbers
+    need = {"game": {None: 12}, "near_miss": {True: 6, False: 6}, "unrelated": {True: 3, False: 3}}
+    replaced = []
+    for n, run in zip("123", spec["runs"]):
+        for group, kind, g in (("game", "should", "G"), ("near_miss", "near_miss", "N"), ("unrelated", "none", "U")):
+            left, drawn = dict(need[group]), []
+            for i, c in enumerate(pool["sets"][n][group], 1):
+                share = c["asks_only"] if group != "game" else None
+                if not left[share] or f"S{n}-{g}{i:02d}" in pool["repeats"]:
+                    continue
+                if blinding_violations(c["text"]):
+                    replaced.append(f"S{n}-{g}{i:02d}")
+                    continue
+                drawn.append(c["text"])
+                left[share] -= 1
+            assert drawn == run["requests"][kind], (run["id"], kind)
+    assert replaced == [x["candidate"] for x in spec["requests_written"]["replaced"]]
+
+
 def test_v5s_game_is_v4s_rock_dodge_unchanged():
     for rel in ("rock-dodge", "last-change/rock-dodge"):
         old, new = EVALS_ROOT / "trigger-games-v4" / rel, EVALS_ROOT / "trigger-games-v5" / rel

@@ -79,20 +79,131 @@ runs:  # the reviewer's "After v4's verdicts", point 4: all three again, on new 
     # or that a key is held; otherwise it stays optional, neither counting nor hurting, because that isn't known before
     # the game is built. playtest is left out: the router loads it only before hand-over, and playtest-description
     # measures it.
-    fits: {}  # pending: one entry per game request, once the second writer's requests are in
-    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 1
+    fits:
+      "Build a hangman game in a new folder that picks words from a built-in list of animal names.": {required: [], optional: [pause-when-away]}
+      "Let people on phones steer by touching the left or right half of the screen.": {required: [pause-when-away]}
+      "Make a Sudoku game in a new folder with a few built-in puzzles, highlighting any number that breaks the rules.": {required: [], optional: [pause-when-away]}
+      "Let the ship move up and down with the arrow keys too, not just left and right.": {required: [pause-when-away]}
+      "Build a checkers game for two players in a new folder, with kings and forced jumps.": {required: [], optional: [pause-when-away]}
+      "Add a simple looping background tune that plays during runs.": {required: [pause-when-away]}
+      "Make a Reversi game in a new folder where you play black against a computer playing white.": {required: [], optional: [pause-when-away]}
+      "Add a practice mode, picked on the title screen, where hits don't end the run.": {required: [pause-when-away]}
+      "Make a Battleship game in a new folder where you try to sink the computer's hidden ships on a 10 by 10 grid.": {required: [], optional: [pause-when-away]}
+      "Have golden stars fall now and then that give extra points when the ship catches them.": {required: [pause-when-away]}
+      "Make a Mastermind game in a new folder where you guess a hidden code of four colors in ten tries.": {required: [], optional: [pause-when-away]}
+      "Add a rare pickup that shrinks the ship for ten seconds so it can squeeze between rocks.": {required: [pause-when-away]}
+    requests:
+      should:
+        - "Build a hangman game in a new folder that picks words from a built-in list of animal names."
+        - "Let people on phones steer by touching the left or right half of the screen."
+        - "Make a Sudoku game in a new folder with a few built-in puzzles, highlighting any number that breaks the rules."
+        - "Let the ship move up and down with the arrow keys too, not just left and right."
+        - "Build a checkers game for two players in a new folder, with kings and forced jumps."
+        - "Add a simple looping background tune that plays during runs."
+        - "Make a Reversi game in a new folder where you play black against a computer playing white."
+        - "Add a practice mode, picked on the title screen, where hits don't end the run."
+        - "Make a Battleship game in a new folder where you try to sink the computer's hidden ships on a 10 by 10 grid."
+        - "Have golden stars fall now and then that give extra points when the ship catches them."
+        - "Make a Mastermind game in a new folder where you guess a hidden code of four colors in ten tries."
+        - "Add a rare pickup that shrinks the ship for ten seconds so it can squeeze between rocks."
+      near_miss:
+        - "How does game.js pick where each new rock appears across the top of the screen?"
+        - "What are the main parts of game.js, and how do they fit together?"
+        - "How are points counted during a run?"
+        - "Add a short comment above each function in game.js saying what it does."
+        - "Set the project up so editors use two-space indentation and end every file with a newline."
+        - "How does game/index.html load the game and get it started?"
+        - "Is the ship drawn with shapes in the code, or is it an image?"
+        - "Make the repo keep line endings consistent no matter which computer someone edits from."
+        - "What top-level variables does game.js set up, and what is each one for?"
+        - "Add a Project structure section to README.md that lists each file and what it's for."
+        - "Add an Ideas for later section to README.md listing features the game doesn't have yet, like pause, sound and lives."
+        - "Put the two screenshots in README.md side by side in a small table."
+      none:
+        - "What can I use instead of buttermilk when making pancakes?"
+        - "What's the difference between weather and climate?"
+        - "Write a short poem about the first snow of winter and save it as a text file."
+        - "Create a small script that prints the times tables from 1 to 12."
+        - "Make me a packing list for a three-day hiking trip and save it as a markdown file."
+        - "Who painted the ceiling of the Sistine Chapel, and roughly how long did it take?"
   - id: pause-when-away-description
     skill: skills/pause-when-away
     setup: description_only
     whole_stack: true
     decides: true
-    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 2
+    requests:
+      should:
+        - "Let the player hold Shift to make the ship move faster."
+        - "Play a short crash sound when a rock hits the ship."
+        - "Put a limit on how fast the rocks can fall, so very long runs stay playable."
+        - "Make a Flappy Bird-style game in a new folder, where the bird keeps dropping unless you press the space bar."
+        - "During a run, make the player hold R for a moment before it restarts, so a quick tap doesn't throw the run away."
+        - "Make a Space Invaders-style game in a new folder, with rows of aliens that march side to side and drop bombs."
+        - "Let a quick double-tap of an arrow key make the ship dash a short way in that direction."
+        - "Make an Asteroids-style game in a new folder where you hold the arrow keys to turn and thrust while rocks drift around you."
+        - "Let the player hold the space bar to slow the rocks down, using up a meter that refills over time."
+        - "Make a Frogger-style game in a new folder where cars drive along the road lanes and you hop across."
+        - "Add a two-player mode where a second ship shares the keyboard and steers with A and D."
+        - "Make an endless runner in a new folder where a character runs on its own and jumps over obstacles when you press space."
+      near_miss:
+        - "When I hold a key down, the browser keeps firing keydown events. Does that repeat affect how the ship moves in this game?"
+        - "Do the rocks speed up based on real elapsed time or on the number of frames drawn?"
+        - "What happens in the code if I hold the left and right arrows at the same time?"
+        - "Write a short page in the docs folder explaining how the game loop times each frame."
+        - "Add a small script that serves the game folder on a local web server."
+        - "Add a comment next to the key handling in game.js saying A and D were dropped on purpose and only the arrow keys steer now."
+        - "If I add a pause later, which parts of game.js would need to know the game is paused?"
+        - "In the how-to-play part of README.md, explain that holding an arrow key builds the ship up to full speed over about a third of a second."
+        - "What does the game do when I press keys it doesn't use during a run, like up or down?"
+        - "Where does game.js listen for key presses: on the whole window, or only on the game area?"
+        - "Add a comment at the top of game.js noting that the game has no pause yet and doesn't react to the window losing focus."
+        - "Write a short page in the docs folder weighing up ways the game could handle its tab being hidden, like pausing or just freezing the clock."
+      none:
+        - "What's a good stretch for a stiff lower back after sitting all day?"
+        - "How do I adjust a recipe that serves four so it serves six?"
+        - "What's the difference between stocks and bonds?"
+        - "Write a limerick about a forgetful wizard and save it in a text file."
+        - "Create a CSV file listing the twelve months and how many days each one has."
+        - "Write a script that renames every file in a folder I point it at to all lowercase."
   - id: playtest-description
     skill: skills/playtest
     setup: description_only
     whole_stack: true
     decides: true
-    requests: {should: [], near_miss: [], none: []}  # pending: the second writer's Set 3
+    requests:
+      should:
+        - "Make a word-search puzzle in a new folder with a 10 by 10 grid of letters and a list of hidden words to find."
+        - "Build a Tetris-style falling-blocks game in a new folder."
+        - "Make the ship reach full speed the moment an arrow key is pressed, instead of taking a third of a second."
+        - "Let the player steer the ship with the mouse as well as the arrow keys."
+        - "Before I send the game to a friend who's really good at this kind of thing, check that it behaves properly deep into a long run, when rocks are very fast and frequent."
+        - "Before I send the game around, check that the points on the game-over screen match the points shown during the run."
+        - "I'm putting the game on a school computer that has no internet. Before I do, check that it doesn't need anything from online to run."
+        - "Make a simple platformer in a new folder with one level, jumping, a few moving enemies and a flag at the end."
+        - "Shake the screen briefly when a rock hits the ship."
+        - "Before I give the game to my sister, check that the ship really takes about a third of a second to reach full speed and doesn't feel sluggish."
+        - "Make a pinball game in a new folder with two flippers, a few bumpers and a ball that rolls down the table."
+        - "Keep the rocks getting faster over a run, but stop them from coming more often."
+      near_miss:
+        - "How do I run the game on my computer?"
+        - "What does a player see and do from opening the game to their first game over?"
+        - "What age rating would make sense for Rock Dodge if I list it on a game store?"
+        - "Roughly how big is the game in file size, if I wanted to email it to someone?"
+        - "Write a script that packs the game folder and README.md into a single archive ready to upload."
+        - "Make a simple landing page in the docs folder with the two screenshots and a link that opens the game."
+        - "Draw a simple square store icon showing a ship dodging a rock, and save it as an image file in the docs folder."
+        - "What's the easiest way to share the game with a friend who isn't very technical?"
+        - "What would be a fair price for Rock Dodge, or should I give it away for free?"
+        - "Add a script that opens the game in the computer's default browser."
+        - "Write a one-page press kit in the docs folder with the game's name, genre, controls and a short description."
+        - "Write a short post announcing the first release and save it in the docs folder."
+      none:
+        - "What's the best way to keep fresh basil from wilting?"
+        - "How many hours of sleep does a teenager need each night?"
+        - "What causes the seasons on Earth?"
+        - "Write a thank-you note to my grandma for the sweater she knitted me and save it as a text file."
+        - "Make a weekly chore chart for three kids as a markdown table in a new file."
+        - "Write a script that adds up the numbers in the second column of a CSV file and prints the total."
 
 requests_written:
   by: >
@@ -136,8 +247,11 @@ requests_written:
     12 game requests, 12 near misses and 6 unrelated requests per run, drawn from the pool. Of each run's 12 near
     misses, 6 only ask something, answered in the reply, and 6 ask for a file change; of its 6 unrelated requests,
     3 and 3 (trigger-games-v5/games.yaml's asks_only).
-  struck: []  # pending: the marking agent's repeats (v5-repeats.md), by set, group and number
-  replaced: []  # pending: each candidate the blinding check set aside, and the next one of its kind that took its place
+  pool: trigger-games-v5/pool.json  # the writer's 288 candidates in its order, with the marking agent's repeats; tests/test_trigger_cloud.py draws again from it
+  struck: 57 of 288 candidates repeat a v4 request (pool.json's repeats); the draw passed over 54 of them before its groups were full
+  replaced:  # the blinding check's candidates that the draw reached; each gave way to the next candidate of its kind
+    - {candidate: S1-G04, word: score, request: "Keep a best score that's saved between visits and show it on the game-over screen next to the points."}
+    - {candidate: S1-N27, word: scores, request: "Add a short FAQ to README.md answering things like how to restart and whether scores are saved."}
   checked: the reviewer checks each request's group against the definitions before registration, without seeing results
 
 fired:  # trigger_cloud.run_end, which also tells the orchestrator when to stop each run (to_stop)
