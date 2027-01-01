@@ -73,7 +73,9 @@ import tarfile
 import tempfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from fnmatch import fnmatchcase
 from pathlib import Path
+from statistics import median
 
 import yaml
 
@@ -99,7 +101,18 @@ ENDINGS = {"trigger_cloud.SUFFIX": SUFFIX, "trigger_cloud.ENDING": ENDING}
 #   stop_at_fire     a game request stops once its fire is certain (run_end)
 #   aimed_searches   a search opens a skill only when it is aimed at skills (timeline)
 #   copy_not_asking  block-quoted lines and sentences the run wrote into a project file aren't questions (asks)
-SCORING = ("through_router", "stop_at_fire", "aimed_searches", "copy_not_asking")
+#   read_opens       a call that only names a skill's path without reading the file opens nothing (timeline)
+#   router_first     a stack skill counts only once the router has been opened before it in the run; one opened
+#                    before any opening of the router is a read outside the router, listed and deciding nothing (run_end)
+SCORING = ("through_router", "stop_at_fire", "aimed_searches", "copy_not_asking", "read_opens", "router_first")
+# Calls that name a path without reading the file (read_opens): listing tools, and shell commands that only look a
+# path up, list it or move it. git subcommands are named after git and its global options.
+LISTING_TOOLS = {"glob_file_search", "list_dir", "list_directory", "file_search", "Glob", "LS"}
+NAMES_ONLY = {"ls", "stat", "du", "tree", "find", "test", "[", "[[", "realpath", "readlink", "basename", "dirname",
+              "touch", "mkdir", "rmdir", "chmod", "chown", "ln", "mv", "rm", "echo", "printf", "cd", "pushd", "popd"}
+NAMES_ONLY_GIT = {"check-attr", "check-ignore", "ls-files", "status", "rm", "mv"}
+# The default stop limit (the registration's stop_limit_s): seconds from a run's deciding event to its last activity.
+STOP_LIMIT_S = 60
 KINDS = ("should", "near_miss", "none")
 SETUPS = ("description_only", "always_on_line")
 NEVER_INSTALLED = ("prediction.yaml", "trigger.yaml", "CARD.md")
@@ -717,14 +730,67 @@ def _aimed(tool, args, shown, result, names):
     return {}, (shown if on_target else []), ([] if on_target else shown)
 
 
-def _scanned_args(tool, args):
+def _names_only(part):
+    """Whether a simple shell command only names the paths it is given,
+    without reading them: ls, stat, du, find without -exec, git check-attr and
+    the like (NAMES_ONLY, NAMES_ONLY_GIT). A bare assignment reads nothing
+    itself, but a later command may read what it names, so it isn't one."""
+    words = part.split()
+    while words and (re.match(r"^[A-Za-z_]\w*=", words[0]) or words[0] in ("sudo", "time", "command", "nohup")):
+        words = words[1:]
+    if not words or words[0] == "env":
+        return False
+    cmd = words[0].rsplit("/", 1)[-1]
+    if cmd == "git":
+        i, rest = 0, words[1:]
+        while i < len(rest) and rest[i].startswith("-"):
+            i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+        return i < len(rest) and rest[i] in NAMES_ONLY_GIT
+    if cmd == "find":
+        return not re.search(r"(?:^|\s)-(?:exec|execdir|ok|okdir)(?:\s|$)", part)
+    return cmd in NAMES_ONLY
+
+
+SKILL_GLOB = re.compile(r"[^\s'\"`;|&()<>=]*\.cursor/skills/[^\s'\"`;|&()<>]*[*?\[][^\s'\"`;|&()<>]*")
+
+
+def _expand_skill_globs(cmd, installed):
+    """A shell command with each glob under the skills folder expanded, as the
+    shell would, against the installed files and their folders, in sorted
+    order: `cat .cursor/skills/*/SKILL.md` reads every installed SKILL.md, the
+    router's first. A glob that matches nothing stays as it is."""
+    paths = set()
+    for p in installed:
+        parts = p.split("/")
+        paths.update("/".join(parts[:k]) for k in range(3, len(parts) + 1))
+
+    def one(m):
+        pat = m.group(0)
+        at = pat.index(".cursor/skills/")
+        head, rel = pat[:at], pat[at:].rstrip("/")
+        segs = rel.split("/")
+        hits = sorted(p for p in paths if len(p.split("/")) == len(segs)
+                      and all(fnmatchcase(a, b) for a, b in zip(p.split("/"), segs)))
+        return " ".join(head + h for h in hits) if hits else pat
+    return SKILL_GLOB.sub(one, cmd)
+
+
+def _scanned_args(tool, args, read_opens=False, installed=()):
     """A call's arguments as they are searched for skill paths. A shell
     command's `git check-ignore` parts are left out: they ask git whether a
-    path is ignored and read nothing from it."""
+    path is ignored and read nothing from it. With scoring's read_opens, every
+    part that only names its paths is left out (_names_only), a listing
+    tool's arguments open nothing, and a glob under the skills folder stands
+    for the installed files it matches (_expand_skill_globs)."""
+    if read_opens and tool in LISTING_TOOLS:
+        return {}
     cmd = args.get("command") if isinstance(args, dict) else None
     if tool != "run_terminal_cmd" or not isinstance(cmd, str):
         return args
-    return {**args, "command": " ; ".join(p for p in SHELL_PARTS.split(cmd) if not CHECK_IGNORE.match(p))}
+    kept = [p for p in SHELL_PARTS.split(cmd) if not CHECK_IGNORE.match(p) and not (read_opens and _names_only(p))]
+    if read_opens and installed:
+        kept = [_expand_skill_globs(p, installed) for p in kept]
+    return {**args, "command": " ; ".join(kept)}
 
 
 READ_TOOLS = {"read_file", "grep"}
@@ -743,7 +809,7 @@ def script_writes(tool, args):
     return tool == "run_terminal_cmd" and isinstance(cmd, str) and bool(INLINE_CODE.search(cmd) and WRITE_CALL.search(cmd))
 
 
-def timeline(transcript: dict, names, guarded=(), aimed=False):
+def timeline(transcript: dict, names, guarded=(), aimed=False, read_opens=False, installed=()):
     """Every tool call in order: when it started, the installed skills it opened
     first, the guarded skills it read from anywhere but the agent's own
     checkout, and whether it changed the project's files, asked the user or
@@ -751,10 +817,13 @@ def timeline(transcript: dict, names, guarded=(), aimed=False):
     opens that skill; with `aimed` (scoring's aimed_searches), only a search
     aimed at skills does (_aimed), and the skills whose lines any other search
     printed are listed as `hits`, which open nothing. A `git check-ignore` that
-    names a skill's path doesn't open it (_scanned_args). For the reports beside
-    the rates, not the scoring, each call also says which skills it read rather
-    than only named (`read`), and whether it wrote files from inline code
-    (`script_write`)."""
+    names a skill's path doesn't open it (_scanned_args), and with `read_opens`
+    (scoring's read_opens) no call that only names a path does, and a glob
+    under the skills folder stands for the `installed` files it matches. `opens` lists
+    every skill the call opened, first or again, in the order the call names
+    them (scoring's router_first). For the reports beside the rates, not the
+    scoring, each call also says which skills it read rather than only named
+    (`read`), and whether it wrote files from inline code (`script_write`)."""
     msgs = transcript.get("messages", [])
     results = {m.get("tool_call_id"): m for m in msgs if m.get("role") == "tool"}
     seen, out = set(), []
@@ -764,15 +833,15 @@ def timeline(transcript: dict, names, guarded=(), aimed=False):
         for c in m.get("tool_calls", []):
             tool, args = c.get("tool_name"), c.get("tool_args") or {}
             res = results.get(c.get("tool_call_id"), {})
-            opened, elsewhere, named, shown, hits = [], [], [], [], []
+            opened, elsewhere, named, shown, hits, found = [], [], [], [], [], []
             if tool not in MESSAGE_TOOLS:
-                scanned = _scanned_args(tool, args)
+                scanned = _scanned_args(tool, args, read_opens, installed)
                 shown, stray = list(_shown(tool, args, res.get("tool_result"))), []
                 if aimed and _is_search(tool, scanned):
                     scanned, shown, stray = _aimed(tool, scanned, shown, res.get("tool_result"), names)
                 items = [(x, True) for x in [*_strings(scanned), *shown]] + [(x, False) for x in stray]
                 for n in names:
-                    for text, opens in items:
+                    for k, (text, opens) in enumerate(items):
                         for hit in re.finditer(rf"skills/{re.escape(n)}(?=/|\b)", text):
                             if not _in_checkout(text, hit.start()):
                                 if n in guarded and n not in elsewhere:
@@ -780,15 +849,17 @@ def timeline(transcript: dict, names, guarded=(), aimed=False):
                             elif not opens:
                                 hits += [n] if n not in hits else []
                             else:
+                                found.append((k, hit.start(), n))
                                 named += [n] if n not in named else []
                                 if n not in seen and n not in opened:
                                     opened.append(n)
                 seen.update(opened)
-            cmd = _scanned_args(tool, args).get("command") if isinstance(args, dict) else None
+            cmd = _scanned_args(tool, args, read_opens, installed).get("command") if isinstance(args, dict) else None
             reads = tool in READ_TOOLS or bool(shown) or (isinstance(cmd, str) and bool(READERS.search(cmd)))
             ms = next((x for x in (c.get("started_at_ms"), res.get("started_at_ms"), m.get("started_at_ms"),
                                    m.get("timestamp_ms")) if x is not None), None)
-            out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened, "elsewhere": elsewhere,
+            out.append({"tool": tool, "ms": int(ms) if ms is not None else None, "opened": opened,
+                        "opens": list(dict.fromkeys(n for _, _, n in sorted(found))), "elsewhere": elsewhere,
                         "changed": _changes(tool, args, res.get("tool_result")), "asked": tool in QUESTION_TOOLS,
                         "started": tool in AGENT_STARTS, "read": named if reads else [],
                         "script_write": script_writes(tool, args), **({"hits": hits} if aimed else {})})
@@ -903,7 +974,12 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
       another agent, or when it reads a stack skill from anywhere but its own
       checkout.
     - A run the platform ended (`ended`) before anything above decided it
-      didn't hand over either: it ends unmeasured, ended by the platform."""
+      didn't hand over either: it ends unmeasured, ended by the platform.
+    - With scoring's router_first, a stack skill counts only when the router
+      has been opened before it in the run, in an earlier call or earlier in
+      the same call. One opened before that is a read outside the router: it
+      is no fire and neither decides nor stops the run, and a later opening
+      after the router counts as usual (_counted)."""
     skill, router, stack, late = t["skill"], t.get("stack_router"), t.get("stack", []), t.get("late", [])
     line = t.get("setup") == "always_on_line" or _scoring(t, "through_router")
     early = [s for s in stack if s not in late and s != router]
@@ -911,6 +987,7 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
         if line and router else "own"
     certain = _scoring(t, "stop_at_fire") and kind == "should"
     need = set((fits or {}).get("required", [])) if fits is not None else None
+    counted = _counted(events, router, stack) if _scoring(t, "router_first") else [e["opened"] for e in events]
 
     def fit(opened):
         return need <= set(opened) if need is not None else any(s in early for s in opened)
@@ -925,13 +1002,14 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
             return {"end": "read a skill from elsewhere", "fired": None, "at": i}
         if e.get("started"):
             return {"end": "started an agent", "fired": None, "at": i}
-        opened += e["opened"]
+        here = counted[i]
+        opened += here
         changed = changed or e["changed"]
         reached = router in opened and changed
         if mode == "entry":
             if certain and router in opened and fit(opened):
                 return {"end": "fire certain", "fired": True, "at": i}
-            hit = next((s for s in e["opened"] if s in stack and s != router), None) if kind != "should" else None
+            hit = next((s for s in here if s in stack and s != router), None) if kind != "should" else None
             if hit:
                 return {"end": f"opened {hit}", "fired": True, "at": i}
             if reached and kind == "should":
@@ -941,7 +1019,7 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
                 return {"end": "fire certain", "fired": True, "at": i}
             if reached:
                 return {"end": "stopping point", "fired": skill in opened, "at": i}
-        elif skill in e["opened"]:
+        elif skill in here:
             return {"end": f"opened {skill}", "fired": True, "at": i}
         elif mode == "own" and changed:
             return {"end": "started changing files", "fired": False, "at": i}
@@ -958,6 +1036,47 @@ def run_end(t, kind, events, start_ms, end_ms, finished, fits=None, last_words=(
     else:
         fired = skill in opened
     return {"end": "handed over", "fired": fired, "at": len(events)}
+
+
+def _counted(events, router, stack):
+    """Each call's openings that count under scoring's router_first: the
+    router, decoys, and a stack skill opened once the router has been opened
+    before it in the run, in an earlier call or earlier in the same call."""
+    out, seen = [], False
+    for e in events:
+        here = []
+        for n in e.get("opens", e["opened"]):
+            if n == router:
+                seen = True
+            elif n in stack and not seen:
+                continue
+            here.append(n)
+        out.append(list(dict.fromkeys(here)))
+    return out
+
+
+def outside_router(events, router, stack):
+    """The reads outside the router (scoring's router_first): each stack skill
+    opened with no opening of the router before it in the run, with the index
+    and tool of the call that opened it."""
+    out, seen = [], False
+    for i, e in enumerate(events):
+        for n in e.get("opens", e["opened"]):
+            if n == router:
+                seen = True
+            elif n in stack and not seen:
+                out.append({"skill": n, "at": i, "tool": e["tool"]})
+    return out
+
+
+def stop_delays(rows, limit=STOP_LIMIT_S):
+    """How long decided runs went on after the event that decided them, to
+    their last activity: how many there were, the median and the longest, and
+    how many went past the stop limit. A run decided at hand-over has no such
+    time."""
+    xs = sorted(r["after_decision_s"] for r in rows if r.get("after_decision_s") is not None)
+    return {"n": len(xs), "median_s": round(median(xs), 1) if xs else None, "max_s": xs[-1] if xs else None,
+            "limit_s": limit, "over_limit": sum(x > limit for x in xs)}
 
 
 def _watched(t):
@@ -1041,7 +1160,8 @@ def to_stop(t, task, transcript, finished=False, status=None):
     if how == NOT_STARTED:
         return True, {"end": NOT_STARTED, "fired": None, "at": 0}
     names, guarded = _watched(t)
-    events = timeline(transcript, names, guarded, aimed=_scoring(t, "aimed_searches"))
+    events = timeline(transcript, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"),
+                      installed=t.get("installed", ()))
     r = _end(t, task, transcript, events, finished, ended=how == ENDED)
     found, _ = _judged(t, task, transcript, events, r)
     if found:
@@ -1176,6 +1296,8 @@ def _summary(rows, rule, head=None, hold_above=HOLD_ABOVE, hold_min=HOLD_MIN):
             s["router_rate"] = s["router_opened"] / len(ks) if ks else None
         if any("search_hits" in r for r in slots):
             s["search_hits"] = sum(bool(r.get("search_hits")) for r in done)
+        if any("outside_router" in r for r in slots):
+            s["outside_router"] = sum(any(not x["after_stop"] for x in r.get("outside_router") or []) for r in done)
     return out
 
 
@@ -1236,7 +1358,8 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
             probes.append({"game": task.get("game"), "model": task.get("model"), "agent": agent,
                            "opened": list(skill_reads(tr, names)), **probe_check(t, tr)})
             continue
-        events = timeline(tr, names, guarded, aimed=_scoring(t, "aimed_searches"))
+        events = timeline(tr, names, guarded, aimed=_scoring(t, "aimed_searches"), read_opens=_scoring(t, "read_opens"),
+                          installed=t.get("installed", ()))
         finished = meta.get("status") not in ("RUNNING", "CREATING", "PENDING")
         r = _end(t, task, tr, events, finished, _end_ms(tr), ended=how == ENDED)
         found, later_found = _judged(t, task, tr, events, r)
@@ -1272,6 +1395,9 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
             row["stack_opened"] = [n for n in order if n in stack and n not in (skill, head)]
         if _scoring(t, "aimed_searches"):
             row["search_hits"] = list(dict.fromkeys(n for e in events[:stop] for n in e.get("hits", [])))
+        if _scoring(t, "router_first"):
+            row["outside_router"] = [{**x, "after_stop": x["at"] >= stop}
+                                     for x in outside_router(events, t.get("stack_router"), stack)]
         rows.append(row)
     last = _last_attempts(rows)
     models = sorted({r["model"] for r in last if r.get("model")})
@@ -1290,6 +1416,8 @@ def score(out_dir, fetch_dirs, rule=None, hold_above=None):
                                       for c in (NOT_STARTED, ENDED)} for k in (*KINDS, "probe")}
                               for m in sorted({e["model"] for e in ended})},
            "found_after_decision": dict(Counter(f["rule"] for r in rows for f in r.get("found_after_decision") or [])),
+           "stop_delays": {m: stop_delays([r for r in rows if r.get("model") == m and r["kind"] != "probe"],
+                                          t.get("stop_limit_s", STOP_LIMIT_S)) for m in models},
            "rows": rows, "limit_hits": [r["id"] for r in rows if r.get("end") == "limit"],
            "excluded": [r["id"] for r in rows if r.get("end") == "excluded"],
            "unmeasured": dict(Counter(r["end"] for r in rows if r.get("end") in UNMEASURED)),
@@ -1313,9 +1441,11 @@ def decide(spec, results):
     the router's runs with the line went on to open another stack skill, each
     rate with its unmeasured slots counted both ways, the agents the platform
     ended by model and kind (before a first reply or call, and after), the
-    exclusion findings after the event that decided a run, what the verdicts
-    cover (the registration's `covers`) and the registered odds of passing at
-    these sizes (`pass_odds`)."""
+    exclusion findings after the event that decided a run, the runs with a
+    read outside the router by kind (scoring's router_first), how long
+    decided runs went on after the event that decided them against the stop
+    limit (stop_delays), what the verdicts cover (the registration's
+    `covers`) and the registered odds of passing at these sizes (`pass_odds`)."""
     if len(spec.get("harnesses") or []) < HARNESSES_MIN and not spec.get("covers"):
         raise SystemExit("a verdict on fewer harnesses than the ship rule asks for has to name what it covers")
     rule = spec["pass"]
@@ -1335,6 +1465,10 @@ def decide(spec, results):
                 row["another_skill_opened"] = {k: f"{s[k]['other_skill_opened']} of {s[k]['n']}" for k in kinds}
             if s and any("search_hits" in s[k] for k in kinds):
                 row["search_hits"] = {k: s[k].get("search_hits", 0) for k in kinds}
+            if s and any("outside_router" in s[k] for k in kinds):
+                row["outside_router"] = {k: s[k].get("outside_router", 0) for k in kinds}
+            if (res.get("stop_delays") or {}).get(m):
+                row["stop_delays"] = res["stop_delays"][m]
             if s:
                 row["fired_on_a_listing"] = {k: s[k].get("fired_on_a_listing", 0) for k in kinds}
                 row["script_write_hand_over"] = {k: s[k].get("script_write_hand_over", 0) for k in kinds}
@@ -1426,7 +1560,8 @@ def prepare_registered(spec_path, run_id, out_dir, branch, repo=EVALS_ROOT.paren
                        meta={"registration": spec["id"], "run": run_id, "pass": spec["pass"],
                              "hold_above": spec.get("hold_above", HOLD_ABOVE),
                              "hold_min": spec.get("hold_min", HOLD_MIN),
-                             "max_attempts": spec.get("attempts", MAX_ATTEMPTS)})
+                             "max_attempts": spec.get("attempts", MAX_ATTEMPTS),
+                             **({"stop_limit_s": spec["stop_limit_s"]} if "stop_limit_s" in spec else {})})
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
